@@ -1,0 +1,37 @@
+name: Bug report
+description: Something is broken or does not match the docs.
+labels:
+  - bug
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the problem in a few short sentences. Say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      placeholder: |
+        1. Start a run on depth ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Helpful extras: depth and floor kind (dungeon, arena or champion), seed if you have it, gear worn, browser and device, and any console errors.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: From CHANGELOG.md or `git log -1 --oneline`.
+      placeholder: v1.1.0
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or more context
+      description: Drag in a screenshot if you have one. Do not paste keys or secrets.

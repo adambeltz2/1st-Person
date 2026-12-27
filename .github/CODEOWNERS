@@ -1,0 +1,5 @@
+# Default owner for everything in the repository.
+# Add more entries as maintainers join, for example:
+#   docs/ @teammate
+#   .github/ @teammate
+* @adambeltz2

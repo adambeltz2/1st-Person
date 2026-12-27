@@ -1,0 +1,1228 @@
+import * as THREE from 'three';
+import { toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture } from './render.js';
+
+// ---------------------------------------------------------------------------
+// Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
+// ---------------------------------------------------------------------------
+export const CELL = 4.2;
+export const GRID = 15;
+export const WALL_T = 0.7;
+export const WALL_H = 5.6;
+export const ORIGIN = -(GRID * CELL) / 2;
+export const FLOOR_SPAN = GRID * CELL;
+
+const ROOM_SHAPES = [[3, 3], [4, 3], [3, 4], [4, 4], [5, 4], [4, 5]];
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Floor schedule: every fifth depth is a champion arena. In each block of five depths,
+// one of the three floors after the first is an open arena; which one depends on the seed.
+// Depth 1 is always a dungeon, so every run starts with exploration.
+export function floorKind(depth, seed = 0) {
+  if (depth % 5 === 0) return 'boss';
+  const block = Math.floor((depth - 1) / 5);
+  const pos = (depth - 1) % 5; // 0 = first floor of the block, 4 = champion
+  if (pos === 0) return 'dungeon';
+  const r = makeRng((seed ^ Math.imul(block + 1, 0x9e3779b1)) >>> 0)();
+  const slot = 1 + Math.floor(r * 3);
+  return pos === slot ? 'arena' : 'dungeon';
+}
+
+// ---------------------------------------------------------------------------
+// Ash Clock: every floor gets its own time limit, built from that floor.
+// Dungeons pay for walking and packs, arenas pay for spawn delays and waves,
+// and champion floors pay for one long fight. See docs/ASH-CLOCK.md for tuning.
+// ---------------------------------------------------------------------------
+export const CLOCK_SWIFT_RATIO = 0.4;   // this share of the limit left = SWIFT
+export const CLOCK_STEADY_RATIO = 0.15; // this share left = STEADY; less = SCRAPED
+export const CLOCK_CARRY_CAP = 15;      // most time a fast clear can carry forward (seconds)
+
+export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount) {
+  if (kind === 'boss') return Math.round(28 + 10 * depth);
+  if (kind === 'arena') return Math.round(12 + 4 * depth + 2.9 * enemyCount + 1.6 * waveCount);
+  return Math.round(30 + 3 * depth + 2.2 * enemyCount + 1.5 * roomCount);
+}
+
+// Grade a cleared floor by the share of the limit still on the clock.
+export function clockGrade(left, limit) {
+  if (!limit || limit <= 0) return 'scraped';
+  const share = Math.max(0, left) / limit;
+  if (share >= CLOCK_SWIFT_RATIO) return 'swift';
+  if (share >= CLOCK_STEADY_RATIO) return 'steady';
+  return 'scraped';
+}
+
+// Seconds carried to the next floor: half of what is left, capped.
+export function clockCarry(left) {
+  return Math.min(CLOCK_CARRY_CAP, Math.max(0, Math.floor(left * 0.5)));
+}
+
+const cellCenter = (c) => ORIGIN + (c + 0.5) * CELL;
+
+// ---------------------------------------------------------------------------
+// Layout generation: rooms + corridors + props + enemies on a grid
+// ---------------------------------------------------------------------------
+export function generateLayout(opts = {}) {
+  const depth = Math.max(1, opts.depth || 1);
+  const isBoss = !!opts.boss || depth % 5 === 0;
+  const seed = (opts.seed ?? ((Math.random() * 0xffffffff) >>> 0)) >>> 0;
+  const rng = makeRng(seed);
+  const randInt = (a, b) => a + Math.floor(rng() * (b - a + 1));
+  const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+
+  // Floor kind: a dungeon of rooms and corridors, an open arena, or the champion arena.
+  const kind = opts.menu ? 'dungeon' : isBoss ? 'boss' : floorKind(depth, seed);
+  const isArena = kind !== 'dungeon';
+
+  // --- Grid helpers ----------------------------------------------------------
+  const floor = new Uint8Array(GRID * GRID);
+  const roomAt = new Int16Array(GRID * GRID).fill(-1);
+  const idx = (x, z) => z * GRID + x;
+  const carve = (x, z) => { if (x >= 0 && z >= 0 && x < GRID && z < GRID) floor[idx(x, z)] = 1; };
+  const floorAt = (x, z) => x >= 0 && z >= 0 && x < GRID && z < GRID && floor[idx(x, z)] === 1;
+
+  const connections = [];
+  const roomDoors = [];
+  let rooms, entry, exit, exitIdx = -1, bossIdx = -1, portal;
+
+  if (!isArena) {
+  // --- Rooms ---------------------------------------------------------------
+  const targetRooms = opts.menu ? 5 : 4 + Math.min(3, Math.floor((depth - 1) / 2));
+  rooms = [];
+  const rectOverlaps = (x, z, w, h) => {
+    for (const r of rooms) {
+      if (x < r.x + r.w + 1 && x + w + 1 > r.x && z < r.z + r.h + 1 && z + h + 1 > r.z) return true;
+    }
+    return false;
+  };
+  const inBounds = (x, z, w, h) => x >= 0 && z >= 0 && x + w <= GRID && z + h <= GRID;
+
+  function placeRoom(w, h) {
+    for (let attempt = 0; attempt < 700; attempt++) {
+      let x, z;
+      if (attempt < 440 && rooms.length) {
+        const anchor = pick(rooms);
+        const side = randInt(0, 3);
+        const gap = randInt(1, 3);
+        const jitter = randInt(-2, 2);
+        if (side === 0) { x = anchor.x + anchor.w + gap; z = anchor.z + Math.round((anchor.h - h) / 2) + jitter; }
+        else if (side === 1) { x = anchor.x - w - gap; z = anchor.z + Math.round((anchor.h - h) / 2) + jitter; }
+        else if (side === 2) { z = anchor.z + anchor.h + gap; x = anchor.x + Math.round((anchor.w - w) / 2) + jitter; }
+        else { z = anchor.z - h - gap; x = anchor.x + Math.round((anchor.w - w) / 2) + jitter; }
+      } else {
+        x = randInt(0, GRID - w);
+        z = randInt(0, GRID - h);
+      }
+      if (!inBounds(x, z, w, h) || rectOverlaps(x, z, w, h)) continue;
+      return { x, z, w, h };
+    }
+    return null;
+  }
+
+  // Entry room sits near the middle of the map.
+  let entryRect = null;
+  for (let i = 0; i < 240 && !entryRect; i++) {
+    const [w, h] = pick([[4, 4], [4, 3], [3, 4], [3, 3]]);
+    const bx = Math.floor((GRID - w) / 2), bz = Math.floor((GRID - h) / 2);
+    const x = bx + randInt(-2, 2), z = bz + randInt(-2, 2);
+    if (inBounds(x, z, w, h)) entryRect = { x, z, w, h };
+  }
+  if (!entryRect) entryRect = { x: 5, z: 5, w: 4, h: 4 };
+  rooms.push(entryRect);
+
+  let guard = 0;
+  while (rooms.length < targetRooms && guard++ < 80) {
+    const isBossRoom = isBoss && rooms.length === targetRooms - 1;
+    const [w, h] = isBossRoom ? (rng() < 0.6 ? [5, 5] : [5, 4]) : pick(ROOM_SHAPES);
+    const pos = placeRoom(w, h);
+    if (!pos) continue;
+    rooms.push({ ...pos, w, h });
+  }
+
+  const roomCount = rooms.length;
+  const bossIdx = isBoss ? roomCount - 1 : -1;
+
+  for (const r of rooms) {
+    r.cx = ORIGIN + (r.x + r.w / 2) * CELL;
+    r.cz = ORIGIN + (r.z + r.h / 2) * CELL;
+    r.halfW = (r.w * CELL) / 2;
+    r.halfH = (r.h * CELL) / 2;
+    r.minX = r.cx - r.halfW; r.maxX = r.cx + r.halfW;
+    r.minZ = r.cz - r.halfH; r.maxZ = r.cz + r.halfH;
+    r.spawns = 0;
+  }
+
+  // --- Carve rooms, then corridors -------------------------------------------
+  rooms.forEach((r, ri) => {
+    for (let z = r.z; z < r.z + r.h; z++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        floor[idx(x, z)] = 1;
+        roomAt[idx(x, z)] = ri;
+      }
+    }
+  });
+
+  const linked = new Set();
+  const centerCell = (r) => [Math.floor(r.x + r.w / 2), Math.floor(r.z + r.h / 2)];
+  const carveCorridor = (a, b) => {
+    const [ax, az] = centerCell(a);
+    const [bx, bz] = centerCell(b);
+    const horizontalFirst = rng() < 0.5;
+    if (horizontalFirst) {
+      for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) carve(x, az);
+      for (let z = Math.min(az, bz); z <= Math.max(az, bz); z++) carve(bx, z);
+    } else {
+      for (let z = Math.min(az, bz); z <= Math.max(az, bz); z++) carve(ax, z);
+      for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) carve(x, bz);
+    }
+  };
+  const connect = (a, b) => {
+    const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+    if (a === b || linked.has(key)) return false;
+    linked.add(key);
+    connections.push([a, b]);
+    carveCorridor(rooms[a], rooms[b]);
+    return true;
+  };
+
+  // Spanning tree: every new room joins the closest room already placed.
+  const placed = [0];
+  for (let i = 1; i < roomCount; i++) {
+    const [cix, ciz] = centerCell(rooms[i]);
+    placed.sort((p, q) => {
+      const [px, pz] = centerCell(rooms[p]);
+      const [qx, qz] = centerCell(rooms[q]);
+      return Math.abs(cix - px) + Math.abs(ciz - pz) - (Math.abs(cix - qx) + Math.abs(ciz - qz));
+    });
+    const parent = rng() < 0.65 ? placed[0] : placed[Math.min(1, placed.length - 1)];
+    connect(parent, i);
+    placed.push(i);
+  }
+  // A few loops so the floor is not a pure tree.
+  const loopTarget = Math.min(2, Math.max(1, roomCount - 4));
+  for (let tries = 0, made = 0; tries < 40 && made < loopTarget; tries++) {
+    const a = randInt(0, roomCount - 1), b = randInt(0, roomCount - 1);
+    if (a === b) continue;
+    const [ax, az] = centerCell(rooms[a]), [bx, bz] = centerCell(rooms[b]);
+    if (Math.abs(ax - bx) + Math.abs(az - bz) > 13) continue;
+    if (connect(a, b)) made++;
+  }
+
+  // Doorway points: where a corridor cell touches a room cell. Props stay clear of these
+  // so big enemies (the Herald) can always walk through a door.
+  rooms.forEach(() => roomDoors.push([]));
+  for (let z = 0; z < GRID; z++) {
+    for (let x = 0; x < GRID; x++) {
+      if (!floor[idx(x, z)] || roomAt[idx(x, z)] >= 0) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, nz = z + dz;
+        if (!floorAt(nx, nz)) continue;
+        const ri = roomAt[idx(nx, nz)];
+        if (ri < 0) continue;
+        roomDoors[ri].push({ x: ORIGIN + ((x + nx) / 2 + 0.5) * CELL, z: ORIGIN + ((z + nz) / 2 + 0.5) * CELL });
+      }
+    }
+  }
+
+  // --- Exit room: farthest from the entry by room hops ----------------------
+  exitIdx = bossIdx;
+  if (!isBoss) {
+    const hops = new Array(roomCount).fill(-1);
+    hops[0] = 0;
+    const queue = [0];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const [a, b] of connections) {
+        const other = a === cur ? b : b === cur ? a : -1;
+        if (other >= 0 && hops[other] < 0) { hops[other] = hops[cur] + 1; queue.push(other); }
+      }
+    }
+    let bestScore = -1;
+    for (let i = 1; i < roomCount; i++) {
+      const score = (hops[i] < 0 ? 0 : hops[i]) * 10 + rooms[i].w * rooms[i].h + rng() * 2;
+      if (score > bestScore) { bestScore = score; exitIdx = i; }
+    }
+    if (exitIdx == null) exitIdx = roomCount - 1;
+  }
+  const entryRoom = rooms[0];
+  const exitRoom = rooms[exitIdx];
+  exitRoom.isExit = true;
+
+  // Player faces the exit room when the floor starts.
+  let dirX = exitRoom.cx - entryRoom.cx, dirZ = exitRoom.cz - entryRoom.cz;
+  const dLen = Math.hypot(dirX, dirZ) || 1;
+  const spawnDirX = dirX / dLen, spawnDirZ = dirZ / dLen;
+  const spawnYaw = Math.atan2(-spawnDirX, -spawnDirZ);
+
+  // --- Rune gate (exit portal): pick the wall side farthest from any doorway.
+  {
+    const sX = Math.sign(dirX || 1), sZ = Math.sign(dirZ || 1);
+    const alongX = Math.abs(dirX) >= Math.abs(dirZ);
+    const candidates = [
+      { x: exitRoom.cx + sX * Math.max(0, exitRoom.halfW - 2.7), z: exitRoom.cz, dx: sX, dz: 0, pref: alongX ? 1.6 : 0 },
+      { x: exitRoom.cx - sX * Math.max(0, exitRoom.halfW - 2.7), z: exitRoom.cz, dx: -sX, dz: 0, pref: 0 },
+      { x: exitRoom.cx, z: exitRoom.cz + sZ * Math.max(0, exitRoom.halfH - 2.7), dx: 0, dz: sZ, pref: alongX ? 0 : 1.6 },
+      { x: exitRoom.cx, z: exitRoom.cz - sZ * Math.max(0, exitRoom.halfH - 2.7), dx: 0, dz: -sZ, pref: 0 },
+    ];
+    let best = candidates[0], bestScore = -Infinity;
+    for (const c of candidates) {
+      let minDoor = 99;
+      for (const d of roomDoors[exitIdx]) minDoor = Math.min(minDoor, Math.hypot(c.x - d.x, c.z - d.z));
+      const score = minDoor + c.pref;
+      if (score > bestScore) { bestScore = score; best = c; }
+    }
+    portal = { x: best.x, z: best.z, dx: best.dx, dz: best.dz };
+  }
+  entry = { x: entryRoom.cx, z: entryRoom.cz, yaw: spawnYaw };
+  exit = { x: exitRoom.cx, z: exitRoom.cz };
+  } else {
+    // --- Open arena: a round or octagonal pit with cover, one way in and one gate -----
+    const cxg = GRID / 2, czg = GRID / 2; // grid centre in cell units
+    const half = 6.1;
+    const round = rng() < 0.5;
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        const dx = x + 0.5 - cxg, dz = z + 0.5 - czg;
+        const inside = round
+          ? dx * dx + dz * dz <= half * half
+          : Math.abs(dx) <= half && Math.abs(dz) <= half && Math.abs(dx) + Math.abs(dz) <= half * 1.5;
+        if (inside) { floor[idx(x, z)] = 1; roomAt[idx(x, z)] = 0; }
+      }
+    }
+    let minX = GRID, maxX = 0, minZ = GRID, maxZ = 0;
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        if (!floorAt(x, z)) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const w = maxX - minX + 1, h = maxZ - minZ + 1;
+    const cxw = ORIGIN + ((minX + maxX + 1) / 2) * CELL;
+    const czw = ORIGIN + ((minZ + maxZ + 1) / 2) * CELL;
+    const halfW = (w * CELL) / 2, halfH = (h * CELL) / 2;
+    // One pseudo-room: the whole pit counts as mapped once you walk in.
+    const arenaRoom = {
+      x: minX, z: minZ, w, h, isArena: true, spawns: 0,
+      cx: cxw, cz: czw, halfW, halfH, minX: cxw - halfW, maxX: cxw + halfW, minZ: czw - halfH, maxZ: czw + halfH,
+    };
+    rooms = [arenaRoom];
+    bossIdx = isBoss ? 0 : -1;
+    exitIdx = 0;
+    // Rune gate: against the north wall along the centre column.
+    const col = Math.floor(cxg);
+    let topRow = Math.floor(czg);
+    while (topRow > 0 && floorAt(col, topRow - 1)) topRow--;
+    let botRow = Math.floor(czg);
+    while (botRow < GRID - 1 && floorAt(col, botRow + 1)) botRow++;
+    const northWallZ = ORIGIN + topRow * CELL;
+    const southWallZ = ORIGIN + (botRow + 1) * CELL;
+    portal = { x: cxw, z: northWallZ + 2.7, dx: 0, dz: -1 };
+    // Entry pad near the south wall; the player faces the gate.
+    entry = { x: cxw, z: southWallZ - 3.4, yaw: 0 };
+    exit = { x: cxw, z: czw };
+  }
+
+  // --- Props and circular obstacles ----------------------------------------
+  const obstacles = [];
+  const pillars = [];
+  const crates = [];
+  const barrels = [];
+  const braziers = [];
+  const bones = [];
+  const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+  // Props keep 2.2 m of clear floor between each other: players pass freely and a Husk
+  // (the widest walker, about 1.9 m across) never gets pinched between two props.
+  const clearOfObstacles = (x, z, r) => {
+    for (const o of obstacles) if (dist2(x, z, o.x, o.z) < o.r + r + 2.2) return false;
+    return true;
+  };
+  const insideRoom = (room, x, z, margin) => x > room.minX + margin && x < room.maxX - margin && z > room.minZ + margin && z < room.maxZ - margin;
+
+  const addObstacle = (x, z, r) => obstacles.push({ x, z, r });
+
+  if (!isArena) rooms.forEach((room, ri) => {
+    const isEntry = ri === 0;
+    const isExit = ri === exitIdx;
+    const nearPortal = (x, z, r) => dist2(x, z, portal.x, portal.z) < r + 2.0;
+    const nearPad = (x, z, r) => isEntry && dist2(x, z, entry.cx, entry.cz) < r + 2.2;
+    const doorClear = (x, z, r) => {
+      for (const d of roomDoors[ri]) if (dist2(x, z, d.x, d.z) < r + 1.7) return false;
+      return true;
+    };
+    // r = collision radius used for spacing; wallGap keeps the prop's body out of the wall.
+    const okSpot = (x, z, r, wallGap) => insideRoom(room, x, z, wallGap) && !nearPortal(x, z, r) && !nearPad(x, z, r) && doorClear(x, z, r) && clearOfObstacles(x, z, r);
+
+    // Pillars give cover and break sight lines. Never crowd the rune gate (its posts sit
+    // 1.75 m either side) or block a doorway.
+    const addPillar = (x, z) => {
+      if (dist2(x, z, portal.x, portal.z) < 5.9) return;
+      if (!doorClear(x, z, 1.28)) return;
+      pillars.push({ x, z });
+      addObstacle(x, z, 1.28);
+    };
+    if (room.w >= 4 && room.h >= 4) {
+      const ox = (room.w >= 5 ? 1.15 : 0.82) * CELL;
+      const oz = (room.h >= 5 ? 1.15 : 0.82) * CELL;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) addPillar(room.cx + sx * ox, room.cz + sz * oz);
+      }
+    } else if (room.w >= 4) {
+      for (const sx of [-1, 1]) addPillar(room.cx + sx * 0.98 * CELL, room.cz);
+    } else if (room.h >= 4) {
+      for (const sz of [-1, 1]) addPillar(room.cx, room.cz + sz * 0.98 * CELL);
+    }
+
+    // Portal posts become small obstacles unless a prop is already close beside them.
+    if (isExit) {
+      const perpX = -portal.dz, perpZ = portal.dx;
+      for (const s of [-1, 1]) {
+        const px2 = portal.x + perpX * 1.75 * s, pz2 = portal.z + perpZ * 1.75 * s;
+        let clear = true;
+        for (const o of obstacles) if (dist2(px2, pz2, o.x, o.z) < o.r + 0.5 + 1.2) { clear = false; break; }
+        if (clear) addObstacle(px2, pz2, 0.5);
+      }
+    }
+
+    // Braziers: two in the entry and exit rooms, one elsewhere.
+    const brazierCount = isEntry || isExit ? 2 : 1;
+    const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].sort(() => rng() - 0.5);
+    let placedBraziers = 0;
+    for (let i = 0; i < 4 && placedBraziers < brazierCount; i++) {
+      const [sx, sz] = corners[i];
+      const x = room.cx + sx * (room.halfW - 1.5), z = room.cz + sz * (room.halfH - 1.5);
+      if (!okSpot(x, z, 0.85, 1.05)) continue;
+      braziers.push({ x, z, poleH: 2.35 + rng() * 0.35, scale: 0.92 + rng() * 0.14, room: ri, lit: false });
+      addObstacle(x, z, 0.85);
+      placedBraziers++;
+    }
+
+    // Crate stacks near corners.
+    const crateCount = randInt(0, isEntry ? 1 : 2);
+    for (let i = 0, c = 0; i < 12 && c < crateCount; i++) {
+      const [sx, sz] = pick(corners);
+      const x = room.cx + sx * (room.halfW - 1.7) + (rng() - 0.5) * 0.6;
+      const z = room.cz + sz * (room.halfH - 1.7) + (rng() - 0.5) * 0.6;
+      if (!okSpot(x, z, 1.35, 1.3)) continue;
+      crates.push({ x, z, rot: (rng() - 0.5) * 1.2 + (rng() < 0.5 ? 0 : Math.PI / 2), scale: 0.92 + rng() * 0.12 });
+      addObstacle(x, z, 1.35);
+      c++;
+    }
+
+    // Barrels along the walls.
+    const barrelCount = randInt(0, 3);
+    for (let i = 0, b = 0; i < 14 && b < barrelCount; i++) {
+      const side = randInt(0, 3);
+      let x, z;
+      if (side === 0) { x = room.minX + 0.95; z = room.minZ + 1.4 + rng() * (room.h - 2.8) * CELL; }
+      else if (side === 1) { x = room.maxX - 0.95; z = room.minZ + 1.4 + rng() * (room.h - 2.8) * CELL; }
+      else if (side === 2) { z = room.minZ + 0.95; x = room.minX + 1.4 + rng() * (room.w - 2.8) * CELL; }
+      else { z = room.maxZ - 0.95; x = room.minX + 1.4 + rng() * (room.w - 2.8) * CELL; }
+      if (!okSpot(x, z, 0.82, 0.8)) continue;
+      barrels.push({ x, z, kind: randInt(0, 2), ry: rng() * Math.PI });
+      addObstacle(x, z, 0.82);
+      b++;
+    }
+
+    // Bone piles are decoration only.
+    const boneCount = randInt(2, 5);
+    for (let i = 0; i < boneCount; i++) {
+      const side = randInt(0, 3);
+      let x, z;
+      if (side === 0) { x = room.minX + 0.55 + rng() * 0.5; z = room.minZ + 0.8 + rng() * (room.h * CELL - 1.6); }
+      else if (side === 1) { x = room.maxX - 0.55 - rng() * 0.5; z = room.minZ + 0.8 + rng() * (room.h * CELL - 1.6); }
+      else if (side === 2) { z = room.minZ + 0.55 + rng() * 0.5; x = room.minX + 0.8 + rng() * (room.w * CELL - 1.6); }
+      else { z = room.maxZ - 0.55 - rng() * 0.5; x = room.minX + 0.8 + rng() * (room.w * CELL - 1.6); }
+      bones.push({ x, z, s: 0.7 + rng() * 0.8, ry: rng() * 6.28 });
+    }
+  });
+
+  // Arena cover: a ring of rune pillars around the open centre, an outer ring on deeper
+  // floors, crates and barrels near the rim, braziers around the edge and bone piles.
+  if (isArena) {
+    const AC = rooms[0];
+    const R = Math.min(AC.halfW, AC.halfH) - 1.6;
+    const nearPortal = (x, z, r) => dist2(x, z, portal.x, portal.z) < r + 3.0;
+    const nearPad = (x, z, r) => dist2(x, z, entry.x, entry.z) < r + 2.6;
+    const inPit = (x, z, m) => {
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const gx = Math.floor((x + sx * m - ORIGIN) / CELL), gz = Math.floor((z + sz * m - ORIGIN) / CELL);
+          if (!floorAt(gx, gz)) return false;
+        }
+      }
+      return true;
+    };
+    // Keep the centre open, stay off the gate and pad, and keep 1.5 m between props.
+    const okSpot = (x, z, r, m) =>
+      inPit(x, z, m) && Math.hypot(x - AC.cx, z - AC.cz) > r + 4.2 && !nearPortal(x, z, r) && !nearPad(x, z, r) && clearOfObstacles(x, z, r);
+    // Inner pillar ring: cover in the open, with lanes between the pillars.
+    const ringR = 3.0 * CELL;
+    const ringCount = randInt(4, 6);
+    const ringA0 = rng() * Math.PI * 2;
+    for (let i = 0; i < ringCount; i++) {
+      const a = ringA0 + (i / ringCount) * Math.PI * 2;
+      const x = AC.cx + Math.cos(a) * ringR, z = AC.cz + Math.sin(a) * ringR;
+      if (inPit(x, z, 1.4) && !nearPortal(x, z, 1.28) && !nearPad(x, z, 1.28)) {
+        pillars.push({ x, z });
+        addObstacle(x, z, 1.28);
+      }
+    }
+    // Outer pillar ring appears on deeper arenas.
+    if (depth >= 3) {
+      const outerCount = randInt(3, 5);
+      const outerA0 = rng() * Math.PI * 2;
+      for (let i = 0; i < outerCount; i++) {
+        const a = outerA0 + ((i + 0.5) / outerCount) * Math.PI * 2;
+        const x = AC.cx + Math.cos(a) * ringR * 1.72, z = AC.cz + Math.sin(a) * ringR * 1.72;
+        if (!okSpot(x, z, 1.28, 1.7)) continue;
+        pillars.push({ x, z });
+        addObstacle(x, z, 1.28);
+      }
+    }
+    // Crates mid-ring.
+    for (let i = 0, c = 0, target = randInt(2, 4); i < 30 && c < target; i++) {
+      const a = rng() * Math.PI * 2, rr = (0.42 + rng() * 0.3) * R;
+      const x = AC.cx + Math.cos(a) * rr, z = AC.cz + Math.sin(a) * rr;
+      if (!okSpot(x, z, 1.35, 1.6)) continue;
+      crates.push({ x, z, rot: (rng() - 0.5) * 1.2 + (rng() < 0.5 ? 0 : Math.PI / 2), scale: 0.92 + rng() * 0.12 });
+      addObstacle(x, z, 1.35);
+      c++;
+    }
+    // Barrels near the rim.
+    for (let i = 0, b = 0, target = randInt(4, 7); i < 50 && b < target; i++) {
+      const a = rng() * Math.PI * 2, rr = (0.72 + rng() * 0.16) * R;
+      const x = AC.cx + Math.cos(a) * rr, z = AC.cz + Math.sin(a) * rr;
+      if (!okSpot(x, z, 0.82, 1.0)) continue;
+      barrels.push({ x, z, kind: randInt(0, 2), ry: rng() * Math.PI });
+      addObstacle(x, z, 0.82);
+      b++;
+    }
+    // Braziers ring the pit; the first four get real lights.
+    const brazierCount = randInt(5, 7);
+    const bA0 = rng() * Math.PI * 2;
+    for (let i = 0, placed = 0; i < 24 && placed < brazierCount; i++) {
+      const a = bA0 + (i / 8) * Math.PI * 2 + rng() * 0.3;
+      const rr = (0.6 + rng() * 0.14) * R;
+      const x = AC.cx + Math.cos(a) * rr, z = AC.cz + Math.sin(a) * rr;
+      if (!okSpot(x, z, 0.85, 1.05)) continue;
+      braziers.push({ x, z, poleH: 2.35 + rng() * 0.35, scale: 0.92 + rng() * 0.14, room: 0, lit: false });
+      addObstacle(x, z, 0.85);
+      placed++;
+    }
+    // Bone piles on the arena floor.
+    for (let i = 0, target = randInt(10, 16); i < target; i++) {
+      const a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * 0.86 * R;
+      bones.push({ x: AC.cx + Math.cos(a) * rr, z: AC.cz + Math.sin(a) * rr, s: 0.7 + rng() * 0.8, ry: rng() * 6.28 });
+    }
+  }
+
+  // Light budget: entry first, then the exit room, then the rest in order.
+  const lightOrder = [];
+  const pushLight = (b) => { if (b && !lightOrder.includes(b)) lightOrder.push(b); };
+  pushLight(braziers.find((b) => b.room === 0));
+  for (const b of braziers) if (b.room === exitIdx) pushLight(b);
+  for (const b of braziers) if (b.room !== 0 && b.room !== exitIdx) pushLight(b);
+  lightOrder.slice(0, 4).forEach((b) => { b.lit = true; });
+
+  // Can a body of radius `rad` walk from (x, z) to a doorway of its room? Small local lattice;
+  // keeps big enemies from spawning in a pocket between props and the wall.
+  const walkableFrom = (room, ri, x, z, rad) => {
+    const doors = roomDoors[ri] && roomDoors[ri].length ? roomDoors[ri] : [{ x: room.cx, z: room.cz }];
+    const step = 0.7;
+    const x0 = room.minX + rad, x1 = room.maxX - rad, z0 = room.minZ + rad, z1 = room.maxZ - rad;
+    const nx = Math.max(2, Math.floor((x1 - x0) / step) + 1), nz = Math.max(2, Math.floor((z1 - z0) / step) + 1);
+    const cellIx = (wx, n) => clamp(Math.round((wx - x0) / step), 0, n - 1);
+    const goals = doors.map((d) => [cellIx(d.x, nx), cellIx(d.z, nz)]);
+    const sx = cellIx(x, nx), sz = cellIx(z, nz);
+    const open = (ix, iz) => {
+      const wx = x0 + ix * step, wz = z0 + iz * step;
+      for (const o of obstacles) if (dist2(wx, wz, o.x, o.z) < o.r + rad) return false;
+      return true;
+    };
+    const seen = new Uint8Array(nx * nz);
+    const q = [];
+    if (open(sx, sz)) { seen[sz * nx + sx] = 1; q.push(sx, sz); }
+    for (let head = 0; head < q.length; head += 2) {
+      const cx2 = q[head], cz2 = q[head + 1];
+      for (const [gx, gz] of goals) if (Math.abs(cx2 - gx) <= 1 && Math.abs(cz2 - gz) <= 1) return true;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ax = cx2 + dx, az = cz2 + dz;
+        if (ax < 0 || az < 0 || ax >= nx || az >= nz) continue;
+        const k = az * nx + ax;
+        if (seen[k] || !open(ax, az)) continue;
+        seen[k] = 1; q.push(ax, az);
+      }
+    }
+    return false;
+  };
+
+  // --- Enemies: dungeon packs sleep in rooms; arena floors fight in waves ------
+  const spawns = [];
+  let waves = null;
+  const pickKind = (n) => {
+    const roll = rng();
+    if (isBoss) {
+      if (depth >= 10 && n % 4 === 3) return 'husk';
+      return n % 2 === 0 ? 'stalker' : 'choirman';
+    }
+    if (depth === 1) return n === 1 || n === 4 ? 'choirman' : 'stalker';
+    const huskChance = depth >= 3 ? 0.14 + Math.min(0.08, depth * 0.004) : 0;
+    if (roll < huskChance) return 'husk';
+    if (roll < huskChance + 0.44) return 'choirman';
+    return 'stalker';
+  };
+
+  if (isArena) {
+    const AC = rooms[0];
+    const R = Math.min(AC.halfW, AC.halfH) - 1.6;
+    const inPit = (x, z, m) => {
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const gx = Math.floor((x + sx * m - ORIGIN) / CELL), gz = Math.floor((z + sz * m - ORIGIN) / CELL);
+          if (!floorAt(gx, gz)) return false;
+        }
+      }
+      return true;
+    };
+    // Pick a clear spawn spot in the pit. Wave one of a trial spawns in the far half.
+    const takeSpot = (wave, minFromEntry, northOnly) => {
+      for (let attempt = 0; attempt < 160; attempt++) {
+        const a = rng() * Math.PI * 2;
+        const rr = (0.26 + rng() * 0.52) * R;
+        const x = AC.cx + Math.cos(a) * rr, z = AC.cz + Math.sin(a) * rr;
+        if (!inPit(x, z, 1.2)) continue;
+        if (northOnly && z > AC.cz - 1.5) continue;
+        if (dist2(x, z, portal.x, portal.z) < 3.0) continue;
+        if (minFromEntry > 0 && dist2(x, z, entry.x, entry.z) < minFromEntry) continue;
+        let bad = false;
+        for (const o of obstacles) if (dist2(x, z, o.x, o.z) < o.r + 1.25) { bad = true; break; }
+        if (bad) continue;
+        for (const s of wave) if (dist2(x, z, s.x, s.z) < 2.6) { bad = true; break; }
+        if (bad) continue;
+        return { x, z };
+      }
+      return null;
+    };
+    const put = (wave, wi, enemyKind, spot, boss = false) => {
+      const s = { kind: enemyKind, boss, x: spot.x, z: spot.z, room: 0, wave: wi };
+      wave.push(s);
+      spawns.push(s);
+    };
+    if (isBoss) {
+      // Champion arena: the Herald holds the centre. Adds fill the pit around him.
+      const wave = [];
+      put(wave, 0, 'herald', { x: AC.cx, z: AC.cz - 2.0 }, true);
+      const addCount = Math.min(4 + Math.floor(depth / 5) * 2, 10);
+      for (let n = 0; n < addCount; n++) {
+        const spot = takeSpot(wave, 7.0, false);
+        if (spot) put(wave, 0, pickKind(n), spot);
+      }
+      waves = [wave];
+    } else {
+      // Trial arena: two or three waves. Deeper floors send three.
+      const total = Math.min(6 + depth * 2, 24);
+      const waveCount = total >= 14 ? 3 : 2;
+      const base = Math.floor(total / waveCount), extra = total % waveCount;
+      waves = [];
+      for (let wi = 0; wi < waveCount; wi++) {
+        const wave = [];
+        const size = base + (wi < extra ? 1 : 0);
+        for (let n = 0; n < size; n++) {
+          const spot = takeSpot(wave, wi === 0 ? 0 : 5.0, wi === 0);
+          if (spot) put(wave, wi, pickKind(spawns.length), spot);
+        }
+        waves.push(wave);
+      }
+    }
+  } else {
+    if (isBoss) spawns.push({ kind: 'herald', boss: true, x: rooms[exitIdx].cx, z: rooms[exitIdx].cz, room: exitIdx });
+    const normalCount = isBoss
+      ? Math.min(4 + Math.floor(depth / 5) * 2, 10)
+      : Math.min(6 + depth * 2, 24);
+    const spawnCandidates = rooms.map((r, i) => i).filter((i) => i !== 0);
+    // Deal enemies round-robin over a shuffled room order: each room gets an even pack,
+    // so one room never wakes with a whole floor's worth of enemies.
+    const roomCycle = [...spawnCandidates];
+    for (let i = roomCycle.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [roomCycle[i], roomCycle[j]] = [roomCycle[j], roomCycle[i]];
+    }
+    let roomCursor = 0;
+    const nextRoom = () => {
+      if (roomCursor >= roomCycle.length) {
+        roomCursor = 0;
+        for (let i = roomCycle.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [roomCycle[i], roomCycle[j]] = [roomCycle[j], roomCycle[i]];
+        }
+      }
+      return roomCycle[roomCursor++];
+    };
+    for (let n = 0; n < normalCount; n++) {
+      const enemyKind = pickKind(n);
+      let spot = null;
+      const ri = nextRoom();
+      const bodyR = enemyKind === 'husk' ? 1.08 : 0.52;
+      for (let attempt = 0; attempt < 80 && !spot; attempt++) {
+        const room = rooms[ri];
+        const relax = attempt > 45 ? 0.9 : 0;
+        const x = room.minX + 1.9 - relax + rng() * Math.max(0.5, room.w * CELL - 3.8 + relax * 2);
+        const z = room.minZ + 1.9 - relax + rng() * Math.max(0.5, room.h * CELL - 3.8 + relax * 2);
+        if (!insideRoom(room, x, z, 1.3 - relax)) continue;
+        if (dist2(x, z, portal.x, portal.z) < (ri === exitIdx ? 3.2 - relax : 2.4)) continue;
+        let bad = false;
+        for (const o of obstacles) if (dist2(x, z, o.x, o.z) < o.r + 1.05) { bad = true; break; }
+        if (bad) continue;
+        for (const s of spawns) if (s.room === ri && dist2(x, z, s.x, s.z) < 2.4) { bad = true; break; }
+        if (bad) continue;
+        // The spawn must have a clear walk to a doorway of its room, so a Husk never
+        // starts wedged in a pocket between props and the wall.
+        if (!walkableFrom(room, ri, x, z, bodyR)) continue;
+        spot = { x, z, room: ri };
+      }
+      if (spot) spawns.push({ kind: enemyKind, boss: false, x: spot.x, z: spot.z, room: spot.room });
+    }
+  }
+  for (const s of spawns) rooms[s.room].spawns++;
+
+  // --- Collision rectangles (AABB) for merged wall segments -----------------
+  const walls = [];
+  for (let k = 0; k <= GRID; k++) {
+    let runStart = -1;
+    for (let ix = 0; ix <= GRID; ix++) {
+      const diff = ix < GRID && (floorAt(ix, k - 1) !== floorAt(ix, k));
+      if (diff && runStart < 0) runStart = ix;
+      if (!diff && runStart >= 0) {
+        const x0 = ORIGIN + runStart * CELL, x1 = ORIGIN + ix * CELL;
+        walls.push({ x: (x0 + x1) / 2, z: ORIGIN + k * CELL, w: x1 - x0 + WALL_T, d: WALL_T });
+        runStart = -1;
+      }
+    }
+  }
+  for (let k = 0; k <= GRID; k++) {
+    let runStart = -1;
+    for (let iz = 0; iz <= GRID; iz++) {
+      const diff = iz < GRID && (floorAt(k - 1, iz) !== floorAt(k, iz));
+      if (diff && runStart < 0) runStart = iz;
+      if (!diff && runStart >= 0) {
+        const z0 = ORIGIN + runStart * CELL, z1 = ORIGIN + iz * CELL;
+        walls.push({ x: ORIGIN + k * CELL, z: (z0 + z1) / 2, w: WALL_T, d: z1 - z0 + WALL_T });
+        runStart = -1;
+      }
+    }
+  }
+  for (const w of walls) {
+    w.minX = w.x - w.w / 2; w.maxX = w.x + w.w / 2;
+    w.minZ = w.z - w.d / 2; w.maxZ = w.z + w.d / 2;
+  }
+
+  // --- Path field for enemies that cannot see the player --------------------
+  const flow = new Int16Array(GRID * GRID);
+  const queueBuf = new Int32Array(GRID * GRID);
+  const cellOf = (x, z) => [
+    clamp(Math.floor((x - ORIGIN) / CELL), 0, GRID - 1),
+    clamp(Math.floor((z - ORIGIN) / CELL), 0, GRID - 1),
+  ];
+  function updateFlow(px, pz) {
+    flow.fill(-1);
+    const [sx, sz] = cellOf(px, pz);
+    if (!floorAt(sx, sz)) return;
+    let head = 0, tail = 0;
+    flow[idx(sx, sz)] = 0;
+    queueBuf[tail++] = idx(sx, sz);
+    while (head < tail) {
+      const cur = queueBuf[head++];
+      const cx = cur % GRID, cz = (cur / GRID) | 0;
+      const d = flow[cur] + 1;
+      if (cx > 0 && floor[idx(cx - 1, cz)] && flow[idx(cx - 1, cz)] < 0) { flow[idx(cx - 1, cz)] = d; queueBuf[tail++] = idx(cx - 1, cz); }
+      if (cx < GRID - 1 && floor[idx(cx + 1, cz)] && flow[idx(cx + 1, cz)] < 0) { flow[idx(cx + 1, cz)] = d; queueBuf[tail++] = idx(cx + 1, cz); }
+      if (cz > 0 && floor[idx(cx, cz - 1)] && flow[idx(cx, cz - 1)] < 0) { flow[idx(cx, cz - 1)] = d; queueBuf[tail++] = idx(cx, cz - 1); }
+      if (cz < GRID - 1 && floor[idx(cx, cz + 1)] && flow[idx(cx, cz + 1)] < 0) { flow[idx(cx, cz + 1)] = d; queueBuf[tail++] = idx(cx, cz + 1); }
+    }
+  }
+  function flowDir(x, z, px, pz) {
+    const [cx, cz] = cellOf(x, z);
+    const cur = flow[idx(cx, cz)];
+    if (cur <= 0) return null;
+    const [tx, tz] = cellOf(px, pz);
+    if (cx === tx && cz === tz) return null;
+    let bestX = -1, bestZ = -1, bestD = cur;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx, nz = cz + dz;
+        if (!floorAt(nx, nz)) continue;
+        if (dx && dz && (!floorAt(cx + dx, cz) || !floorAt(cx, cz + dz))) continue;
+        const d = flow[idx(nx, nz)];
+        if (d >= 0 && d < bestD) { bestD = d; bestX = nx; bestZ = nz; }
+      }
+    }
+    if (bestX < 0) return null;
+    let tx2 = cellCenter(bestX), tz2 = cellCenter(bestZ);
+    if (bestX === tx && bestZ === tz) { tx2 = px; tz2 = pz; }
+    const dx = tx2 - x, dz = tz2 - z;
+    const l = Math.hypot(dx, dz) || 1;
+    return [dx / l, dz / l];
+  }
+
+  // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
+  const clockLimit = opts.menu ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length);
+
+  return {
+    depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,
+    floor, roomAt, rooms, entryIdx: 0, exitIdx, bossIdx,
+    entry, exit,
+    portal, walls, obstacles, pillars, crates, barrels, braziers, bones,
+    spawns, waves, roomCount: rooms.length, connections, clockLimit,
+    floorAt, cellOf, updateFlow, flowDir, flow, index: idx,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Floor texture: big flagstones, grime, cracks, bones. Cached after first use.
+// ---------------------------------------------------------------------------
+let floorTextureCache = null;
+function getFloorTexture(renderer) {
+  if (floorTextureCache) return floorTextureCache;
+  const size = 2048;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const rnd = makeRng(9931);
+  const pxPerM = size / FLOOR_SPAN;
+  const cellPx = CELL * pxPerM;
+
+  ctx.fillStyle = '#1c151b';
+  ctx.fillRect(0, 0, size, size);
+
+  // Flagstones aligned to the dungeon grid.
+  const tones = ['#2b2128', '#33262d', '#261d24', '#2f242b', '#382a2f', '#221a21'];
+  for (let gz = 0; gz < GRID; gz++) {
+    for (let gx = 0; gx < GRID; gx++) {
+      const x = gx * cellPx + 3, y = gz * cellPx + 3, s = cellPx - 6;
+      ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
+      ctx.fillRect(x, y, s, s);
+      // Worn centre blotch.
+      ctx.globalAlpha = 0.22 + rnd() * 0.2;
+      ctx.fillStyle = rnd() < 0.5 ? '#3d2e33' : '#181117';
+      ctx.beginPath();
+      ctx.ellipse(x + s * (0.3 + rnd() * 0.4), y + s * (0.3 + rnd() * 0.4), s * (0.14 + rnd() * 0.22), s * (0.08 + rnd() * 0.16), rnd() * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Chipped corners on some slabs.
+      if (rnd() < 0.4) {
+        const corner = Math.floor(rnd() * 4);
+        const cx = x + (corner % 2 ? s : 0), cy = y + (corner > 1 ? s : 0);
+        ctx.fillStyle = '#151017';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + (corner % 2 ? -1 : 1) * (10 + rnd() * 22), cy);
+        ctx.lineTo(cx, cy + (corner > 1 ? -1 : 1) * (10 + rnd() * 22));
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Highlight edge for an inked, raised-slab look.
+      ctx.strokeStyle = 'rgba(120, 92, 84, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+    }
+  }
+
+  // Jagged hand-drawn cracks.
+  for (let i = 0; i < 46; i++) {
+    let x = rnd() * size, y = rnd() * size;
+    let ang = rnd() * Math.PI * 2;
+    ctx.strokeStyle = '#0c080e';
+    ctx.lineWidth = 3 + rnd() * 5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    const steps = 7 + Math.floor(rnd() * 12);
+    for (let j = 0; j < steps; j++) {
+      ang += (rnd() - 0.5) * 1.3;
+      const len = 24 + rnd() * 64;
+      x += Math.cos(ang) * len;
+      y += Math.sin(ang) * len;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(126, 99, 86, 0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Old ochre ritual paint: big broken rings scattered over the floor.
+  for (let i = 0; i < 9; i++) {
+    const cx = rnd() * size, cy = rnd() * size, r = 60 + rnd() * 150;
+    ctx.save();
+    ctx.globalAlpha = 0.1 + rnd() * 0.14;
+    ctx.strokeStyle = rnd() < 0.7 ? '#c8933c' : '#8f2f2a';
+    ctx.lineWidth = 8 + rnd() * 10;
+    ctx.setLineDash([40 + rnd() * 70, 18 + rnd() * 30]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Broad grime patches and stains.
+  for (let i = 0; i < 380; i++) {
+    const x = rnd() * size, y = rnd() * size;
+    ctx.globalAlpha = 0.1 + rnd() * 0.16;
+    ctx.fillStyle = i % 4 === 0 ? '#151017' : i % 7 === 0 ? '#402c29' : '#1d161d';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 30 + rnd() * 130, 20 + rnd() * 80, rnd() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 46; i++) {
+    const x = rnd() * size, y = rnd() * size;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(92, 25, 25, 0.28)' : 'rgba(12, 8, 12, 0.32)';
+    for (let j = 0; j < 5; j++) {
+      ctx.beginPath();
+      ctx.ellipse(x + (rnd() - 0.5) * 70, y + (rnd() - 0.5) * 70, 8 + rnd() * 26, 5 + rnd() * 14, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Bones and scrap.
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * size, y = rnd() * size;
+    const a = rnd() * Math.PI;
+    const l = 10 + rnd() * 20;
+    ctx.strokeStyle = rnd() > 0.35 ? 'rgba(200, 184, 154, 0.5)' : 'rgba(132, 112, 92, 0.5)';
+    ctx.lineWidth = 3 + rnd() * 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(200, 184, 154, 0.5)';
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.arc(x + Math.cos(a) * l, y + Math.sin(a) * l, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Fine grit.
+  for (let i = 0; i < 2400; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(8, 6, 10, 0.35)' : 'rgba(150, 125, 105, 0.18)';
+    ctx.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 3, 2 + rnd() * 3);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.userData.sharedTexture = true;
+  floorTextureCache = tex;
+  return tex;
+}
+
+// ---------------------------------------------------------------------------
+// Geometry builder: turns a layout into meshes, colliders and animated bits
+// ---------------------------------------------------------------------------
+export function buildDungeon(layout, renderer) {
+  const glowTex = makeGlowTexture();
+  const group = new THREE.Group();
+  group.name = `dungeon-${layout.seed}`;
+  const hitMeshes = [];
+  const colliderGroups = [];
+  const flames = [];
+
+  const stoneMat = toonMaterial(0x3a2c35);
+  const stoneTopMat = toonMaterial(0x54404a);
+  const ochreMat = toonMaterial(0x8a5a2c, { flatShading: true });
+  const darkStone = toonMaterial(0x241c25, { flatShading: true });
+  const pillarMat = toonMaterial(0x4c3c46, { flatShading: true });
+  const pillarLight = toonMaterial(0x6c5962, { flatShading: true });
+  const bandMat = toonMaterial(0x8a5629, { flatShading: true });
+  const runeMat = new THREE.MeshBasicMaterial({ color: 0xffa13a, fog: false });
+  const crateWood = toonMaterial(0x5a3b2c, { flatShading: true });
+  const crateMetal = toonMaterial(0x4b454e, { flatShading: true });
+  const crateEdge = toonMaterial(0x8b5b2c, { flatShading: true });
+  const boneMat = toonMaterial(0x9b8b78, { flatShading: true });
+  const boneLight = toonMaterial(0xc0ae93, { flatShading: true });
+  const ironMat = toonMaterial(0x28212b, { flatShading: true });
+  const brassMat = toonMaterial(0x9a6a2c, { flatShading: true });
+  const deadMat = new THREE.MeshBasicMaterial({ color: 0x120a10, fog: false });
+
+  const registerHits = (root) => {
+    root.traverse((o) => {
+      if (o.isMesh && !o.userData.outline) hitMeshes.push(o);
+    });
+  };
+
+  // --- Floor ---------------------------------------------------------------
+  const floorGeo = new THREE.PlaneGeometry(FLOOR_SPAN, FLOOR_SPAN);
+  const floorMesh = new THREE.Mesh(floorGeo, toonMaterial(0xffffff, { map: getFloorTexture(renderer) }));
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.receiveShadow = true;
+  group.add(floorMesh);
+  hitMeshes.push(floorMesh);
+
+  // --- Walls (merged edge segments) ----------------------------------------
+  const baseH = WALL_H - 1.05;
+  for (const w of layout.walls) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w.w, baseH, w.d), stoneMat);
+    base.position.set(w.x, baseH / 2, w.z);
+    base.receiveShadow = true;
+    ink(base, 1.016);
+    group.add(base);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.3, 1.05, w.d + 0.3), stoneTopMat);
+    top.position.set(w.x, baseH + 0.525, w.z);
+    top.receiveShadow = true;
+    ink(top, 1.035);
+    group.add(top);
+    // A thin ochre line under the cap gives the walls a worn painted band.
+    const band = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.1, 0.16, w.d + 0.1), ochreMat);
+    band.position.set(w.x, baseH - 0.12, w.z);
+    group.add(band);
+    hitMeshes.push(base, top, band);
+  }
+
+  // --- Pillars --------------------------------------------------------------
+  for (const pos of layout.pillars) {
+    const p = new THREE.Group();
+    p.position.set(pos.x, 0, pos.z);
+    p.add(boxMesh(2.7, 0.65, 2.7, pillarMat, { pos: [0, 0.325, 0], castShadow: true, receiveShadow: true, ink: 1.035 }));
+    p.add(boxMesh(2.2, 0.5, 2.2, pillarLight, { pos: [0, 0.85, 0], castShadow: true, receiveShadow: true, ink: 1.035 }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.08, 4.7, 7), pillarMat);
+    shaft.position.y = 3.3;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    ink(shaft, 1.04);
+    p.add(shaft);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), pillarLight);
+    crown.position.set(0.1, 5.55, 0.05);
+    crown.scale.set(0.95, 0.5, 0.9);
+    crown.rotation.set(0.25, 0.4, 0.15);
+    ink(crown, 1.05);
+    p.add(crown);
+    for (const by of [1.9, 4.3]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(1.01, 0.13, 5, 12), bandMat);
+      band.position.y = by;
+      band.rotation.x = Math.PI / 2;
+      ink(band, 1.07);
+      p.add(band);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const rune = new THREE.Group();
+      rune.position.set(Math.sin(a) * 1.07, 3.25, Math.cos(a) * 1.07);
+      rune.rotation.y = a;
+      rune.add(boxMesh(0.11, 1.25, 0.04, runeMat, { ink: false }));
+      rune.add(boxMesh(0.44, 0.1, 0.04, runeMat, { pos: [0, 0.25, 0], ink: false }));
+      rune.add(boxMesh(0.34, 0.1, 0.04, runeMat, { pos: [0.05, -0.26, 0], rot: [0, 0, -0.6], ink: false }));
+      p.add(rune);
+    }
+    group.add(p);
+    colliderGroups.push(p);
+    registerHits(p);
+  }
+
+  // --- Crate stacks ---------------------------------------------------------
+  for (const c of layout.crates) {
+    const g = new THREE.Group();
+    g.position.set(c.x, 0, c.z);
+    g.rotation.y = c.rot;
+    g.scale.setScalar(c.scale);
+    const makeCrate = (w, h, d, ox, oy, oz, ry) => {
+      const b = new THREE.Group();
+      b.position.set(ox, oy, oz);
+      b.rotation.y = ry;
+      b.add(boxMesh(w, h, d, crateWood, { castShadow: true, receiveShadow: true, ink: 1.04 }));
+      for (const sx of [-w * 0.34, w * 0.34]) b.add(boxMesh(w * 0.1, h + 0.04, d + 0.06, crateMetal, { pos: [sx, 0, 0], ink: 1.04 }));
+      b.add(boxMesh(w + 0.06, h * 0.13, d + 0.06, crateMetal, { pos: [0, h * 0.28, 0], ink: 1.04 }));
+      b.add(boxMesh(w + 0.06, h * 0.13, d + 0.06, crateMetal, { pos: [0, -h * 0.28, 0], ink: 1.04 }));
+      b.add(boxMesh(w * 0.42, h * 0.2, 0.03, crateEdge, { pos: [0, 0, d / 2 + 0.02], rot: [0, 0, -0.5], ink: false }));
+      b.add(boxMesh(w * 0.42, h * 0.2, 0.03, crateEdge, { pos: [0, 0, -d / 2 - 0.02], rot: [0, 0, -0.5], ink: false }));
+      return b;
+    };
+    g.add(makeCrate(2.2, 1.35, 1.5, 0, 0.675, 0, 0));
+    if (c.scale > 0.95) g.add(makeCrate(1.3, 0.8, 1.1, 0.35, 1.78, -0.05, 0.25));
+    group.add(g);
+    colliderGroups.push(g);
+    registerHits(g);
+  }
+
+  // --- Barrels --------------------------------------------------------------
+  const barrelMats = [toonMaterial(0x7a352c, { flatShading: true }), toonMaterial(0x3f5c50, { flatShading: true }), toonMaterial(0x8a6c2f, { flatShading: true })];
+  for (const b of layout.barrels) {
+    const g = new THREE.Group();
+    g.position.set(b.x, 0, b.z);
+    g.rotation.y = b.ry;
+    g.add(cylMesh(0.55, 0.6, 1.5, barrelMats[b.kind % barrelMats.length], { pos: [0, 0.75, 0], segments: 8, castShadow: true, ink: 1.05 }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.07, 5, 10), crateMetal);
+    rim.position.y = 1.15;
+    rim.rotation.x = Math.PI / 2;
+    ink(rim, 1.1);
+    g.add(rim);
+    group.add(g);
+    registerHits(g);
+  }
+
+  // --- Braziers -------------------------------------------------------------
+  for (const b of layout.braziers) {
+    const g = new THREE.Group();
+    g.position.set(b.x, 0, b.z);
+    const poleH = b.poleH, s = b.scale;
+    g.add(cylMesh(0.16, 0.28, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 6, castShadow: true, ink: 1.06 }));
+    g.add(cylMesh(0.55, 0.68, 0.25, brassMat, { pos: [0, 0.125, 0], segments: 8, ink: 1.05 }));
+    g.add(mesh(new THREE.CylinderGeometry(0.95 * s, 0.42 * s, 0.62 * s, 8, 1, true), brassMat, { pos: [0, poleH + 0.22, 0], ink: 1.05 }));
+    g.add(cylMesh(0.94 * s, 0.94 * s, 0.12, ironMat, { pos: [0, poleH + 0.5, 0], segments: 8, ink: 1.05 }));
+    g.add(cylMesh(0.8 * s, 0.8 * s, 0.08, glowMaterial(0xff5a1a), { pos: [0, poleH + 0.56, 0], segments: 8, ink: false }));
+    const flameOuter = mesh(new THREE.ConeGeometry(0.62 * s, 1.7 * s, 5), new THREE.MeshBasicMaterial({ color: 0xff5a1c, transparent: true, opacity: 0.92, fog: false }), { pos: [0, poleH + 1.3 * s, 0], ink: false });
+    const flameInner = mesh(new THREE.ConeGeometry(0.34 * s, 1.05 * s, 5), new THREE.MeshBasicMaterial({ color: 0xffd35a, fog: false }), { pos: [0, poleH + 1.1 * s, 0], ink: false });
+    g.add(flameOuter, flameInner);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7b2a, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.set(0, poleH + 1.2 * s, 0);
+    glow.scale.setScalar(5.6 * s);
+    g.add(glow);
+    let light = null;
+    if (b.lit) {
+      light = new THREE.PointLight(0xff7c35, 82, 25, 2);
+      light.position.set(0, poleH + 1.5 * s, 0.2);
+      g.add(light);
+    }
+    group.add(g);
+    flames.push({
+      outer: flameOuter, inner: flameInner, glow, light, base: 82, phase: Math.random() * 20, scale: s, height: poleH,
+    });
+  }
+
+  // --- Bone piles -----------------------------------------------------------
+  const pileGeo = new THREE.DodecahedronGeometry(0.28, 0);
+  for (const b of layout.bones) {
+    const pile = new THREE.Mesh(pileGeo, boneMat);
+    pile.position.set(b.x, 0.13 * b.s, b.z);
+    pile.scale.set(1.2 * b.s, 0.5 * b.s, 0.8 * b.s);
+    pile.rotation.set(0.3 + (b.ry % 1) * 0.5, b.ry, (b.ry % 2) * 0.3);
+    group.add(pile);
+  }
+
+  // --- Spawn pad (entry room) ------------------------------------------------
+  const padRingMat = new THREE.MeshBasicMaterial({ color: 0xd89a3a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const padRing = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.5, 28), padRingMat);
+  padRing.rotation.x = -Math.PI / 2;
+  padRing.position.set(layout.entry.x, 0.06, layout.entry.z);
+  group.add(padRing);
+  const padRing2 = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.22, 28), padRingMat);
+  padRing2.rotation.x = -Math.PI / 2;
+  padRing2.position.set(layout.entry.x, 0.06, layout.entry.z);
+  group.add(padRing2);
+
+  // --- Arena rune rings: big painted circles mark open floors -----------------
+  let arenaRings = null;
+  if (layout.isArena) {
+    const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xe8843a, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xb23c2c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const r1 = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.55, 40), ringMat1);
+    r1.rotation.x = -Math.PI / 2;
+    r1.position.set(layout.exit.x, 0.055, layout.exit.z);
+    const r2 = new THREE.Mesh(new THREE.RingGeometry(9.6, 9.8, 48), ringMat2);
+    r2.rotation.x = -Math.PI / 2;
+    r2.position.set(layout.exit.x, 0.055, layout.exit.z);
+    const r3 = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.55, 32), ringMat2);
+    r3.rotation.x = -Math.PI / 2;
+    r3.position.set(layout.exit.x, 0.055, layout.exit.z);
+    group.add(r1, r2, r3);
+    arenaRings = { r1, r2, r3 };
+  }
+
+  // --- Rune gate (exit portal) ----------------------------------------------
+  const portal = new THREE.Group();
+  const P = layout.portal;
+  const perpX = -P.dz, perpZ = P.dx;
+  portal.position.set(P.x, 0, P.z);
+  portal.rotation.y = Math.atan2(perpZ, perpX); // local X runs across the gate, local Z points along the room axis
+  const gateBase = cylMesh(2.0, 2.15, 0.14, darkStone, { pos: [0, 0.07, 0], segments: 14, ink: 1.04 });
+  gateBase.receiveShadow = true;
+  portal.add(gateBase);
+  for (const s of [-1, 1]) {
+    const post = boxMesh(0.62, 3.5, 0.62, pillarMat, { pos: [s * 1.7, 1.75, 0], castShadow: true, ink: 1.05 });
+    portal.add(post);
+    portal.add(boxMesh(0.86, 0.3, 0.86, bandMat, { pos: [s * 1.7, 3.6, 0], ink: 1.05 }));
+    portal.add(boxMesh(0.86, 0.34, 0.86, pillarLight, { pos: [s * 1.7, 0.17, 0], ink: 1.05 }));
+  }
+  portal.add(boxMesh(4.3, 0.72, 0.74, pillarMat, { pos: [0, 4.05, 0], ink: 1.04 }));
+  portal.add(boxMesh(2.5, 0.22, 0.8, bandMat, { pos: [0, 4.48, 0], ink: 1.05 }));
+  const portalMat = new THREE.MeshBasicMaterial({ color: 0x1e0d13, transparent: true, opacity: 0.95, side: THREE.DoubleSide, fog: false });
+  const portalPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.25), portalMat);
+  portalPlane.position.set(0, 1.8, 0);
+  portal.add(portalPlane);
+  const portalGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xff8a3a, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
+  const portalGlow = new THREE.Sprite(portalGlowMat);
+  portalGlow.position.set(0, 1.8, 0);
+  portalGlow.scale.setScalar(8);
+  portal.add(portalGlow);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 10, 10, 1, true), beamMat);
+  beam.position.set(0, 5.4, 0);
+  portal.add(beam);
+  const portalRingMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const portalRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.9, 30), portalRingMat);
+  portalRing.rotation.x = -Math.PI / 2;
+  portalRing.position.y = 0.16;
+  portal.add(portalRing);
+  const portalLight = new THREE.PointLight(0xff7a30, 0, 24, 2);
+  portalLight.position.set(0, 2.2, 0);
+  portal.add(portalLight);
+  group.add(portal);
+  registerHits(portal);
+
+  const portalColors = { closed: new THREE.Color(0x1e0d13), open: new THREE.Color(0xe8843a) };
+  let portalOpen = false;
+  let portalK = 0;
+
+  function update(dt, time) {
+    for (const f of flames) {
+      const flick = 0.86 + 0.16 * Math.sin(time * 11 + f.phase) + 0.08 * Math.sin(time * 23 + f.phase * 2.1);
+      f.outer.scale.set(0.9 + 0.1 * Math.sin(time * 8.5 + f.phase), flick * 1.05, 0.9 + 0.1 * Math.cos(time * 9 + f.phase));
+      f.outer.rotation.y += dt * 1.2;
+      f.inner.scale.set(1, 0.9 + 0.22 * Math.sin(time * 15 + f.phase + 1.3), 1);
+      f.inner.rotation.y -= dt * 1.7;
+      f.glow.material.opacity = 0.44 + 0.14 * flick;
+      if (f.light) f.light.intensity = f.base * (0.82 + 0.24 * flick);
+    }
+    padRing.rotation.z = time * 0.25;
+    padRing2.rotation.z = -time * 0.18;
+    if (arenaRings) {
+      arenaRings.r1.rotation.z = time * 0.2;
+      arenaRings.r2.rotation.z = -time * 0.12;
+      arenaRings.r3.rotation.z = time * 0.35;
+    }
+    portalRing.rotation.z = time * (portalOpen ? 0.9 : 0.2);
+    portalK = clamp(portalK + (portalOpen ? dt * 1.6 : -dt * 2.5), 0, 1);
+    const ease = portalK * portalK * (3 - 2 * portalK);
+    portalMat.color.copy(portalColors.closed).lerp(portalColors.open, ease);
+    portalMat.opacity = 0.88 + 0.1 * ease;
+    const pulse = 0.88 + 0.12 * Math.sin(time * 4.2);
+    portalGlowMat.opacity = ease * 0.5 * pulse;
+    portalGlow.scale.setScalar(6.6 + 0.6 * Math.sin(time * 3.1));
+    beamMat.opacity = ease * 0.3 * pulse;
+    beam.rotation.y += dt * 0.7;
+    portalRingMat.opacity = 0.3 + ease * 0.55 * pulse;
+    portalRingMat.color.copy(portalColors.closed).lerp(new THREE.Color(0xffa13a), ease);
+    portalLight.intensity = ease * 78 * (0.86 + 0.14 * pulse);
+  }
+
+  return {
+    group, hitMeshes, colliderGroups, flames, portalLight,
+    portalPos: { x: P.x, z: P.z },
+    setPortalOpen(open) { portalOpen = !!open; },
+    isPortalOpen() { return portalOpen; },
+    update,
+  };
+}

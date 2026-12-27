@@ -1,0 +1,60 @@
+# Releasing
+
+How changes move from a branch to a GitHub Release, and how a team coordinates around it.
+
+## Versioning
+
+- The project uses [semantic versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+  - **MAJOR**: incompatible changes to saves, controls or the core run format.
+  - **MINOR**: new mechanics, content or screens (for example 1.1.0 added the Ash Clock and gear).
+  - **PATCH**: fixes and small text/UI changes.
+- The version lives in `package.json` and `package-lock.json`. Git tags are `vX.Y.Z` (for example `v1.1.0`).
+- `CHANGELOG.md` is the source of truth for release notes. `scripts/release-notes.mjs` pulls one version's section for GitHub Releases.
+
+## Branches and pull requests
+
+- `main` always reflects the latest released (or release-ready) state. It is protected: no direct pushes.
+- Work happens on short-lived branches: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
+- Every change lands through a pull request using `.github/PULL_REQUEST_TEMPLATE.md`.
+- CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm run build` on every PR and on pushes to `main`. A PR needs green CI before merge.
+- With more than one developer, require at least one review approval before merge.
+
+Recommended repository settings for the maintainer (not stored in the repo):
+
+- Branch protection on `main`: require a pull request before merging, require the CI status check (job `check`, name "Check and build"), require branches to be up to date, block force pushes and deletions.
+- Enable auto-delete of head branches after merge.
+- Use **milestones** for each release (for example `v1.1.0 — Ash Clock & gear`) and put issues and PRs in them.
+
+## Release checklist
+
+1. **Check the milestone.** Every issue and PR in the release milestone is closed or moved to the next milestone. `main` is green.
+2. **Open a release-prep PR** (`chore/release-vX.Y.Z`):
+   - Bump the version: `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and the lockfile), or edit both files.
+   - In `CHANGELOG.md`, move the `Unreleased` items under `## [X.Y.Z] - YYYY-MM-DD` and leave a fresh empty `## [Unreleased]` heading above it.
+   - Update any "current version" lines in `README.md`.
+3. **Merge the release PR** after CI passes.
+4. **Tag the release** on `main`:
+   - Recommended: open GitHub → Releases → **Draft a new release**, choose tag `vX.Y.Z` targeting `main`, title `vX.Y.Z`, paste the changelog section, and publish.
+   - Or from a local clone: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. **Let the Release workflow finish.** `.github/workflows/release.yml` runs on the tag: it checks that the tag matches `package.json`, runs `npm run check` and `npm run build`, zips `dist/` into `dust-and-bone-vX.Y.Z.zip`, writes release notes from `CHANGELOG.md`, and publishes or updates the GitHub Release with the zip attached.
+6. **Verify the release page**: correct title, notes, and the zip asset. If the workflow failed, read the Actions log, fix the cause, delete the tag and release, and repeat from step 4.
+
+## Hotfixes
+
+1. Branch `fix/<name>` from `main`.
+2. Fix, add a changelog line under `Unreleased`, open a PR.
+3. After merge, follow the release checklist with a PATCH bump (`X.Y.(Z+1)`) and a `fix:` summary in the release notes.
+
+## Working in parallel
+
+- Keep PRs small and single-purpose so two developers rarely touch the same code.
+- High-traffic files: `src/main.js` (game runtime) and `src/style.css`. If two PRs must touch them, merge the smaller one first and rebase the other.
+- `index.html` holds UI markup and player-facing copy; `docs/ASH-CLOCK.md` holds mechanic numbers. Update both when a mechanic changes so the manual and docs agree with the code.
+- Use issues for anything that is not being done right now, and label them with the release milestone they are planned for.
+- Never commit credentials. For cloud saves, each developer uses their own local `.env.local` or Freebuff project secrets.
+
+## What is not automated yet
+
+- No deploy workflow. `dist/` is a static site and can be hosted on any static host. Add a deploy job to `.github/workflows/release.yml` once the team picks a host.
+- No automated browser/playtest suite. `npm run check` covers generators, the clock and gear; gameplay feel still needs a manual run (see `CONTRIBUTING.md`).
+- The GitHub Release workflow needs Actions enabled for the repository and `contents: write` permission (set in the workflow file).

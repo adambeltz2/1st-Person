@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run headless checks (floors, Ash Clock, gear)
+        run: npm run check
+
+      - name: Build the game
+        run: npm run build
+
+      - name: Upload the build for download
+        uses: actions/upload-artifact@v4
+        with:
+          name: dust-and-bone-dist
+          path: dist
+          retention-days: 7
