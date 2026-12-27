@@ -8,6 +8,18 @@ Current version: **1.1.0** — see [CHANGELOG.md](CHANGELOG.md).
 
 Play in the browser: <https://adambeltz2.github.io/1st-Person/> (live after GitHub Pages is turned on in the repository settings).
 
+## Screenshots
+
+![Title screen with the version badge](docs/screenshots/title.png)
+
+| | |
+| --- | --- |
+| ![Boss arena with the Herald of Ash, Bone Husk, Choir Gunner and Ash Stalker](docs/screenshots/boss-arena.png) | ![Gameplay with controller hints, carved walls, flame braziers and a legendary rifle](docs/screenshots/gameplay.png) |
+| ![The four enemy models: Ash Stalker, Choir Gunner, Bone Husk and Herald of Ash](docs/screenshots/enemies.png) | ![All five gun types with the gloved first-person hands](docs/screenshots/weapons.png) |
+| ![Pause screen with keyboard, mouse and gamepad controls](docs/screenshots/pause.png) | ![Field Manual with controls, enemies, loot and the Ash Clock](docs/screenshots/field-manual.png) |
+
+Screenshots are taken from the dev server at version 1.1.0. They live in `docs/screenshots/`.
+
 ## Quick start
 
 Requires Node 22 or newer.
@@ -108,7 +120,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `scripts/release-notes.mjs` | Pulls a version's section from the changelog for GitHub Releases. |
 | `firestore.rules` | Firestore security rules: each player can only touch their own document. |
 | `vite.config.js` | Vite build settings. Sets the base path `/1st-Person/` for GitHub Pages. |
-| `docs/` | Design, architecture, cloud-save and release documentation. |
+| `docs/` | Design, architecture, cloud-save and release documentation. `docs/screenshots/` holds the images shown in this README. |
 | `.github/` | CI, release and Pages workflows, PR and issue templates, code owners. |
 
 ## Documentation
