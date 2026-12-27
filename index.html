@@ -100,7 +100,7 @@
         <div id="ammo-warning" class="ammo-warning hidden">OUT OF AMMO — SWITCH WEAPONS</div>
 
         <div class="hud-bottom-left">
-          <div class="controls-mini">
+          <div class="controls-mini kbm-mini" id="kbm-mini">
             <span><kbd>WASD</kbd> Move</span>
             <span><kbd>SHIFT</kbd> Sprint</span>
             <span><kbd>SPACE</kbd> Jump</span>
@@ -108,6 +108,18 @@
             <span><kbd>E</kbd> Loot</span>
             <span><kbd>TAB</kbd> Arsenal</span>
             <span><kbd>M</kbd> Mute</span>
+          </div>
+          <div class="controls-mini pad-mini" id="pad-mini">
+            <span><kbd>LS</kbd> Move</span>
+            <span><kbd>RS</kbd> Aim</span>
+            <span><kbd>RT</kbd> Shoot</span>
+            <span><kbd>LT</kbd> Sprint</span>
+            <span><kbd>A</kbd> Jump</span>
+            <span><kbd>B</kbd> Loot</span>
+            <span><kbd>X</kbd> Reload</span>
+            <span><kbd>Y / RB</kbd> Swap gun</span>
+            <span><kbd>VIEW</kbd> Arsenal</span>
+            <span><kbd>START</kbd> Pause</span>
           </div>
         </div>
 
@@ -119,10 +131,12 @@
         <div id="mute-indicator" class="mute-indicator hidden">SOUND OFF</div>
         <div id="look-note" class="look-note hidden">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd>P</kbd> PAUSE</div>
       </div>
+      <div id="pad-indicator" class="pad-indicator hidden" aria-live="polite"></div>
 
       <!-- Title screen -->
       <section id="menu" class="screen menu-screen">
         <div class="menu-shade" aria-hidden="true"></div>
+        <div class="menu-version">VERSION <b id="menu-version">—</b></div>
         <div class="menu-main">
           <div class="kicker"><span class="kicker-line"></span>THE PIT REMEMBERS EVERYTHING</div>
           <h1 class="logo" aria-label="Dust and Bone">
@@ -165,8 +179,9 @@
             <span><kbd>TAB</kbd> Arsenal</span>
             <span><kbd>SHIFT</kbd> Sprint</span>
             <span><kbd>SPACE</kbd> Jump</span>
+            <span><kbd>PAD</kbd> Plug in and play</span>
           </div>
-          <div class="menu-note">KEYBOARD + MOUSE · HEADPHONES RECOMMENDED</div>
+          <div class="menu-note">KEYBOARD + MOUSE OR GAMEPAD · HEADPHONES RECOMMENDED</div>
         </div>
       </section>
 
@@ -205,6 +220,19 @@
               <div><kbd>TAB</kbd><span>Field arsenal</span></div>
               <div><kbd>M</kbd><span>Mute sound</span></div>
               <div><kbd>P / ESC</kbd><span>Pause</span></div>
+            </div>
+            <h3 class="controls-heading controls-subheading">GAMEPAD</h3>
+            <div class="controls-grid controls-grid-pad">
+              <div><kbd>LS / RS</kbd><span>Move / aim</span></div>
+              <div><kbd>RT / LT</kbd><span>Shoot / sprint</span></div>
+              <div><kbd>A / B</kbd><span>Jump / take loot</span></div>
+              <div><kbd>X</kbd><span>Reload</span></div>
+              <div><kbd>Y / RB</kbd><span>Next gun</span></div>
+              <div><kbd>LB / D-PAD</kbd><span>Previous / next gun</span></div>
+              <div><kbd>VIEW</kbd><span>Field arsenal</span></div>
+              <div><kbd>START</kbd><span>Pause</span></div>
+              <div><kbd>D-PAD / LS</kbd><span>Move in menus</span></div>
+              <div><kbd>A / B</kbd><span>Pick / go back</span></div>
             </div>
             <div class="tip-box">
               <b>FIELD TIP</b>
@@ -326,6 +354,7 @@
             </article>
             <article class="manual-card">
               <h3>CONTROLS</h3>
+              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back.</p>
               <div class="controls-grid manual-controls">
                 <div><kbd>W A S D</kbd><span>Move</span></div>
                 <div><kbd>MOUSE</kbd><span>Aim</span></div>
@@ -338,6 +367,21 @@
                 <div><kbd>TAB</kbd><span>Field arsenal</span></div>
                 <div><kbd>M</kbd><span>Mute sound</span></div>
                 <div><kbd>P / ESC</kbd><span>Pause</span></div>
+              </div>
+              <h3 class="manual-subheading">GAMEPAD</h3>
+              <div class="controls-grid manual-controls">
+                <div><kbd>LEFT STICK</kbd><span>Move</span></div>
+                <div><kbd>RIGHT STICK</kbd><span>Aim</span></div>
+                <div><kbd>RT</kbd><span>Shoot</span></div>
+                <div><kbd>LT / L3</kbd><span>Sprint</span></div>
+                <div><kbd>A</kbd><span>Jump / pick in menus</span></div>
+                <div><kbd>B</kbd><span>Take loot / go back</span></div>
+                <div><kbd>X</kbd><span>Reload</span></div>
+                <div><kbd>Y / RB</kbd><span>Next gun</span></div>
+                <div><kbd>LB / D-PAD</kbd><span>Previous / next gun</span></div>
+                <div><kbd>VIEW</kbd><span>Field arsenal</span></div>
+                <div><kbd>START</kbd><span>Pause / resume</span></div>
+                <div><kbd>D-PAD / LEFT STICK</kbd><span>Move in menus</span></div>
               </div>
               <div class="tip-box">
                 <b>IF MOUSE CAPTURE IS BLOCKED</b>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture } from './render.js';
+import { toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -930,11 +930,67 @@ function getFloorTexture(renderer) {
   return tex;
 }
 
+// Painted spiral for the rune gate. The plane spins; colour tint shows open or shut.
+function makePortalTexture() {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#160a10';
+  ctx.fillRect(0, 0, size, size);
+  const g = ctx.createRadialGradient(128, 128, 2, 128, 128, 126);
+  g.addColorStop(0, '#ffe3a0');
+  g.addColorStop(0.16, '#ff9c3a');
+  g.addColorStop(0.42, '#e85a24');
+  g.addColorStop(0.78, '#7a1f24');
+  g.addColorStop(1, '#250d16');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(128, 128, 126, 0, Math.PI * 2);
+  ctx.fill();
+  // Spiral arms: six bands of shrinking dashes curl into the centre.
+  for (let arm = 0; arm < 6; arm++) {
+    for (let k = 0; k < 18; k++) {
+      const a = arm * (Math.PI / 3) + k * 0.24;
+      const r = 16 + k * 6.4;
+      ctx.strokeStyle = k % 3 === 0 ? 'rgba(255, 238, 178, 0.8)' : k % 3 === 1 ? 'rgba(255, 150, 58, 0.7)' : 'rgba(120, 24, 34, 0.72)';
+      ctx.lineWidth = 10 - k * 0.32;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 2.2 + k * 0.28, a, a + 0.8);
+      ctx.stroke();
+    }
+  }
+  // Dark round frame and a ring of rune diamonds.
+  ctx.strokeStyle = '#1b0b12';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 122, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const x = 128 + Math.cos(a) * 106, y = 128 + Math.sin(a) * 106;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a + Math.PI / 4);
+    ctx.fillStyle = '#1b0b12';
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.fillStyle = '#ffd88a';
+    ctx.fillRect(-3.5, -3.5, 7, 7);
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // ---------------------------------------------------------------------------
 // Geometry builder: turns a layout into meshes, colliders and animated bits
 // ---------------------------------------------------------------------------
 export function buildDungeon(layout, renderer) {
   const glowTex = makeGlowTexture();
+  const flameTex = makeFlameTexture();
+  const portalTex = makePortalTexture();
   const group = new THREE.Group();
   group.name = `dungeon-${layout.seed}`;
   const hitMeshes = [];
@@ -980,51 +1036,105 @@ export function buildDungeon(layout, renderer) {
     base.receiveShadow = true;
     ink(base, 1.016);
     group.add(base);
+    // Plinth, carved course lines and a cornice break up the long wall faces.
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.16, 0.6, w.d + 0.16), darkStone);
+    plinth.position.set(w.x, 0.3, w.z);
+    plinth.receiveShadow = true;
+    ink(plinth, 1.03);
+    group.add(plinth);
+    const courseA = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.06, 0.055, w.d + 0.06), darkStone);
+    courseA.position.set(w.x, 1.52, w.z);
+    group.add(courseA);
+    const courseB = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.06, 0.055, w.d + 0.06), darkStone);
+    courseB.position.set(w.x, 2.78, w.z);
+    group.add(courseB);
     const top = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.3, 1.05, w.d + 0.3), stoneTopMat);
     top.position.set(w.x, baseH + 0.525, w.z);
     top.receiveShadow = true;
     ink(top, 1.035);
     group.add(top);
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.24, 0.2, w.d + 0.24), darkStone);
+    cornice.position.set(w.x, baseH - 0.02, w.z);
+    cornice.receiveShadow = true;
+    ink(cornice, 1.035);
+    group.add(cornice);
     // A thin ochre line under the cap gives the walls a worn painted band.
     const band = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.1, 0.16, w.d + 0.1), ochreMat);
-    band.position.set(w.x, baseH - 0.12, w.z);
+    band.position.set(w.x, baseH - 0.28, w.z);
     group.add(band);
-    hitMeshes.push(base, top, band);
+    // Carved pilasters along long walls give scale and a rhythm of light and shade.
+    const alongX = w.w >= w.d;
+    const span = alongX ? w.w : w.d;
+    if (span >= 9) {
+      const count = Math.min(10, Math.floor((span - 3) / 4.6));
+      for (let i = 0; i < count; i++) {
+        const offset = -span / 2 + 2.3 + i * ((span - 4.6) / Math.max(1, count - 1));
+        const pil = roundedBoxMesh(alongX ? 0.46 : w.w + 0.17, baseH - 0.35, alongX ? w.d + 0.17 : 0.46, 0.075, stoneTopMat, {
+          pos: [w.x + (alongX ? offset : 0), (baseH - 0.35) / 2, w.z + (alongX ? 0 : offset)],
+          receiveShadow: true, ink: 1.028,
+        });
+        group.add(pil);
+      }
+    }
+    hitMeshes.push(base, top);
   }
 
   // --- Pillars --------------------------------------------------------------
   for (const pos of layout.pillars) {
     const p = new THREE.Group();
     p.position.set(pos.x, 0, pos.z);
-    p.add(boxMesh(2.7, 0.65, 2.7, pillarMat, { pos: [0, 0.325, 0], castShadow: true, receiveShadow: true, ink: 1.035 }));
-    p.add(boxMesh(2.2, 0.5, 2.2, pillarLight, { pos: [0, 0.85, 0], castShadow: true, receiveShadow: true, ink: 1.035 }));
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.08, 4.7, 7), pillarMat);
-    shaft.position.y = 3.3;
-    shaft.castShadow = true;
-    shaft.receiveShadow = true;
-    ink(shaft, 1.04);
+    // Stepped round plinth with a carved torus moulding.
+    p.add(cylMesh(1.46, 1.56, 0.26, pillarMat, { pos: [0, 0.13, 0], segments: 18, castShadow: true, receiveShadow: true, ink: 1.035 }));
+    p.add(cylMesh(1.3, 1.4, 0.3, pillarLight, { pos: [0, 0.41, 0], segments: 18, castShadow: true, receiveShadow: true, ink: 1.035 }));
+    const baseMould = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.11, 8, 24), bandMat);
+    baseMould.position.y = 0.62;
+    baseMould.rotation.x = Math.PI / 2;
+    baseMould.castShadow = true;
+    ink(baseMould, 1.055);
+    p.add(baseMould);
+    // Tall lathe shaft with a gentle taper and bulge, plus raised fluting ribs.
+    const shaft = latheMesh([[1.05, 0.64], [0.98, 0.95], [0.92, 2.0], [0.92, 3.9], [0.98, 4.65], [1.12, 5.05]], pillarMat, { segments: 22, castShadow: true, receiveShadow: true, ink: 1.035 });
     p.add(shaft);
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), pillarLight);
-    crown.position.set(0.1, 5.55, 0.05);
-    crown.scale.set(0.95, 0.5, 0.9);
-    crown.rotation.set(0.25, 0.4, 0.15);
-    ink(crown, 1.05);
-    p.add(crown);
-    for (const by of [1.9, 4.3]) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(1.01, 0.13, 5, 12), bandMat);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rib = roundedBoxMesh(0.085, 3.9, 0.07, 0.025, pillarLight, { pos: [Math.sin(a) * 0.925, 2.82, Math.cos(a) * 0.925], ink: 1.08 });
+      rib.rotation.y = a;
+      rib.castShadow = false;
+      p.add(rib);
+    }
+    for (const by of [1.78, 4.28]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.115, 8, 26), bandMat);
       band.position.y = by;
       band.rotation.x = Math.PI / 2;
-      ink(band, 1.07);
+      band.castShadow = true;
+      ink(band, 1.055);
       p.add(band);
     }
+    // Capital: flared necking, torus ring and a wide abacus slab.
+    p.add(cylMesh(1.28, 0.94, 0.34, pillarLight, { pos: [0, 5.24, 0], segments: 18, castShadow: true, ink: 1.04 }));
+    const capMould = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.1, 8, 24), bandMat);
+    capMould.position.y = 5.06;
+    capMould.rotation.x = Math.PI / 2;
+    capMould.castShadow = true;
+    ink(capMould, 1.055);
+    p.add(capMould);
+    p.add(cylMesh(1.58, 1.5, 0.4, pillarMat, { pos: [0, 5.6, 0], segments: 8, castShadow: true, ink: 1.035 }));
+    // A broken crown stone sits on the abacus to catch the moonlight.
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), pillarLight);
+    crown.position.set(0.16, 5.92, 0.08);
+    crown.scale.set(0.98, 0.46, 0.9);
+    crown.rotation.set(0.25, 0.4, 0.15);
+    ink(crown, 1.045);
+    p.add(crown);
+    // Glowing rune plaques on four faces, wrapped at the shaft's mid radius.
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
       const rune = new THREE.Group();
-      rune.position.set(Math.sin(a) * 1.07, 3.25, Math.cos(a) * 1.07);
+      rune.position.set(Math.sin(a) * 0.975, 3.15, Math.cos(a) * 0.975);
       rune.rotation.y = a;
-      rune.add(boxMesh(0.11, 1.25, 0.04, runeMat, { ink: false }));
-      rune.add(boxMesh(0.44, 0.1, 0.04, runeMat, { pos: [0, 0.25, 0], ink: false }));
-      rune.add(boxMesh(0.34, 0.1, 0.04, runeMat, { pos: [0.05, -0.26, 0], rot: [0, 0, -0.6], ink: false }));
+      rune.add(boxMesh(0.11, 1.28, 0.04, runeMat, { ink: false }));
+      rune.add(boxMesh(0.46, 0.1, 0.04, runeMat, { pos: [0, 0.25, 0], ink: false }));
+      rune.add(boxMesh(0.36, 0.1, 0.04, runeMat, { pos: [0.05, -0.27, 0], rot: [0, 0, -0.6], ink: false }));
       p.add(rune);
     }
     group.add(p);
@@ -1078,17 +1188,44 @@ export function buildDungeon(layout, renderer) {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
     const poleH = b.poleH, s = b.scale;
-    g.add(cylMesh(0.16, 0.28, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 6, castShadow: true, ink: 1.06 }));
-    g.add(cylMesh(0.55, 0.68, 0.25, brassMat, { pos: [0, 0.125, 0], segments: 8, ink: 1.05 }));
-    g.add(mesh(new THREE.CylinderGeometry(0.95 * s, 0.42 * s, 0.62 * s, 8, 1, true), brassMat, { pos: [0, poleH + 0.22, 0], ink: 1.05 }));
-    g.add(cylMesh(0.94 * s, 0.94 * s, 0.12, ironMat, { pos: [0, poleH + 0.5, 0], segments: 8, ink: 1.05 }));
-    g.add(cylMesh(0.8 * s, 0.8 * s, 0.08, glowMaterial(0xff5a1a), { pos: [0, poleH + 0.56, 0], segments: 8, ink: false }));
-    const flameOuter = mesh(new THREE.ConeGeometry(0.62 * s, 1.7 * s, 5), new THREE.MeshBasicMaterial({ color: 0xff5a1c, transparent: true, opacity: 0.92, fog: false }), { pos: [0, poleH + 1.3 * s, 0], ink: false });
-    const flameInner = mesh(new THREE.ConeGeometry(0.34 * s, 1.05 * s, 5), new THREE.MeshBasicMaterial({ color: 0xffd35a, fog: false }), { pos: [0, poleH + 1.1 * s, 0], ink: false });
-    g.add(flameOuter, flameInner);
+    g.add(cylMesh(0.16, 0.28, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 10, castShadow: true, ink: 1.06 }));
+    g.add(cylMesh(0.48, 0.56, 0.22, brassMat, { pos: [0, 0.11, 0], segments: 14, ink: 1.05 }));
+    for (const y of [poleH * 0.3, poleH * 0.64]) {
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 6, 14), brassMat);
+      collar.position.y = y;
+      collar.rotation.x = Math.PI / 2;
+      ink(collar, 1.09);
+      g.add(collar);
+    }
+    // Shallow hammered bowl with a rolled rim and a bed of glowing coals.
+    g.add(latheMesh([[0.001, 0.0], [0.36, 0.02], [0.58, 0.16], [0.88, 0.48], [1.03, 0.62], [0.97, 0.68], [0.74, 0.46], [0.42, 0.2], [0.001, 0.12]], brassMat, {
+      pos: [0, poleH - 0.14 * s, 0], scale: [s, s, s], segments: 20, castShadow: true, ink: 1.045,
+    }));
+    const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(1.0 * s, 0.065 * s, 8, 26), ironMat);
+    bowlRim.position.y = poleH + 0.5 * s;
+    bowlRim.rotation.x = Math.PI / 2;
+    ink(bowlRim, 1.06);
+    g.add(bowlRim);
+    const coalsMat = glowMaterial(0xffa23a);
+    for (const [cx, cz, cr] of [[-0.3, 0.14, 0.11], [0.22, -0.16, 0.13], [0.36, 0.2, 0.09], [-0.12, -0.28, 0.1], [0.02, 0.3, 0.08]]) {
+      g.add(mesh(new THREE.DodecahedronGeometry(cr * s, 0), coalsMat, { pos: [cx * s, poleH + 0.53 * s, cz * s], ink: false }));
+    }
+    // Painted flame sprites (dark outline + hot core) instead of plain cones.
+    const outerMat = new THREE.SpriteMaterial({ map: flameTex, transparent: true, opacity: 0.96, depthWrite: false, fog: false });
+    const flameOuter = new THREE.Sprite(outerMat);
+    flameOuter.center.set(0.5, 0.08);
+    flameOuter.position.set(0, poleH + 0.5 * s, 0);
+    flameOuter.scale.set(1.75 * s, 2.75 * s, 1);
+    g.add(flameOuter);
+    const innerMat = new THREE.SpriteMaterial({ map: flameTex, color: 0xffe6b0, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+    const flameInner = new THREE.Sprite(innerMat);
+    flameInner.center.set(0.5, 0.08);
+    flameInner.position.set(0, poleH + 0.52 * s, 0);
+    flameInner.scale.set(1.0 * s, 1.65 * s, 1);
+    g.add(flameInner);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7b2a, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.position.set(0, poleH + 1.2 * s, 0);
-    glow.scale.setScalar(5.6 * s);
+    glow.position.set(0, poleH + 1.35 * s, 0);
+    glow.scale.setScalar(5.8 * s);
     g.add(glow);
     let light = null;
     if (b.lit) {
@@ -1150,18 +1287,38 @@ export function buildDungeon(layout, renderer) {
   const gateBase = cylMesh(2.0, 2.15, 0.14, darkStone, { pos: [0, 0.07, 0], segments: 14, ink: 1.04 });
   gateBase.receiveShadow = true;
   portal.add(gateBase);
+  // Twin carved gate posts with moulded bases and capitals.
   for (const s of [-1, 1]) {
-    const post = boxMesh(0.62, 3.5, 0.62, pillarMat, { pos: [s * 1.7, 1.75, 0], castShadow: true, ink: 1.05 });
+    const post = latheMesh([[0.5, 0], [0.48, 0.16], [0.36, 0.28], [0.31, 0.5], [0.3, 2.7], [0.34, 3.05], [0.48, 3.25], [0.48, 3.4]], pillarMat, { pos: [s * 1.7, 0, 0], segments: 18, castShadow: true, ink: 1.045 });
     portal.add(post);
-    portal.add(boxMesh(0.86, 0.3, 0.86, bandMat, { pos: [s * 1.7, 3.6, 0], ink: 1.05 }));
-    portal.add(boxMesh(0.86, 0.34, 0.86, pillarLight, { pos: [s * 1.7, 0.17, 0], ink: 1.05 }));
+    for (const [y, r] of [[0.5, 0.32], [1.15, 0.315], [2.55, 0.32], [3.05, 0.36]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.065, 8, 20), y === 1.15 || y === 2.55 ? bandMat : pillarLight);
+      ring.position.set(s * 1.7, y, 0);
+      ring.rotation.x = Math.PI / 2;
+      ink(ring, 1.065);
+      portal.add(ring);
+    }
   }
-  portal.add(boxMesh(4.3, 0.72, 0.74, pillarMat, { pos: [0, 4.05, 0], ink: 1.04 }));
-  portal.add(boxMesh(2.5, 0.22, 0.8, bandMat, { pos: [0, 4.48, 0], ink: 1.05 }));
-  const portalMat = new THREE.MeshBasicMaterial({ color: 0x1e0d13, transparent: true, opacity: 0.95, side: THREE.DoubleSide, fog: false });
-  const portalPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.25), portalMat);
-  portalPlane.position.set(0, 1.8, 0);
+  // Rounded stone arch with a gold inner band and glowing keystone.
+  const archStone = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.28, 10, 32, Math.PI), pillarMat);
+  archStone.position.set(0, 3.3, 0);
+  ink(archStone, 1.04);
+  portal.add(archStone);
+  const archGold = new THREE.Mesh(new THREE.TorusGeometry(1.43, 0.075, 8, 30, Math.PI), bandMat);
+  archGold.position.set(0, 3.3, 0.2);
+  ink(archGold, 1.07);
+  portal.add(archGold);
+  const keystone = mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xffb24a, fog: false }), { pos: [0, 5.18, 0.16], scale: [0.9, 1.25, 0.55], ink: false });
+  portal.add(keystone);
+  // Spinning spiral face: dim when shut, blazing when the floor is clear.
+  const portalMat = new THREE.MeshBasicMaterial({ map: portalTex, color: 0x4a262a, transparent: true, opacity: 0.95, side: THREE.DoubleSide, fog: false });
+  const portalPlane = new THREE.Mesh(new THREE.CircleGeometry(1.42, 40), portalMat);
+  portalPlane.position.set(0, 1.85, 0);
   portal.add(portalPlane);
+  const portalInnerRimMat = new THREE.MeshBasicMaterial({ color: 0xffc36a, transparent: true, opacity: 0.2, fog: false });
+  const portalInnerRim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.035, 6, 36), portalInnerRimMat);
+  portalInnerRim.position.set(0, 1.85, 0.05);
+  portal.add(portalInnerRim);
   const portalGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xff8a3a, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
   const portalGlow = new THREE.Sprite(portalGlowMat);
   portalGlow.position.set(0, 1.8, 0);
@@ -1182,17 +1339,20 @@ export function buildDungeon(layout, renderer) {
   group.add(portal);
   registerHits(portal);
 
-  const portalColors = { closed: new THREE.Color(0x1e0d13), open: new THREE.Color(0xe8843a) };
+  const portalColors = { closed: new THREE.Color(0x4a262a), open: new THREE.Color(0xffffff) };
   let portalOpen = false;
   let portalK = 0;
 
   function update(dt, time) {
     for (const f of flames) {
       const flick = 0.86 + 0.16 * Math.sin(time * 11 + f.phase) + 0.08 * Math.sin(time * 23 + f.phase * 2.1);
-      f.outer.scale.set(0.9 + 0.1 * Math.sin(time * 8.5 + f.phase), flick * 1.05, 0.9 + 0.1 * Math.cos(time * 9 + f.phase));
-      f.outer.rotation.y += dt * 1.2;
-      f.inner.scale.set(1, 0.9 + 0.22 * Math.sin(time * 15 + f.phase + 1.3), 1);
-      f.inner.rotation.y -= dt * 1.7;
+      const s = f.scale;
+      f.outer.scale.set((1.75 + 0.12 * Math.sin(time * 8.5 + f.phase) + 0.06 * Math.cos(time * 13 + f.phase)) * s, (2.75 * flick) * s, 1);
+      f.outer.position.y = f.height + 0.5 * s + 0.04 * Math.sin(time * 9 + f.phase) * s;
+      f.outer.material.rotation = 0.07 * Math.sin(time * 6.4 + f.phase * 1.7);
+      f.inner.scale.set((0.98 + 0.08 * Math.cos(time * 12 + f.phase)) * s, (1.65 * (0.9 + 0.18 * Math.sin(time * 15 + f.phase + 1.3))) * s, 1);
+      f.inner.material.rotation = f.outer.material.rotation;
+      f.inner.material.opacity = 0.42 + 0.16 * (flick - 0.86) / 0.24;
       f.glow.material.opacity = 0.44 + 0.14 * flick;
       if (f.light) f.light.intensity = f.base * (0.82 + 0.24 * flick);
     }
@@ -1208,6 +1368,8 @@ export function buildDungeon(layout, renderer) {
     const ease = portalK * portalK * (3 - 2 * portalK);
     portalMat.color.copy(portalColors.closed).lerp(portalColors.open, ease);
     portalMat.opacity = 0.88 + 0.1 * ease;
+    portalPlane.rotation.z -= dt * (0.22 + ease * 1.35);
+    portalInnerRimMat.opacity = 0.16 + ease * 0.62 * (0.85 + 0.15 * Math.sin(time * 4.2));
     const pulse = 0.88 + 0.12 * Math.sin(time * 4.2);
     portalGlowMat.opacity = ease * 0.5 * pulse;
     portalGlow.scale.setScalar(6.6 + 0.6 * Math.sin(time * 3.1));

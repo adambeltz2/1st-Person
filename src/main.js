@@ -4,15 +4,23 @@ import '@fontsource/rajdhani/latin-600.css';
 import '@fontsource/rajdhani/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createEnemyModel, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
+import { readPad } from './gamepad.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
+
+// The build replaces __APP_VERSION__ with the version in package.json.
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
 // ---------------------------------------------------------------------------
 // DOM
@@ -31,8 +39,8 @@ const els = {
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
   crosshair: $('crosshair'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
-  weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), lookNote: $('look-note'),
-  menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'),
+  weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
+  menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
@@ -57,13 +65,22 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.045, 460);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const world = createWorld(scene, renderer);
+
+// Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(pixelRatio);
+composer.setSize(window.innerWidth, window.innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 const glowTex = world.glowTex;
 const sparkTex = makeSparkTexture();
 
@@ -173,7 +190,10 @@ const player = {
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
   lastHurt: -20, shieldRecharging: false, swapTimer: 0,
 };
-const input = { keys: Object.create(null), fireHeld: false, fireJustPressed: false };
+const input = {
+  keys: Object.create(null), fireHeld: false, fireJustPressed: false, mouseFireHeld: false,
+  mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
+};
 const enemies = [];
 const pickups = [];
 const bolts = [];
@@ -372,10 +392,10 @@ function clearTracers() {
 // First-person viewmodel
 // ---------------------------------------------------------------------------
 const VM_POS = {
-  pistol: [0.17, -0.125, -0.62], smg: [0.17, -0.14, -0.64], shotgun: [0.18, -0.14, -0.62],
-  rifle: [0.17, -0.14, -0.62], sniper: [0.16, -0.13, -0.6],
+  pistol: [0.2, -0.155, -0.72], smg: [0.2, -0.165, -0.75], shotgun: [0.21, -0.17, -0.77],
+  rifle: [0.21, -0.17, -0.77], sniper: [0.2, -0.16, -0.74],
 };
-const VM_SCALE = { pistol: 0.78, smg: 0.76, shotgun: 0.72, rifle: 0.73, sniper: 0.63 };
+const VM_SCALE = { pistol: 0.76, smg: 0.7, shotgun: 0.65, rifle: 0.64, sniper: 0.56 };
 const RECOIL = { pistol: 0.014, smg: 0.0045, shotgun: 0.04, rifle: 0.007, sniper: 0.055 };
 const BLOOM_PER_SHOT = { pistol: 0.22, smg: 0.13, shotgun: 0.5, rifle: 0.13, sniper: 0.7 };
 const vmRoot = new THREE.Group();
@@ -1773,13 +1793,15 @@ function updatePlayer(dt, t) {
   }
   let fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   let str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const pad = input.pad;
+  if (pad) { fwd += -pad.moveY; str += pad.moveX; }
   const len = Math.hypot(fwd, str);
   if (len > 1) { fwd /= len; str /= len; }
   const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
   const moveX = -sinY * fwd + cosY * str;
   const moveZ = -cosY * fwd - sinY * str;
   player.strafeAmt = str;
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld;
+  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld;
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
   // Boots move the legs; Windstep stacks add more speed for a few seconds after kills.
@@ -1908,6 +1930,13 @@ function fireWeapon(w) {
 // Legendary custom names keep their hand-tuned stats; this hook leaves room for future tuning.
 function damageMultiplierFor(w) {
   return 1;
+}
+
+function tryJump() {
+  if (state.mode !== 'playing' || !player.grounded) return;
+  player.vel.y = 6.5;
+  player.grounded = false;
+  player.sprinting = false;
 }
 
 function startReload() {
@@ -2155,6 +2184,7 @@ function openPause() {
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   state.pointerFallback = false;
@@ -2170,6 +2200,7 @@ function openPause() {
   els.ammoWarning.classList.add('hidden');
   renderPauseStats();
   els.pause.classList.remove('hidden');
+  ensurePadFocus();
   audio.ui();
 }
 
@@ -2179,6 +2210,7 @@ function resumeGame() {
   state.mode = 'playing';
   state.fireGuardUntil = state.time + 0.25;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   audio.ui();
@@ -2198,6 +2230,7 @@ function openInventory(mode = 'manage', pickup = null) {
   state.pendingDrop = pickup;
   state.selectedSlot = player.slot;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   if (state.mode === 'playing') {
@@ -2222,6 +2255,7 @@ function openInventory(mode = 'manage', pickup = null) {
   els.inventory.classList.remove('hidden');
   els.inventory.scrollTop = 0;
   renderInventory();
+  ensurePadFocus();
   audio.ui();
 }
 
@@ -2238,9 +2272,11 @@ function closeInventory() {
     state.mode = 'playing';
     state.fireGuardUntil = state.time + 0.25;
     input.fireHeld = false;
+  input.mouseFireHeld = false;
     input.fireJustPressed = false;
     requestLock();
   }
+  ensurePadFocus();
   audio.ui();
 }
 
@@ -2375,6 +2411,7 @@ function die() {
   state.clock.active = false;
   state.mode = 'dead';
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   state.pointerFallback = false;
@@ -2400,6 +2437,7 @@ function die() {
   els.deathLine.textContent = pickRandom(lines);
   renderEndStats(els.deathStats);
   els.death.classList.remove('hidden');
+  ensurePadFocus();
 }
 
 function showVictory() {
@@ -2409,6 +2447,7 @@ function showVictory() {
   state.victoryTimer = 0;
   state.victoryShown = true;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   state.pointerFallback = false;
@@ -2429,6 +2468,7 @@ function showVictory() {
   refreshRecordUI();
   renderEndStats(els.victoryStats);
   els.victory.classList.remove('hidden');
+  ensurePadFocus();
   audio.waveClear();
 }
 
@@ -2438,6 +2478,7 @@ function continueEndless() {
   state.mode = 'playing';
   state.victoryPending = false;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   audio.ui();
@@ -2454,12 +2495,14 @@ function openManual() {
   els.menu.classList.add('hidden');
   els.manual.classList.remove('hidden');
   els.manual.scrollTop = 0;
+  ensurePadFocus();
 }
 function closeManual() {
   if (!state.manualOpen) return;
   state.manualOpen = false;
   els.manual.classList.add('hidden');
   els.menu.classList.remove('hidden');
+  ensurePadFocus();
 }
 
 // ---------------------------------------------------------------------------
@@ -2589,6 +2632,7 @@ function sealFloor() {
   c.left = 0;
   state.mode = 'sealed';
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   state.pointerFallback = false;
@@ -2615,6 +2659,7 @@ function sealFloor() {
   els.sealedLine.textContent = pickRandom(lines);
   renderEndStats(els.sealedStats);
   els.sealed.classList.remove('hidden');
+  ensurePadFocus();
   audio.shieldBreak();
 }
 
@@ -2718,6 +2763,7 @@ function descendFloor(opts = {}) {
   beginFloor(next);
   state.fireGuardUntil = state.time + 0.3;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   if (opts.endless || next === 11) showToast('Endless descent. The Choir has no bottom.', 2600);
@@ -3007,6 +3053,7 @@ function resetRun() {
   state.victoryTimer = 0;
   state.promptKey = '';
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   camera.fov = 78;
@@ -3075,12 +3122,14 @@ function quitToTitle() {
   state.kills = 0;
   state.credits = 0;
   input.fireHeld = false;
+  input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
   vmRoot.visible = false;
   camera.fov = 66;
   camera.updateProjectionMatrix();
   refreshRecordUI();
+  ensurePadFocus();
 }
 
 // ---------------------------------------------------------------------------
@@ -3286,6 +3335,8 @@ function adaptResolution(raw) {
     pixelRatio = next;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
   }
 }
 
@@ -3296,6 +3347,7 @@ function animate(now) {
   const dt = Math.min(0.05, raw > 0.0001 ? raw : 1 / 60);
   adaptResolution(raw);
   state.time += dt;
+  pollGamepad(dt);
   const t = state.time;
   if (state.mode === 'playing') {
     updatePlaying(dt, t);
@@ -3311,12 +3363,206 @@ function animate(now) {
     updateEnemyBars();
     drawMinimap(dt);
   }
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 // ---------------------------------------------------------------------------
 // Input and pointer lock (with a fallback for embedded browsers)
 // ---------------------------------------------------------------------------
+let padIndicatorTimeout = null;
+function showPadIndicator(text, ms = 2200) {
+  if (!els.padIndicator) return;
+  els.padIndicator.textContent = text;
+  els.padIndicator.classList.remove('hidden');
+  clearTimeout(padIndicatorTimeout);
+  padIndicatorTimeout = setTimeout(() => els.padIndicator.classList.add('hidden'), ms);
+}
+
+// The overlay that currently takes input, or null while playing.
+function visibleScreen() {
+  switch (state.mode) {
+    case 'menu': return state.manualOpen ? els.manual : els.menu;
+    case 'paused': return els.pause;
+    case 'inventory': return els.inventory;
+    case 'dead': return els.death;
+    case 'sealed': return els.sealed;
+    case 'victory': return els.victory;
+    default: return null;
+  }
+}
+
+// Buttons, gun cards and the volume slider that a controller can reach on the active screen.
+function padFocusable(root = visibleScreen()) {
+  if (!root) return [];
+  return [...root.querySelectorAll('button:not([disabled]), .loot-card[data-slot], input[type="range"]')]
+    .filter((el) => el.getClientRects().length > 0);
+}
+
+function ensurePadFocus(force = false) {
+  const root = visibleScreen();
+  if (!root) return;
+  const cands = padFocusable(root);
+  if (!cands.length) return;
+  if (!force && cands.includes(document.activeElement)) return;
+  const pick = (state.mode === 'inventory' && root.querySelector('.loot-card.selected'))
+    || root.querySelector('.btn-primary:not([disabled])') || cands[0];
+  if (pick) pick.focus({ preventScroll: true });
+}
+
+// Move the focus ring with the stick or D-pad. Left and right adjust a focused slider.
+function movePadFocus(dx, dy) {
+  const root = visibleScreen();
+  if (!root) return;
+  const list = padFocusable(root);
+  if (!list.length) return;
+  const cur = document.activeElement;
+  if (!list.includes(cur)) { ensurePadFocus(); return; }
+  if (cur.matches('input[type="range"]') && dx !== 0) {
+    cur.value = String(clamp(Number(cur.value) + dx * 5, 0, 100));
+    cur.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const cr = cur.getBoundingClientRect();
+  const ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
+  const inDir = (r) => (dx > 0 ? r.left >= cr.right - 4 : dx < 0 ? r.right <= cr.left + 4 : dy > 0 ? r.top >= cr.bottom - 4 : r.bottom <= cr.top + 4);
+  let pool = list.filter((el) => el !== cur && inDir(el.getBoundingClientRect()));
+  if (!pool.length) pool = list.filter((el) => el !== cur);
+  let best = null, bestScore = Infinity;
+  for (const el of pool) {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const mainD = dx !== 0 ? Math.abs(cx - ccx) : Math.abs(cy - ccy);
+    const crossD = dx !== 0 ? Math.abs(cy - ccy) : Math.abs(cx - ccx);
+    const score = mainD + crossD * 2.4;
+    if (score < bestScore) { best = el; bestScore = score; }
+  }
+  if (best) {
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+// Press the focused element. After a re-render, put the focus back on the same control or card.
+function padActivate() {
+  const root = visibleScreen();
+  if (!root) return;
+  let cands = padFocusable(root);
+  if (!cands.includes(document.activeElement)) { ensurePadFocus(true); cands = padFocusable(root); }
+  const el = document.activeElement;
+  if (!el || !cands.includes(el) || el.matches('input[type="range"]')) return;
+  const key = el.id ? `#${el.id}` : el.dataset.slot !== undefined ? `.loot-card[data-slot="${el.dataset.slot}"]` : null;
+  el.click();
+  if (key) {
+    requestAnimationFrame(() => {
+      const r2 = visibleScreen();
+      const next = r2 && r2.querySelector(key);
+      if (next && !next.disabled && next.getClientRects().length) next.focus({ preventScroll: true });
+      else ensurePadFocus(true);
+    });
+  }
+}
+
+function padMenuNav(dt, pad) {
+  let dx = 0, dy = 0;
+  if (pad.navY) dy = pad.navY;
+  else if (pad.navX) dx = pad.navX;
+  if (!dx && !dy) { input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0; return; }
+  const changed = dx !== input.padNavX || dy !== input.padNavY;
+  input.padNavX = dx; input.padNavY = dy;
+  if (changed) { movePadFocus(dx, dy); input.padNavTimer = 0.36; return; }
+  input.padNavTimer -= dt;
+  if (input.padNavTimer <= 0) { movePadFocus(dx, dy); input.padNavTimer = 0.13; }
+}
+
+function padModeOn() {
+  if (input.mode === 'gamepad') return;
+  input.mode = 'gamepad';
+  document.body.classList.add('pad-active');
+  state.pointerFallback = false;
+  els.lookNote.classList.add('hidden');
+  if (state.mode === 'playing') {
+    // Controller play never takes pointer lock. Drop the mouse lock without pausing.
+    state.prevHadLock = false;
+    if (document.pointerLockElement === els.canvas) {
+      try { document.exitPointerLock(); } catch (err) { /* ignore */ }
+    }
+    state.locked = false;
+    document.body.classList.remove('playing-cursor');
+    input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
+  } else {
+    ensurePadFocus();
+  }
+}
+
+function padModeOff() {
+  if (input.mode !== 'gamepad') return;
+  input.mode = 'kbm';
+  document.body.classList.remove('pad-active');
+}
+
+function handlePadInput(dt, pad) {
+  if (state.mode === 'playing') {
+    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * dt;
+    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * 1.9 * dt, -1.48, 1.48);
+    if (pad.next) cycleWeapon(1);
+    if (pad.prev) cycleWeapon(-1);
+    if (pad.interact) tryInteract();
+    if (pad.reload) startReload();
+    if (pad.jump) tryJump();
+    if (pad.fire) {
+      if (pad.fireJust) input.fireJustPressed = true;
+      input.fireHeld = true;
+    } else if (!input.mouseFireHeld) {
+      input.fireHeld = false;
+    }
+    if (state.mode !== 'playing') return;
+    if (pad.pause) { openPause(); return; }
+    if (pad.arsenal) { openInventory('manage'); return; }
+    return;
+  }
+  if (pad && (pad.navX || pad.navY)) padMenuNav(dt, pad);
+  else { input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0; }
+  if (state.mode === 'menu') {
+    if (state.manualOpen) { if (pad && (pad.back || pad.pause)) closeManual(); return; }
+    if (pad && pad.confirm) padActivate();
+    return;
+  }
+  if (state.mode === 'paused') {
+    if (pad && (pad.pause || pad.back)) { resumeGame(); return; }
+    if (pad && pad.confirm) padActivate();
+    return;
+  }
+  if (state.mode === 'inventory') {
+    if (pad && (pad.arsenal || pad.pause || pad.back)) { closeInventory(); return; }
+    if (pad && pad.confirm) padActivate();
+    return;
+  }
+  if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory') {
+    if (pad && pad.back) { quitToTitle(); return; }
+    if (pad && pad.confirm) padActivate();
+  }
+}
+
+function pollGamepad(dt) {
+  let pads = null;
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (err) { pads = null; }
+  const pad = readPad(pads, input.padButtons);
+  if (!pad) {
+    if (input.pad) { if (!input.mouseFireHeld) input.fireHeld = false; }
+    input.pad = null;
+    input.padButtons = [];
+    return;
+  }
+  if (pad.any) padModeOn();
+  input.padButtons = pad.buttons;
+  if (input.mode === 'gamepad') {
+    input.pad = pad;
+    handlePadInput(dt, pad);
+  } else {
+    input.pad = null;
+  }
+}
+
 function clearKeys() {
   for (const k in input.keys) delete input.keys[k];
 }
@@ -3331,7 +3577,7 @@ function lockUnavailable() {
 }
 
 function requestLock() {
-  if (state.mode !== 'playing') return;
+  if (state.mode !== 'playing' || input.mode === 'gamepad') return;
   state.pointerFallback = false;
   els.lookNote.classList.add('hidden');
   let promise = null;
@@ -3366,6 +3612,12 @@ function handlePointerLockChange() {
     document.body.classList.add('playing-cursor');
   } else if (state.mode === 'playing' && state.prevHadLock) {
     state.prevHadLock = false;
+    // A controller takes over without pausing: it never uses pointer lock.
+    if (input.mode === 'gamepad') {
+      state.locked = false;
+      document.body.classList.remove('playing-cursor');
+      return;
+    }
     openPause();
   } else if (state.mode !== 'playing') {
     state.prevHadLock = false;
@@ -3376,11 +3628,14 @@ function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(pixelRatio);
+  composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
 
 function onMouseMove(e) {
+  if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
   if (state.mode !== 'playing') return;
   if (!state.locked && !state.pointerFallback) return;
   const sens = 0.0021 * (state.locked ? 1 : 1.2);
@@ -3389,10 +3644,17 @@ function onMouseMove(e) {
 }
 
 function onMouseDown(e) {
+  padModeOff();
   if (state.mode !== 'playing' || state.time < (state.fireGuardUntil || 0)) return;
-  const active = state.locked || (state.pointerFallback && (e.target === els.canvas || e.target === document.body));
-  if (!active) return;
+  const onGui = e.target === els.canvas || e.target === document.body;
+  const active = state.locked || (state.pointerFallback && onGui);
+  if (!active) {
+    // A click on the game view takes the mouse back after controller play.
+    if (onGui) requestLock();
+    return;
+  }
   if (e.button === 0) {
+    input.mouseFireHeld = true;
     input.fireHeld = true;
     input.fireJustPressed = true;
     e.preventDefault();
@@ -3402,10 +3664,14 @@ function onMouseDown(e) {
 }
 
 function onMouseUp(e) {
-  if (e.button === 0) input.fireHeld = false;
+  if (e.button === 0) {
+    input.mouseFireHeld = false;
+    input.fireHeld = !!(input.pad && input.pad.fire);
+  }
 }
 
 function onWheel(e) {
+  padModeOff();
   if (state.mode !== 'playing') return;
   e.preventDefault();
   cycleWeapon(e.deltaY > 0 ? 1 : -1);
@@ -3425,6 +3691,7 @@ function keyCodeOf(e) {
 }
 
 function onKeyDown(e) {
+  padModeOff();
   const code = keyCodeOf(e);
   if (state.mode === 'playing') {
     if (code === 'Tab') { e.preventDefault(); openInventory('manage'); return; }
@@ -3444,11 +3711,7 @@ function onKeyDown(e) {
     }
     if (code === 'Space') {
       e.preventDefault();
-      if (!e.repeat && player.grounded) {
-        player.vel.y = 6.5;
-        player.grounded = false;
-        player.sprinting = false;
-      }
+      if (!e.repeat) tryJump();
       return;
     }
     if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') e.preventDefault();
@@ -3561,7 +3824,16 @@ function registerEvents() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('blur', () => { clearKeys(); input.fireHeld = false; });
+  window.addEventListener('blur', () => { clearKeys(); input.fireHeld = false; input.mouseFireHeld = false; });
+  window.addEventListener('gamepadconnected', (e) => {
+    const name = (e.gamepad && e.gamepad.id) ? e.gamepad.id.replace(/\(.*$/, '').trim() : 'Controller';
+    showPadIndicator(`GAMEPAD CONNECTED — ${name}`);
+  });
+  window.addEventListener('gamepaddisconnected', () => {
+    input.pad = null;
+    input.fireHeld = false;
+    showPadIndicator('GAMEPAD DISCONNECTED');
+  });
   document.addEventListener('pointerlockchange', handlePointerLockChange);
   document.addEventListener('pointerlockerror', lockUnavailable);
   document.addEventListener('mousemove', onMouseMove);
@@ -3577,7 +3849,7 @@ function registerEvents() {
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
 window.__game = {
-  state, player, enemies, pickups, bolts, world, camera, scene, renderer,
+  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
@@ -3628,6 +3900,7 @@ window.__game = {
 // Boot
 // ---------------------------------------------------------------------------
 function boot() {
+  if (els.menuVersion) els.menuVersion.textContent = `v${APP_VERSION}`;
   camera.fov = 66;
   camera.updateProjectionMatrix();
   loadMenuFloor();

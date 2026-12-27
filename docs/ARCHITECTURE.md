@@ -18,13 +18,14 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | File | Responsibility |
 | --- | --- |
 | `index.html` | Every overlay and HUD layer: menu, HUD (vitals, depth chip, Ash Clock, boss bar, gate note, minimap, weapon panel, prompts), pause, Field Arsenal (`#inventory`), death, sealed, victory, Field Manual. |
-| `src/main.js` | Boot, renderer/camera, input and pointer lock, game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, pickups (guns, gear, health, ammo), Ash Clock runtime, gear runtime, HUD updates, record storage, cloud wiring, `window.__game` debug API. |
+| `src/main.js` | Boot, renderer/camera, post-processing (bloom), input (keyboard, mouse, controller, pointer lock and menu focus), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, pickups (guns, gear, health, ammo), Ash Clock runtime, gear runtime, HUD updates, record storage, cloud wiring, `window.__game` debug API. |
+| `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear legendaries; SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
-| `src/enemies.js` | Enemy stat table, sculpted procedural models (hoods, cloth shells, tubes for horns, blades), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. |
+| `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. |
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
-| `src/viewmodel.js` | First-person gun models built from weapon type/rarity, plus gloved hands, sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
+| `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
 | `tools/model-gallery.html` | Dev-only page (not in the build) that stages the four enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=herald`, `&view=front`. |
 | `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, ambience. |
@@ -52,12 +53,21 @@ Only `playing` runs the simulation (`updatePlaying` inside the `animate` loop). 
 
 `animate(now)` in `src/main.js`:
 
-1. Clamp `dt` to 0.05 s; advance `state.time`; adapt render resolution (`adaptResolution`).
+1. Clamp `dt` to 0.05 s; advance `state.time`; adapt render resolution (`adaptResolution`); poll the gamepad (`pollGamepad`).
 2. `playing`: `updatePlaying(dt, t)` runs `updatePlayer` → `updateViewmodel` → `updateWeapon` → `revealAroundPlayer` → `updateFloor` → `updateClock` → `updateEnemies` → `updateBolts` → `updatePickups` → `updateHudDynamic`.
 3. Menu states run the slow orbit camera.
-4. Update world, particles, tracers; redraw enemy health bars and minimap while a run is on screen; render.
+4. Update world, particles, tracers; redraw enemy health bars and minimap while a run is on screen; render through the `EffectComposer` (scene pass → bloom → output pass).
 
 HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM writes so text/classes change only when needed.
+
+## Input modes
+
+`input.mode` is `kbm` or `gamepad`. `pollGamepad()` reads the first connected pad with `readPad()`. Any stick, trigger or button activity calls `padModeOn()`, which adds `pad-active` to the body (this flips the HUD control hints and shows the focus ring), drops pointer lock without pausing, and focuses the default control of the current overlay. Menus use spatial focus movement over buttons, gun cards and the volume slider. Mouse movement or a key press calls `padModeOff()`; a click on the game view then takes pointer lock again. While `input.mode === 'gamepad'`, `requestLock()` does nothing and pointer-lock loss never opens the pause screen.
+
+| Mode | Buttons |
+| --- | --- |
+| Playing | Left stick move, right stick aim, `RT` shoot, `LT`/`L3` sprint, `A` jump, `B` take loot, `X` reload, `Y`/`RB`/D-pad right next gun, `LB`/D-pad left previous gun, `VIEW` Field Arsenal, `START` pause. |
+| Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on the focused volume slider change the volume. |
 
 ## Run and floor lifecycle
 

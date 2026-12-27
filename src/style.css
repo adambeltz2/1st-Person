@@ -1100,6 +1100,62 @@ kbd {
   box-shadow: 1px 1px 0 #000;
 }
 
+/* The HUD hint flips to controller buttons while a gamepad is the active input. */
+.pad-mini {
+  display: none;
+}
+
+.pad-active .kbm-mini {
+  display: none;
+}
+
+.pad-active .pad-mini {
+  display: flex;
+}
+
+.pad-indicator {
+  position: fixed;
+  left: 50%;
+  bottom: 74px;
+  z-index: 60;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  background: rgba(11, 8, 13, 0.94);
+  border: 2px solid #ffd27a;
+  box-shadow: 4px 4px 0 #070509;
+  color: #ffe3ab;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.controls-subheading {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #ffc35c;
+}
+
+.controls-grid-pad {
+  font-size: 13px;
+}
+
+/* Controller focus ring: a bright frame around the focused button, card or slider. */
+.loot-card[data-slot]:focus-visible,
+.pad-active .btn:focus,
+.pad-active .loot-card[data-slot]:focus,
+.pad-active input[type='range']:focus {
+  outline: 3px solid #fff3d6;
+  outline-offset: 3px;
+}
+
+.pad-active .btn:focus {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 #070509;
+}
+
 .hud-bottom-right {
   position: absolute;
   right: 22px;
@@ -1968,6 +2024,38 @@ kbd {
   letter-spacing: 0.18em;
   color: #ab9886;
   white-space: nowrap;
+}
+
+/* Version tag: reads the version from package.json so testers can match a build to a release. */
+.menu-version {
+  position: absolute;
+  top: 24px;
+  right: 30px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  background: rgba(11, 8, 13, 0.82);
+  border: 2px solid #000;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #c9b39a;
+}
+
+.menu-version b {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #ffc35c;
+}
+
+@media (max-width: 900px) {
+  .menu-version {
+    top: 14px;
+    right: 16px;
+  }
 }
 
 /* ------------------------------------------------------------------ */

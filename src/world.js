@@ -149,6 +149,55 @@ export function createWorld(scene, renderer) {
   }));
   scene.add(stars);
 
+  // --- Far skyline: ruined spires and broken arches cut into the blood-red horizon --
+  const spireDark = new THREE.MeshBasicMaterial({ color: 0x120915, fog: false });
+  const spireMid = new THREE.MeshBasicMaterial({ color: 0x1c0e1f, fog: false });
+  const spireWarm = new THREE.MeshBasicMaterial({ color: 0x331420, fog: false });
+  const skyline = new THREE.Group();
+  for (let i = 0; i < 34; i++) {
+    const a = (i / 34) * Math.PI * 2 + (rnd() - 0.5) * 0.12;
+    const r = 74 + rnd() * 28;
+    const h = 9 + rnd() * 22;
+    const base = 3.2 + rnd() * 4.2;
+    const mat = i % 7 === 0 ? spireWarm : i % 2 ? spireMid : spireDark;
+    const g = new THREE.Group();
+    g.position.set(Math.cos(a) * r, -1.5, Math.sin(a) * r);
+    g.rotation.y = rnd() * 3;
+    const main = new THREE.Mesh(new THREE.CylinderGeometry(base * (0.16 + rnd() * 0.16), base, h, 5, 1), mat);
+    main.position.y = h / 2;
+    main.rotation.z = (rnd() - 0.5) * 0.16;
+    g.add(main);
+    // A broken shard or needle spire next to the main tower.
+    if (i % 3 === 0) {
+      const shard = new THREE.Mesh(new THREE.ConeGeometry(base * 0.42, h * (0.55 + rnd() * 0.3), 4), mat);
+      shard.position.set(base * 0.8, h * 0.28, base * 0.2);
+      shard.rotation.z = -0.32 - rnd() * 0.3;
+      g.add(shard);
+    } else if (i % 4 === 1) {
+      const top = new THREE.Mesh(new THREE.ConeGeometry(base * 0.7, h * 0.42, 5), mat);
+      top.position.set(0, h + h * 0.15, 0);
+      top.rotation.z = (rnd() - 0.5) * 0.4;
+      g.add(top);
+    }
+    // A few distant beacon fires glow on the tallest ruins.
+    if (i % 6 === 2) {
+      const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a30, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      beacon.position.set(0, h * (0.55 + rnd() * 0.3), base * 0.4);
+      beacon.scale.setScalar(7 + rnd() * 5);
+      g.add(beacon);
+    }
+    skyline.add(g);
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = 0.7 + i * 1.57 + (rnd() - 0.5) * 0.3;
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(7 + rnd() * 3, 1.3, 5, 10, Math.PI), spireDark);
+    arch.position.set(Math.cos(a) * 82, 1.5, Math.sin(a) * 82);
+    arch.rotation.y = -a + Math.PI / 2;
+    arch.scale.y = 1.1 + rnd() * 0.4;
+    skyline.add(arch);
+  }
+  scene.add(skyline);
+
   // --- Lighting --------------------------------------------------------------
   const hemi = new THREE.HemisphereLight(0xa987e0, 0x4a2520, 1.3);
   scene.add(hemi);
@@ -157,20 +206,25 @@ export function createWorld(scene, renderer) {
   keyLight.position.set(-20, 30, -14);
   keyLight.target.position.set(0, 0, 0);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.camera.left = -40;
-  keyLight.shadow.camera.right = 40;
-  keyLight.shadow.camera.top = 40;
-  keyLight.shadow.camera.bottom = -40;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.left = -42;
+  keyLight.shadow.camera.right = 42;
+  keyLight.shadow.camera.top = 42;
+  keyLight.shadow.camera.bottom = -42;
   keyLight.shadow.camera.near = 1;
-  keyLight.shadow.camera.far = 90;
-  keyLight.shadow.bias = -0.0008;
-  keyLight.shadow.normalBias = 0.04;
+  keyLight.shadow.camera.far = 95;
+  keyLight.shadow.bias = -0.0006;
+  keyLight.shadow.normalBias = 0.035;
   scene.add(keyLight, keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(0x587bff, 0.9);
   fillLight.position.set(22, 12, 20);
   scene.add(fillLight);
+
+  // Warm rim light from behind separates silhouettes from the dark walls.
+  const rimLight = new THREE.DirectionalLight(0xff7040, 1.05);
+  rimLight.position.set(14, 9, -26);
+  scene.add(rimLight);
 
   // --- Drifting embers --------------------------------------------------------
   const EMBER_COUNT = 220;

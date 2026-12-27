@@ -53,6 +53,26 @@ npm run dev -- --port 3000 --strictPort
 | `M` | Mute |
 | `P` / `ESC` | Pause |
 
+### Controller
+
+Plug in a standard-mapping controller (Xbox, PlayStation, 8BitDo or similar) and press any button. The game switches to the controller and works in every menu. Move the mouse or press a key to switch back.
+
+| Input | Action |
+| --- | --- |
+| Left stick | Move |
+| Right stick | Aim |
+| `RT` | Shoot |
+| `LT` / `L3` | Sprint |
+| `A` | Jump; pick in menus |
+| `B` | Take a gun or wear gear; go back |
+| `X` | Reload |
+| `Y` / `RB` | Next gun |
+| `LB` / D-pad left | Previous gun |
+| D-pad right | Next gun |
+| `VIEW` (Back) | Field arsenal |
+| `START` | Pause and resume |
+| D-pad / left stick | Move in menus; left and right adjust volume |
+
 ## Cloud saves (optional)
 
 Records (best depth, total kills, legendaries found) and settings can sync to the player's own Google account through Firebase Auth and Cloud Firestore. The game stays fully playable as a guest.

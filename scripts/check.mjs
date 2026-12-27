@@ -2,6 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
+import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -85,8 +86,43 @@ let legendaryRolls = 0;
 for (let i = 0; i < 3000; i++) if (generateGear({ level: 10, luck: 5 }).rarity === 'legendary') legendaryRolls++;
 check('legendary gear drops from normal rolls', legendaryRolls > 0, `0 in 3000`);
 
+// --- Gamepad mapping ---------------------------------------------------------
+const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
+  connected: true, id: 'Mock Pad (STANDARD GAMEPAD)',
+  axes,
+  buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: pressed.includes(i) ? 1 : 0 })),
+});
+check('pad deadzone ignores small drift', applyDeadzone(0.12) === 0 && applyDeadzone(-0.1) === 0);
+check('pad deadzone reaches full tilt', applyDeadzone(1) === 1 && applyDeadzone(-1) === -1);
+check('no pad gives no input', readPad([null, undefined], []) === null && readPad([], []) === null);
+const tilt = readPad([mockPad([0.9, -1, 0.8, 0], [PAD_BUTTONS.LT, PAD_BUTTONS.RT])], []);
+check('left stick moves and LT sprints', tilt && tilt.moveX > 0.8 && tilt.moveY < -0.9 && tilt.sprint, JSON.stringify(tilt && { mx: tilt.moveX, my: tilt.moveY }));
+check('right stick aims', tilt && tilt.lookX > 0.4 && tilt.lookY === 0, JSON.stringify(tilt && { lx: tilt.lookX, ly: tilt.lookY }));
+check('right trigger fires', tilt && tilt.fire && tilt.fireJust && tilt.any);
+const stillHeld = readPad([mockPad([0.9, -1, 0.8, 0], [PAD_BUTTONS.LT, PAD_BUTTONS.RT])], tilt.buttons);
+check('held trigger is not a new press', stillHeld && stillHeld.fire && !stillHeld.fireJust);
+const navDown = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.RIGHT])], []);
+check('d-pad right is next gun and menu right', navDown && navDown.next && navDown.navX === 1 && navDown.navY === 0);
+const navUp = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.UP])], []);
+check('d-pad up moves up in menus', navUp && navUp.navY === -1 && !navUp.next && !navUp.prev);
+const faceA = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.A])], []);
+check('A jumps and confirms', faceA && faceA.jump && faceA.confirm && !faceA.interact);
+const faceB = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.B])], []);
+check('B takes loot and goes back', faceB && faceB.interact && faceB.back && !faceB.jump);
+const faceX = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.X])], []);
+check('X reloads', faceX && faceX.reload);
+const shoulder = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.RB])], []);
+check('RB swaps to the next gun', shoulder && shoulder.next);
+const viewBtn = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.BACK])], []);
+check('View opens the arsenal', viewBtn && viewBtn.arsenal);
+const startBtn = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.START])], []);
+check('Start pauses', startBtn && startBtn.pause);
+const repeatA = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.A])], faceA.buttons);
+check('held button is not a new press', repeatA && !repeatA.jump && !repeatA.confirm);
+
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
+console.log('gamepad: stick, trigger, face buttons, shoulders and d-pad mapping checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
   process.exit(1);

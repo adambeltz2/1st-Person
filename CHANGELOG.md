@@ -8,13 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Controller support.** Standard-mapping gamepads now play the whole game: left stick moves, right stick aims, triggers shoot and sprint, face buttons jump, loot and reload. The controller also moves focus through every menu, picks buttons and cards, and adjusts volume. The game switches between mouse and controller as soon as you use either one, and the HUD control hints change with it.
+- **Post-processing and light.** Soft bloom makes flames, embers, runes and muzzle flashes glow. Braziers now use painted flame sprites with a hot additive core, walls have plinths, carved courses, cornices and pilasters, pillars are round and fluted with stepped bases and capitals, the rune gate has a carved arch and a spinning spiral face, and ruined spires and broken arches break up the horizon. Shadows are higher resolution and a warm rim light separates characters from the walls.
 - **GitHub Pages deploy.** `.github/workflows/pages.yml` runs the checks, builds with the four Firebase values from repository variables and deploys `dist/` to GitHub Pages on every push to `main`. `vite.config.js` sets the base path to `/1st-Person/` so assets load from the project site. The workflow turns Pages on with `enablement: true` when it is not on yet.
 - `tools/model-gallery.html`: a dev-only page that stages all four enemy models and the weapon-and-hands viewmodels for visual checks on the dev server (`/tools/model-gallery.html`).
 
 ### Changed
 
-- **Enemy models rebuilt.** Ash Stalkers, Choir Gunners, Bone Husks and the Herald of Ash now use soft sculpted shapes: rounded limbs, hoods, greatcoat skirts, curved horns, antlers, crowns and layered armor. Stats, hit areas and animation timing did not change.
-- **First-person hands.** The player's gloved hands and sleeves now hold the gun. Fingers wrap the grip or the fore-end for each weapon type, with a wrapped cuff and a bracer in the gun's rarity color.
+- **Enemy models rebuilt.** Ash Stalkers, Choir Gunners, Bone Husks and the Herald of Ash now use layered sculpted shapes: tapered limbs, split coat tails, open greatcoat skirts, slouch hat and respirator, riveted hide-and-iron plates, ram horns, layered robes, gold filigree, antlers and a halo. Stats, hit areas and animation timing did not change.
+- **First-person hands and guns.** Every gun is built from rounded, chamfered parts with rails, vents, sights, scopes, grips, shell carriers and wrapped fore-ends. Gloved hands grip each weapon with a wrapped cuff, folded sleeve and rarity-colored bracer. The viewmodel sits lower and farther forward so it blocks less of the view.
+- **Field Manual and pause controls** now list the keyboard and mouse controls and the controller controls side by side.
 
 ## [1.1.0] - 2026-12-27
 
