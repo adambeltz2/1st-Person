@@ -1,8 +1,9 @@
 name: Deploy to GitHub Pages
 
 # Deploys the game to https://adambeltz2.github.io/1st-Person/ on every push
-# to main. One-time setup: Settings -> Pages -> Source: GitHub Actions, and add
-# the four VITE_FIREBASE_* values as repository variables.
+# to main. The workflow turns Pages on (Source: GitHub Actions) if it is not on
+# yet. Add the four VITE_FIREBASE_* values as repository variables to turn on
+# Google sign-in on the live site.
 on:
   push:
     branches: [main]
@@ -47,6 +48,8 @@ jobs:
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
+        with:
+          enablement: true
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5

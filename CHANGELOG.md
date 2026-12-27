@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
-- **GitHub Pages deploy.** `.github/workflows/pages.yml` runs the checks, builds with the four Firebase values from repository variables and deploys `dist/` to GitHub Pages on every push to `main`. `vite.config.js` sets the base path to `/1st-Person/` so assets load from the project site.
+- **GitHub Pages deploy.** `.github/workflows/pages.yml` runs the checks, builds with the four Firebase values from repository variables and deploys `dist/` to GitHub Pages on every push to `main`. `vite.config.js` sets the base path to `/1st-Person/` so assets load from the project site. The workflow turns Pages on with `enablement: true` when it is not on yet.
 - `tools/model-gallery.html`: a dev-only page that stages all four enemy models and the weapon-and-hands viewmodels for visual checks on the dev server (`/tools/model-gallery.html`).
 
 ### Changed

@@ -58,7 +58,7 @@ Recommended repository settings for the maintainer (not stored in the repo):
 The game is served as a static site at <https://adambeltz2.github.io/1st-Person/>.
 
 - `.github/workflows/pages.yml` runs on every push to `main` and on manual dispatch. It runs `npm run check`, builds `dist/` with the four `VITE_FIREBASE_*` values and deploys the result to GitHub Pages. `vite.config.js` sets the base path to `/1st-Person/` so assets load from the project site.
-- One-time setup (maintainer): **Settings → Pages → Build and deployment → Source: GitHub Actions**. If the repo is private, GitHub Pages needs a paid plan; this repository is public.
+- Pages setup: `actions/configure-pages` runs with `enablement: true`, which turns Pages on with **Source: GitHub Actions** when the token is allowed to. If that step fails with `Get Pages site failed`, set **Settings → Pages → Build and deployment → Source: GitHub Actions** by hand, then rerun the workflow (**Actions → Deploy to GitHub Pages → Run workflow**). If the repo is private, GitHub Pages needs a paid plan; this repository is public.
 - The four `VITE_FIREBASE_*` values live in **Settings → Secrets and variables → Actions → Variables**. Vite reads them when it builds; after a value changes, rerun the workflow (**Actions → Deploy to GitHub Pages → Run workflow**).
 - Add `adambeltz2.github.io` to Firebase **Authentication → Settings → Authorized domains**. Firebase still handles sign-in and cloud saves; GitHub Pages only serves the files.
 - Pull request branches are not deployed. Use the dev preview or the CI artifact for review.
