@@ -34,13 +34,14 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 - **Cloud Firestore** stores the save document. The client listens to its own document, so changes from another signed-in device arrive while the menu is open.
 - The Firebase SDK is split into lazy chunks by Vite and only loads when all four settings exist (`cloudReady` in `src/cloud.js`).
 - The Firebase web config is public in the client by design. Access control comes from `firestore.rules`, not from hiding the config.
+- GitHub Pages only serves the static files. Firebase still handles sign-in and cloud saves; keep `VITE_FIREBASE_AUTH_DOMAIN` as `<project-id>.firebaseapp.com`.
 
 ## Setup
 
 1. Create a project at <https://console.firebase.google.com/>.
 2. Add a web app to the project and copy the four config values.
 3. **Authentication → Sign-in method:** enable **Google**.
-4. **Authentication → Settings → Authorized domains:** add `localhost`, the preview host (for example `*.freebuff.site` or the exact preview hostname) and any production host. Sign-in fails with `auth/unauthorized-domain` on hosts that are not listed.
+4. **Authentication → Settings → Authorized domains:** add `localhost` and the production host `adambeltz2.github.io` (GitHub Pages serves the game at <https://adambeltz2.github.io/1st-Person/>). Add the Freebuff preview host only while you test sign-in there; preview hostnames change. Sign-in fails with `auth/unauthorized-domain` on hosts that are not listed.
 5. **Firestore Database:** create a database (production mode).
 6. **Firestore → Rules:** paste the contents of [`firestore.rules`](../firestore.rules) and publish.
 
@@ -64,7 +65,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
    | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
    | `VITE_FIREBASE_APP_ID` | `appId` |
 
-   For local development put them in `.env.local` (gitignored). In Freebuff, save them under **Settings → Project settings → Secrets** so they reach dev and build commands. Never commit real keys.
+   For local development put them in `.env.local` (gitignored). For the GitHub Pages deploy, save them as repository variables under **Settings → Secrets and variables → Actions → Variables** (or as Actions secrets, then change `vars.` to `secrets.` in `.github/workflows/pages.yml`). Vite bakes the values into the public bundle at build time, so rerun the Pages workflow after a change. Never commit real keys.
 8. Restart the dev server. Vite reads `VITE_*` variables at startup, not on hot reload.
 
 ## UI behaviour

@@ -9,7 +9,7 @@ Thanks for helping. This guide keeps changes easy to review and safe to release 
 - **Plain ES modules.** JavaScript with semicolons and 2-space indentation, matching the files around you. No TypeScript.
 - **Art is procedural.** Models, icons and effects come from code (`src/dungeon.js`, `src/enemies.js`, `src/viewmodel.js`, `src/loot.js`). Fonts come from `@fontsource`.
 - **Model look:** creatures and first-person hands use the soft-geometry kit in `src/render.js` (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades) with toon materials and ink outlines. Avoid stacking plain boxes for bodies. Preview models without starting a run at `/tools/model-gallery.html` on the dev server (`?mode=enemies`, `?mode=vm`, `&only=herald`).
-- **Do not commit secrets.** No `.env*` files, Firebase keys or tokens. Real credentials live in Freebuff project secrets or the maintainer's own environment.
+- **Do not commit secrets.** No `.env*` files, Firebase keys or tokens. Real values live in GitHub repository variables for the Pages build, or in your own untracked `.env.local`.
 
 ## Set up
 
@@ -18,7 +18,7 @@ npm ci
 npm run dev -- --port 3000 --strictPort
 ```
 
-Optional cloud sync needs the four `VITE_FIREBASE_*` variables; see [docs/CLOUD-SAVES.md](docs/CLOUD-SAVES.md). Without them the game runs as a guest.
+Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub repository variables for the Pages build, or in `.env.local` locally); see [docs/CLOUD-SAVES.md](docs/CLOUD-SAVES.md). Without them the game runs as a guest.
 
 ## Workflow
 
@@ -74,7 +74,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Guns and gun legendaries | `src/loot.js` (`TYPES`, `MANUFACTURERS`, `LEGENDARIES`) |
 | HUD, menus, manual copy | `index.html`, `src/style.css` |
 | Cloud saves | `src/cloud.js`, `firestore.rules`, `docs/CLOUD-SAVES.md` |
-| Release flow and CI | `.github/workflows/`, `docs/RELEASING.md` |
+| Release flow, CI and Pages deploy | `.github/workflows/`, `vite.config.js`, `docs/RELEASING.md` |
 
 ## Style notes for code
 
