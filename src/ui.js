@@ -1,4 +1,4 @@
-import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta } from './loot.js';
+import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, gearIcon, gearStatValue } from './loot.js';
 
 function tagsHTML(w, includeElement = true) {
   const el = elementOf(w);
@@ -99,6 +99,63 @@ export function incomingCardHTML(w, compare) {
       <div class="ic-stats">${statHTML}</div>
     </div>
   </div>`;
+}
+
+// ---- Gear cards (field arsenal): one per gear slot, compared to the equipped piece ----
+function gearStatRows(g, compare) {
+  const info = GEAR_SLOTS[g.slot];
+  const c = compare && compare.id !== g.id ? compare : null;
+  const rows = [];
+  for (const key of info.statKeys) {
+    const value = g.stats[key] || 0;
+    const base = c ? (c.stats[key] || 0) : 0;
+    if (!value && !base) continue;
+    const meta = GEAR_STAT_INFO[key];
+    let mark = '';
+    let cls = 'neutral';
+    if (c) {
+      const d = statDelta(value, base, false);
+      cls = d.cls;
+      if (cls !== 'neutral') mark = `<span class="arrow">${d.arrow}</span>`;
+    }
+    rows.push(`<div class="ls-row"><span>${meta.label}</span><b class="${cls}">${mark}${gearStatValue(key, value)}</b></div>`);
+  }
+  return rows.join('');
+}
+
+export function gearCardHTML(g, opts = {}) {
+  const { compare = null, active = false } = opts;
+  const rc = rarityOf(g);
+  const info = GEAR_SLOTS[g.slot];
+  const red = g.legendary
+    ? `<div class="lc-red">“${g.redText}”</div><div class="lc-desc">${g.desc}</div>`
+    : '';
+  const flag = active ? '<span class="equipped-flag">WORN</span>' : `<span>VALUE $${g.value}</span>`;
+  return `<article class="loot-card gear-card r-${g.rarity}" data-gear-slot="${g.slot}" style="--rc:${rc.color};--ec:${rc.color}" aria-label="${g.name}">
+    <div class="lc-head">
+      <span class="lc-rarity">${rc.label}</span>
+      <span class="lc-level"><span class="lc-slot">${info.label}</span>LV ${g.level}</span>
+    </div>
+    <h3 class="lc-name">${g.name}</h3>
+    <div class="lc-sub">${info.name}${g.legendary ? ' · Legendary Gear' : ''}</div>
+    <div class="lc-icon gc-icon">${gearIcon(g)}</div>
+    ${red}
+    <div class="lc-stats">${gearStatRows(g, compare)}</div>
+    <div class="lc-foot">${flag}<span>${info.label}</span></div>
+  </article>`;
+}
+
+export function emptyGearCardHTML(slot) {
+  const info = GEAR_SLOTS[slot];
+  const hint = slot === 'plating' ? 'No shield. Find plating in the Pit.'
+    : slot === 'boots' ? 'Bare feet. Find boots to move faster.'
+      : slot === 'mask' ? 'Find a mask for faster hands.'
+        : 'Find a sigil for more time.';
+  return `<article class="loot-card gear-card empty" data-gear-slot="${slot}" style="--rc:#463a41">
+    <div class="empty-num gear">${info.label}</div>
+    <div class="empty-text">EMPTY SLOT</div>
+    <div class="empty-sub">${hint}</div>
+  </article>`;
 }
 
 export function menuCardHTML(w) {

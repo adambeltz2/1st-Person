@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b070c" />
-    <meta name="description" content="DUST & BONE — a single-player, cel-shaded wasteland FPS with random dungeon floors and open arenas, randomized loot, legendary guns and bosses." />
+    <meta name="description" content="DUST & BONE — a single-player, cel-shaded wasteland FPS with random dungeon floors and open arenas, an Ash Clock floor timer, gear loadouts, randomized loot, legendary guns and bosses." />
     <title>DUST &amp; BONE — Wasteland Loot Shooter</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b070c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23ff9a2b'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%230b070c'/%3E%3C/svg%3E" />
   </head>
@@ -44,6 +44,14 @@
 
         <div class="hud-top-center">
           <div class="wave-chip">DEPTH <b id="hud-wave">1</b><span class="wave-chip-sep">/</span><span id="hud-wave-total">∞</span></div>
+          <div id="ash-clock" class="ash-clock hidden" aria-label="Ash Clock">
+            <div class="ac-head">
+              <span class="ac-label" id="ash-clock-label">ASH CLOCK</span>
+              <span class="ac-extra" id="ash-clock-extra"></span>
+              <span class="ac-time" id="ash-clock-time">0:00</span>
+            </div>
+            <div class="ac-track"><div class="ac-fill" id="ash-clock-fill"></div></div>
+          </div>
           <div class="wave-objective" id="hud-objective">FIND THE GATE · KILL THE CHOIR</div>
           <div id="boss-bar" class="boss-bar hidden">
             <div class="boss-head"><span class="boss-name" id="boss-name">HERALD OF ASH</span><span class="boss-hp" id="boss-hp">0 / 0</span></div>
@@ -120,7 +128,7 @@
           <h1 class="logo" aria-label="Dust and Bone">
             <span class="logo-dust">DUST</span><span class="logo-amp">&amp;</span><span class="logo-bone">BONE</span>
           </h1>
-          <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. Descend into the Pit. Break the Ashen Choir. Steal their guns.</p>
+          <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. You are only human: gear is your power. Beat the Ash Clock. Break the Ashen Choir. Steal their guns.</p>
           <div class="menu-actions">
             <button id="btn-start" class="btn btn-primary btn-hero">
               <span class="btn-hero-top">SOLO RUN · RANDOM FLOORS</span>
@@ -143,7 +151,7 @@
         <div class="menu-featured" aria-hidden="true">
           <div class="featured-label"><span>FEATURED LOOT</span><i></i><em>LEGENDARY ARSENAL</em></div>
           <div id="menu-loot-cards" class="menu-loot-cards"></div>
-          <p class="featured-note">Orange guns carry red text and a real special effect. The Choir drops them. Rarely.</p>
+          <p class="featured-note">Orange guns and gear carry red text and a real special effect. The Choir drops them. Rarely.</p>
         </div>
 
         <div class="menu-footer">
@@ -191,7 +199,7 @@
               <div><kbd>LMB</kbd><span>Shoot</span></div>
               <div><kbd>R</kbd><span>Reload</span></div>
               <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
-              <div><kbd>E</kbd><span>Pick up gun</span></div>
+              <div><kbd>E</kbd><span>Take loot</span></div>
               <div><kbd>SHIFT</kbd><span>Sprint</span></div>
               <div><kbd>SPACE</kbd><span>Jump</span></div>
               <div><kbd>TAB</kbd><span>Field arsenal</span></div>
@@ -218,6 +226,10 @@
             <div class="arsenal-stats" id="inv-stats"></div>
           </header>
           <div id="inv-incoming"></div>
+          <div class="gear-block">
+            <div class="gear-head"><span class="gear-title">WORN GEAR</span><span class="gear-hint">Guns kill faster. Gear keeps you alive and on time.</span></div>
+            <div id="inv-gear" class="gear-grid"></div>
+          </div>
           <div class="arsenal-grid" id="inv-grid"></div>
           <footer class="arsenal-actions" id="inv-actions"></footer>
         </div>
@@ -252,6 +264,21 @@
         </div>
       </section>
 
+      <!-- Sealed: the Ash Clock ran out -->
+      <section id="sealed" class="screen overlay hidden">
+        <div class="end-wrap sealed-wrap">
+          <div class="overlay-kicker danger-text">THE ASH CLOCK RAN OUT</div>
+          <h2 class="end-title sealed-title">GATE<br /><span>SEALED</span></h2>
+          <p class="end-line" id="sealed-line">The Ash Clock hit zero. The gate turned to stone.</p>
+          <div class="end-stats" id="sealed-stats"></div>
+          <div class="end-actions">
+            <button id="btn-sealed-retry" class="btn btn-primary">TRY AGAIN <span class="btn-arrow">→</span></button>
+            <button id="btn-sealed-menu" class="btn btn-ghost">RETURN TO TITLE</button>
+          </div>
+          <p class="victory-note">You did not die. You were too slow. Upgrade your gear, skip the greed, and beat the clock.</p>
+        </div>
+      </section>
+
       <!-- Field manual -->
       <section id="manual" class="screen overlay hidden">
         <div class="manual-wrap">
@@ -267,7 +294,7 @@
               <h3>THE JOB</h3>
               <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to go down. Every fifth depth holds a champion. Break the Herald on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore.</p>
               <h3>LOOT</h3>
-              <p>Enemies drop guns. Walk close and press <kbd>E</kbd> to take one. You carry four guns; if all four slots are full, choose one to throw away. Health kits and ammo crates are picked up by walking over them.</p>
+              <p>Enemies drop guns and gear. Walk close and press <kbd>E</kbd> to take a gun or wear a piece of gear. You carry four guns; if all four slots are full, choose one to throw away. Health kits and ammo crates are picked up by walking over them.</p>
               <div class="rarity-legend">
                 <span class="r-chip r-common">COMMON</span>
                 <span class="r-chip r-uncommon">UNCOMMON</span>
@@ -276,6 +303,10 @@
                 <span class="r-chip r-legendary">LEGENDARY</span>
               </div>
               <p><b class="gold-text">Legendary</b> guns are orange. They have red text and a real special effect: chain lightning, explosions, lifesteal, infinite ammo and more.</p>
+              <h3>THE ASH CLOCK</h3>
+              <p>You are only human: 100 health, no shield, the same legs. Your gear is your power. Every floor burns an Ash Clock. Clear the floor before it runs out, or the gate turns to stone and the run ends. Clear it fast to earn a grade: <b>SWIFT</b>, <b>STEADY</b> or <b>SCRAPED</b>. Fast clears pay more credits and drop a time cache of gear by the gate. Half of your spare time, up to 15 seconds, carries to the next floor.</p>
+              <h3>GEAR</h3>
+              <p>Gear comes in four slots: <b>plating</b> (shield), <b>boots</b> (speed), <b>mask</b> (reload and swap speed) and <b>sigil</b> (extra time, luck and credits). Walk up to gear and press <kbd>E</kbd> to wear it. The old piece drops where the new one lay. Depth 1 gives you a plating and boots. Legendary gear is orange with red text and a real effect.</p>
             </article>
             <article class="manual-card">
               <h3>ELEMENTS</h3>
@@ -301,7 +332,7 @@
                 <div><kbd>LMB</kbd><span>Shoot</span></div>
                 <div><kbd>R</kbd><span>Reload</span></div>
                 <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
-                <div><kbd>E</kbd><span>Pick up gun</span></div>
+                <div><kbd>E</kbd><span>Take loot</span></div>
                 <div><kbd>SHIFT</kbd><span>Sprint</span></div>
                 <div><kbd>SPACE</kbd><span>Jump</span></div>
                 <div><kbd>TAB</kbd><span>Field arsenal</span></div>

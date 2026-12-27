@@ -3163,3 +3163,228 @@ kbd {
     text-align: center;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Ash Clock: per-floor timer under the depth chip                     */
+/* ------------------------------------------------------------------ */
+.ash-clock {
+  width: min(330px, 58vw);
+  margin-top: 3px;
+  padding: 4px 11px 6px;
+  background: rgba(10, 7, 12, 0.86);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  transform: skewX(-6deg);
+  text-align: left;
+}
+
+.ash-clock.hidden {
+  display: none;
+}
+
+.ac-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.ac-label {
+  margin-right: auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #f0e2cb;
+  white-space: nowrap;
+}
+
+.ac-extra {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #9bd6ff;
+  white-space: nowrap;
+}
+
+.ac-extra:empty {
+  display: none;
+}
+
+.ac-time {
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 0.9;
+  letter-spacing: 0.05em;
+  color: #ffd27a;
+  text-shadow: 2px 2px 0 #000;
+  white-space: nowrap;
+}
+
+.ac-track {
+  height: 7px;
+  background: #231a22;
+  border: 1.5px solid #060408;
+  overflow: hidden;
+}
+
+.ac-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ffcf5a, #ff7a1f 60%, #ff4a2e);
+  transition: width 0.12s linear;
+}
+
+.ash-clock.warn {
+  border-color: #ff5a3d;
+  animation: ash-clock-pulse 0.55s ease-in-out infinite alternate;
+}
+
+.ash-clock.warn .ac-time {
+  color: #ff6b4f;
+}
+
+.ash-clock.warn .ac-fill {
+  background: linear-gradient(90deg, #ff6b3c, #ff2f1f);
+}
+
+@keyframes ash-clock-pulse {
+  from { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55); }
+  to { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 70, 40, 0.65); }
+}
+
+.ash-clock.done .ac-fill {
+  transition: none;
+}
+
+.ash-clock.done[data-grade="swift"] .ac-fill { background: #ffc24a; }
+.ash-clock.done[data-grade="swift"] .ac-time { color: #ffd76b; }
+.ash-clock.done[data-grade="steady"] .ac-fill { background: #a9d8ff; }
+.ash-clock.done[data-grade="steady"] .ac-time { color: #b8e0ff; }
+.ash-clock.done[data-grade="scraped"] .ac-fill { background: #b49e8a; }
+.ash-clock.sealed .ac-fill { background: #ff3b2a; }
+.ash-clock.sealed .ac-time { color: #ff6b4f; }
+
+/* Gear line in the pickup prompt */
+.ip-gear {
+  max-width: 56ch;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #e6d3b8;
+  white-space: normal;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gear row in the field arsenal                                      */
+/* ------------------------------------------------------------------ */
+.gear-block {
+  margin: 12px 0 4px;
+}
+
+.gear-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.gear-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #ffd07b;
+}
+
+.gear-title::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  background: var(--gold);
+  transform: rotate(45deg);
+}
+
+.gear-hint {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #b8a594;
+}
+
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gear-card {
+  cursor: default;
+  min-height: 0;
+}
+
+.gear-card:hover {
+  transform: none;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
+}
+
+.gear-card.empty {
+  min-height: 190px;
+}
+
+.gear-card.empty .empty-num.gear {
+  font-size: 26px;
+  letter-spacing: 0.1em;
+  color: #5b4a52;
+}
+
+.gc-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 74px;
+  margin: 2px 0 6px;
+}
+
+.gc-icon .g-icon-svg {
+  width: 68px;
+  height: 68px;
+  filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.45));
+}
+
+.gear-card .lc-name {
+  font-size: 17px;
+}
+
+/* Sealed screen: the Ash Clock ran out */
+.sealed-title {
+  font-size: clamp(66px, 9vw, 124px);
+  color: #ff7b4f;
+  text-shadow: 8px 8px 0 #060407, 0 0 56px rgba(255, 90, 40, 0.3);
+}
+
+.sealed-title span {
+  color: #f0e2cb;
+}
+
+.sealed-wrap .end-stats {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 900px) {
+  .gear-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ash-clock {
+    width: min(300px, 70vw);
+  }
+}
+
+@media (max-width: 560px) {
+  .gear-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

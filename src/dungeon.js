@@ -37,6 +37,35 @@ export function floorKind(depth, seed = 0) {
   return pos === slot ? 'arena' : 'dungeon';
 }
 
+// ---------------------------------------------------------------------------
+// Ash Clock: every floor gets its own time limit, built from that floor.
+// Dungeons pay for walking and packs, arenas pay for spawn delays and waves,
+// and champion floors pay for one long fight. See docs/ASH-CLOCK.md for tuning.
+// ---------------------------------------------------------------------------
+export const CLOCK_SWIFT_RATIO = 0.4;   // this share of the limit left = SWIFT
+export const CLOCK_STEADY_RATIO = 0.15; // this share left = STEADY; less = SCRAPED
+export const CLOCK_CARRY_CAP = 15;      // most time a fast clear can carry forward (seconds)
+
+export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount) {
+  if (kind === 'boss') return Math.round(28 + 10 * depth);
+  if (kind === 'arena') return Math.round(12 + 4 * depth + 2.9 * enemyCount + 1.6 * waveCount);
+  return Math.round(30 + 3 * depth + 2.2 * enemyCount + 1.5 * roomCount);
+}
+
+// Grade a cleared floor by the share of the limit still on the clock.
+export function clockGrade(left, limit) {
+  if (!limit || limit <= 0) return 'scraped';
+  const share = Math.max(0, left) / limit;
+  if (share >= CLOCK_SWIFT_RATIO) return 'swift';
+  if (share >= CLOCK_STEADY_RATIO) return 'steady';
+  return 'scraped';
+}
+
+// Seconds carried to the next floor: half of what is left, capped.
+export function clockCarry(left) {
+  return Math.min(CLOCK_CARRY_CAP, Math.max(0, Math.floor(left * 0.5)));
+}
+
 const cellCenter = (c) => ORIGIN + (c + 0.5) * CELL;
 
 // ---------------------------------------------------------------------------
@@ -748,12 +777,15 @@ export function generateLayout(opts = {}) {
     return [dx / l, dz / l];
   }
 
+  // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
+  const clockLimit = opts.menu ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length);
+
   return {
     depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,
     floor, roomAt, rooms, entryIdx: 0, exitIdx, bossIdx,
     entry, exit,
     portal, walls, obstacles, pillars, crates, barrels, braziers, bones,
-    spawns, waves, roomCount: rooms.length, connections,
+    spawns, waves, roomCount: rooms.length, connections, clockLimit,
     floorAt, cellOf, updateFlow, flowDir, flow, index: idx,
   };
 }

@@ -431,3 +431,217 @@ export function featuredLoot() {
   }
   return featured;
 }
+
+// ---------------------------------------------------------------------------
+// Gear: the second half of your build. Guns kill faster. Gear keeps you alive,
+// fast and on time. The human underneath never changes: 100 health, no shield.
+// ---------------------------------------------------------------------------
+export const GEAR_ORDER = ['plating', 'boots', 'mask', 'sigil'];
+
+export const GEAR_SLOTS = {
+  plating: {
+    key: 'plating', label: 'PLATING', name: 'Plating', statKeys: ['shield', 'recharge', 'delay', 'health'],
+    names: ['Rib Plate', 'Bulwark', 'Carapace', 'Ashplate', 'Cuirass', 'Boneguard'],
+  },
+  boots: {
+    key: 'boots', label: 'BOOTS', name: 'Boots', statKeys: ['move', 'sprint', 'pickup'],
+    names: ['Striders', 'Treads', 'Roadshoes', 'Spurs', 'Dusters', 'Skips'],
+  },
+  mask: {
+    key: 'mask', label: 'MASK', name: 'Mask', statKeys: ['reload', 'swap', 'luck'],
+    names: ['Visor', 'Grin', 'Gaze', 'Veil', 'Wraps', 'Lantern'],
+  },
+  sigil: {
+    key: 'sigil', label: 'SIGIL', name: 'Sigil', statKeys: ['clock', 'luck', 'greed'],
+    names: ['Charm', 'Tally', 'Token', 'Ember', 'Knot', 'Oath'],
+  },
+};
+
+export const GEAR_STAT_INFO = {
+  shield: { label: 'SHIELD', suffix: '', long: 'Shield' },
+  health: { label: 'HEALTH', suffix: '', long: 'Max Health' },
+  recharge: { label: 'RECHARGE', suffix: '%', long: 'Shield Recharge' },
+  delay: { label: 'DELAY', suffix: '%', long: 'less Shield Recharge Delay' },
+  move: { label: 'MOVE', suffix: '%', long: 'Move Speed' },
+  sprint: { label: 'SPRINT', suffix: '%', long: 'Sprint Speed' },
+  pickup: { label: 'REACH', suffix: '%', long: 'Pickup Reach' },
+  reload: { label: 'RELOAD', suffix: '%', long: 'Reload Speed' },
+  swap: { label: 'SWAP', suffix: '%', long: 'Swap Speed' },
+  clock: { label: 'CLOCK', suffix: 's', long: 'Ash Clock' },
+  luck: { label: 'LUCK', suffix: '', long: 'Luck' },
+  greed: { label: 'GREED', suffix: '%', long: 'Credits' },
+};
+
+export const GEAR_STAT_KEYS = Object.keys(GEAR_STAT_INFO);
+
+// Plain-language line for a gear stat, used in pickup prompts and docs.
+export function gearStatText(key, value) {
+  const info = GEAR_STAT_INFO[key];
+  if (!info) return `${value}`;
+  if (key === 'delay') return `-${value}% Shield Recharge Delay`;
+  if (key === 'greed') return `+${value}% Credits`;
+  return `+${value}${info.suffix} ${info.long}`;
+}
+
+// Short value for a gear stat cell, e.g. "42", "4.5%", "3s".
+export function gearStatValue(key, value) {
+  const info = GEAR_STAT_INFO[key];
+  const n = !Number.isInteger(value) && Math.abs(value) < 10 ? value.toFixed(1) : `${value}`;
+  return `${n}${info ? info.suffix : ''}`;
+}
+
+// Extra bonus lines, one pool per slot. Each entry adds one stat.
+const GEAR_AFFIX_POOLS = {
+  plating: [
+    { key: 'shield', value: (lvl) => Math.round(8 + 3 * lvl) },
+    { key: 'health', value: (lvl) => Math.round(8 + 4 * lvl) },
+    { key: 'recharge', value: () => 18 },
+    { key: 'delay', value: () => 15 },
+  ],
+  boots: [
+    { key: 'move', value: () => 3 },
+    { key: 'sprint', value: () => 6 },
+    { key: 'pickup', value: () => 25 },
+  ],
+  mask: [
+    { key: 'reload', value: () => 8 },
+    { key: 'swap', value: () => 12 },
+    { key: 'luck', value: () => 1 },
+  ],
+  sigil: [
+    { key: 'clock', value: () => 3 },
+    { key: 'luck', value: () => 1 },
+    { key: 'greed', value: () => 15 },
+  ],
+};
+
+// Legendary gear has a fixed personality and red text. "effect" keys are wired in main.js.
+export const GEAR_LEGENDARIES = [
+  {
+    key: 'warden', slot: 'plating', name: "Warden's Oath", effect: 'warden',
+    redText: 'Stand like a wall.', desc: 'Your shield starts full on every floor and recharges 40% faster.',
+    stats: { shield: 59, recharge: 40, health: 15 },
+  },
+  {
+    key: 'windstep', slot: 'boots', name: 'Windstep', effect: 'windstep',
+    redText: 'Faster than grief.', desc: '+10% move speed and +6% sprint. Each kill adds +8% speed for 4 seconds (up to 3 stacks).',
+    stats: { move: 10, sprint: 6 },
+  },
+  {
+    key: 'quickdraw', slot: 'mask', name: 'Quickdraw', effect: null,
+    redText: 'No time to blink.', desc: '+25% reload speed and +35% swap speed.',
+    stats: { reload: 25, swap: 35 },
+  },
+  {
+    key: 'hare', slot: 'sigil', name: "Hare's Heart", effect: 'hare',
+    redText: 'It keeps beating. Keep running.', desc: '+8 seconds on the Ash Clock. Each kill adds 0.6 seconds.',
+    stats: { clock: 8, luck: 2 },
+  },
+];
+
+let nextGearId = 1;
+const round1 = (v) => Math.round(v * 10) / 10;
+
+export function generateGear(options = {}) {
+  const level = Math.max(1, Math.round(options.level || 1));
+  const luck = options.luck || 0;
+  const wantLegendary = !!options.forceLegendary || options.rarity === 'legendary';
+  let slot = options.slot && GEAR_SLOTS[options.slot] ? options.slot : pick(GEAR_ORDER);
+  let rarity = wantLegendary ? 'legendary' : (options.rarity && RARITIES[options.rarity] ? options.rarity : rollRarity(level, luck, options.minRarity || 'common'));
+  let legendary = null;
+  if (rarity === 'legendary') {
+    const list = GEAR_LEGENDARIES.filter((l) => !options.slot || l.slot === options.slot);
+    legendary = pick(list.length ? list : GEAR_LEGENDARIES);
+    slot = legendary.slot;
+  }
+  const info = GEAR_SLOTS[slot];
+  const rarityInfo = RARITIES[rarity];
+  const stats = { shield: 0, health: 0, recharge: 0, delay: 0, move: 0, sprint: 0, pickup: 0, reload: 0, swap: 0, clock: 0, luck: 0, greed: 0 };
+  const affixes = [];
+
+  if (legendary) {
+    Object.assign(stats, legendary.stats);
+    // Flat stats grow a little with item level so legendary gear keeps pace.
+    const flatScale = 1 + 0.12 * (level - 1);
+    stats.shield = Math.round(stats.shield * flatScale);
+    stats.health = Math.round(stats.health * flatScale);
+  } else {
+    const mult = rarityInfo.mult;
+    if (slot === 'plating') stats.shield = Math.round((22 + 9 * level) * mult);
+    else if (slot === 'boots') stats.move = round1((4 + 0.45 * level) * mult);
+    else if (slot === 'mask') stats.reload = round1((6 + 0.6 * level) * mult);
+    else if (slot === 'sigil') stats.clock = Math.round((2 + 0.8 * level) * mult);
+    const pool = GEAR_AFFIX_POOLS[slot].map((a) => ({ ...a }));
+    for (let i = 0; i < rarityInfo.affixes && pool.length; i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      const a = pool.splice(idx, 1)[0];
+      const v = a.value(level);
+      stats[a.key] = round1((stats[a.key] || 0) + v);
+      affixes.push({ key: a.key, text: gearStatText(a.key, v) });
+    }
+  }
+
+  return {
+    id: `g${nextGearId++}`,
+    kind: 'gear',
+    slot,
+    slotLabel: info.label,
+    name: legendary ? legendary.name : `${rarityInfo.prefix} ${pick(info.names)}`,
+    rarity,
+    level,
+    stats,
+    affixes,
+    legendary: legendary ? { ...legendary } : null,
+    effect: legendary ? legendary.effect : null,
+    redText: legendary ? legendary.redText : null,
+    desc: legendary ? legendary.desc : null,
+    value: Math.round((14 + level * 8) * rarityInfo.value),
+  };
+}
+
+// Bold cel-shaded icons for gear cards and the field arsenal.
+export function gearIcon(gear, extraClass = '') {
+  const rc = rarityOf(gear).color;
+  const body = '#3a333d';
+  const light = '#5b505f';
+  const dark = '#1e1a22';
+  const stroke = `stroke="#0a070c" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"`;
+  let shapes = '';
+  switch (gear.slot) {
+    case 'plating':
+      shapes = `
+        <path d="M22 12 L29 8 Q32 12 35 8 L42 12 L49 25 L43 31 L43 55 L21 55 L21 31 L15 25 Z" fill="${body}" ${stroke}/>
+        <path d="M22 12 L29 8 Q32 12 35 8 L42 12 L38 20 L26 20 Z" fill="${light}" ${stroke}/>
+        <rect x="25" y="31" width="14" height="6" fill="${rc}"/>
+        <rect x="30" y="37" width="4" height="12" fill="${rc}"/>
+        <path d="M21 46 L14 50 L18 58 L21 55" fill="${dark}" ${stroke}/>
+        <path d="M43 46 L50 50 L46 58 L43 55" fill="${dark}" ${stroke}/>`;
+      break;
+    case 'boots':
+      shapes = `
+        <path d="M10 14 L23 14 L24 38 Q31 39 37 45 L37 52 L10 52 Z" fill="${body}" ${stroke}/>
+        <path d="M10 46 L37 46 L37 52 L10 52 Z" fill="${dark}" ${stroke}/>
+        <rect x="12" y="20" width="8" height="5" fill="${rc}"/>
+        <path d="M10 14 L23 14 L22 20 L11 20 Z" fill="${light}" ${stroke}/>
+        <path d="M34 14 L47 14 L50 38 Q57 39 61 45 L61 52 L34 52 Z" fill="${light}" ${stroke}/>
+        <path d="M34 46 L61 46 L61 52 L34 52 Z" fill="${dark}" ${stroke}/>
+        <rect x="37" y="21" width="7" height="5" fill="${rc}"/>`;
+      break;
+    case 'mask':
+      shapes = `
+        <path d="M18 14 L46 14 Q54 22 52 38 Q46 54 32 57 Q18 54 12 38 Q10 22 18 14 Z" fill="${body}" ${stroke}/>
+        <path d="M18 14 L46 14 L48 22 L16 22 Z" fill="${light}" ${stroke}/>
+        <path d="M19 31 L29 34 L19 38 Z" fill="${rc}" ${stroke}/>
+        <path d="M45 31 L35 34 L45 38 Z" fill="${rc}" ${stroke}/>
+        <path d="M24 46 L40 46 L36 51 L28 51 Z" fill="${dark}" ${stroke}/>`;
+      break;
+    default:
+      shapes = `
+        <circle cx="32" cy="32" r="21" fill="none" ${stroke}/>
+        <path d="M32 12 L43 26 L38 44 L32 52 L26 44 L21 26 Z" fill="${body}" ${stroke}/>
+        <path d="M32 12 L43 26 L32 32 Z" fill="${light}" ${stroke}/>
+        <circle cx="32" cy="33" r="6" fill="${rc}" stroke="#0a070c" stroke-width="4"/>`;
+      break;
+  }
+  return `<svg class="g-icon-svg ${extraClass}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${shapes}</svg>`;
+}

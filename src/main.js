@@ -5,13 +5,13 @@ import '@fontsource/rajdhani/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { createWorld } from './world.js';
-import { generateLayout, floorKind, CELL, GRID, ORIGIN } from './dungeon.js';
-import { generateWeapon, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon } from './loot.js';
+import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CELL, GRID, ORIGIN } from './dungeon.js';
+import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createEnemyModel, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
-import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML } from './ui.js';
+import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
 
 // ---------------------------------------------------------------------------
@@ -26,6 +26,7 @@ const els = {
   hudWave: $('hud-wave'), hudWaveTotal: $('hud-wave-total'), hudObjective: $('hud-objective'),
   bossBar: $('boss-bar'), bossName: $('boss-name'), bossHp: $('boss-hp'), bossFill: $('boss-fill'), bossSub: $('boss-sub'),
   gateNote: $('gate-note'), gateSub: $('gate-sub'), minimap: $('minimap'),
+  ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
   crosshair: $('crosshair'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
@@ -38,9 +39,10 @@ const els = {
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
-  invStats: $('inv-stats'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
+  invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
   death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
+  sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
 };
 
@@ -115,7 +117,7 @@ audio.muted = !!savedSettings.muted;
 // Shared state
 // ---------------------------------------------------------------------------
 const state = {
-  mode: 'menu', // menu | playing | paused | inventory | dead | victory
+  mode: 'menu', // menu | playing | paused | inventory | dead | sealed | victory
   time: 0,
   locked: false,
   pointerFallback: false,
@@ -136,7 +138,9 @@ const state = {
   victoryShown: false,
   kills: 0,
   credits: 0,
-  run: { kills: 0, legendaryFound: 0, weaponDrops: 0, damageDealt: 0, startedAt: 0 },
+  run: { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
+  // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
+  clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
   inventoryMode: 'manage',
   inventoryReturn: 'playing',
@@ -148,14 +152,22 @@ const state = {
   manualOpen: false,
 };
 
+// Gear bonuses add up here. The base human never changes: 100 health, no shield, fixed legs.
+function emptyGearMods() {
+  return { shield: 0, health: 0, recharge: 0, delay: 0, move: 0, sprint: 0, pickup: 0, reload: 0, swap: 0, clock: 0, luck: 0, greed: 0, effects: {} };
+}
+
 const player = {
   pos: new THREE.Vector3(0, 0, 0),
   vel: new THREE.Vector3(),
   yaw: 0, pitch: 0, strafeAmt: 0,
   radius: 0.45, height: 1.68,
-  hp: 100, maxHp: 100, shield: 60, maxShield: 60,
+  hp: 100, maxHp: 100, shield: 0, maxShield: 0,
   level: 1, xp: 0, xpNext: 70,
   weapons: [null, null, null, null], slot: 0,
+  gear: { plating: null, boots: null, mask: null, sigil: null },
+  gearMods: emptyGearMods(),
+  windstep: { stacks: 0, timer: 0 },
   fireCooldown: 0, reloading: false, reloadTimer: 0, reloadTotal: 0,
   bloom: 0, recoilPitch: 0, recoilYaw: 0, fovKick: 0,
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
@@ -488,8 +500,8 @@ function addLootFeed(w) {
 
 function updateVitalsHud() {
   els.hudLevel.textContent = player.level;
-  els.hudShieldNum.textContent = `${Math.ceil(player.shield)} / ${player.maxShield}`;
-  els.hudShieldFill.style.width = `${clamp((player.shield / player.maxShield) * 100, 0, 100)}%`;
+  els.hudShieldNum.textContent = player.maxShield > 0 ? `${Math.ceil(player.shield)} / ${player.maxShield}` : '— / —';
+  els.hudShieldFill.style.width = player.maxShield > 0 ? `${clamp((player.shield / player.maxShield) * 100, 0, 100)}%` : '0%';
   els.hudHealthNum.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
   const hpPct = clamp((player.hp / player.maxHp) * 100, 0, 100);
   els.hudHealthFill.style.width = `${hpPct}%`;
@@ -665,6 +677,77 @@ function spawnWeaponPickup(w, x, z, opts = {}) {
   return p;
 }
 
+function spawnGearPickup(g, x, z, opts = {}) {
+  const { arc = true, silent = false } = opts;
+  const rc = rarityOf(g);
+  const isLeg = g.rarity === 'legendary';
+  const group = new THREE.Group();
+  const holder = new THREE.Group();
+  group.add(holder);
+  const bodyMat = toonMaterial(0x3a333d);
+  const trimMat = toonMaterial(0x6b5c70);
+  const gemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rc.color), fog: false });
+  if (g.slot === 'plating') {
+    holder.add(boxMesh(0.62, 0.72, 0.26, bodyMat, { ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.72, 0.16, 0.32, trimMat, { pos: [0, 0.36, 0], ink: 1.07 }));
+    holder.add(boxMesh(0.2, 0.2, 0.3, gemMat, { pos: [0, 0.02, 0.02], ink: false }));
+  } else if (g.slot === 'boots') {
+    holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [-0.22, 0.02, 0], ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [0.22, 0.02, 0], ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [-0.22, -0.26, 0.08], ink: 1.07 }));
+    holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [0.22, -0.26, 0.08], ink: 1.07 }));
+    holder.add(boxMesh(0.16, 0.12, 0.32, gemMat, { pos: [0, 0.12, 0], ink: false }));
+  } else if (g.slot === 'mask') {
+    holder.add(boxMesh(0.56, 0.62, 0.34, bodyMat, { ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.46, 0.12, 0.38, gemMat, { pos: [0, 0.12, 0.02], ink: false }));
+    holder.add(boxMesh(0.62, 0.12, 0.4, trimMat, { pos: [0, 0.32, 0], ink: 1.07 }));
+  } else {
+    holder.add(boxMesh(0.46, 0.46, 0.12, bodyMat, { rot: [0, 0.6, Math.PI / 4], ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.22, 0.22, 0.18, gemMat, { rot: [0, 0.6, Math.PI / 4], ink: false }));
+  }
+
+  const beamH = BEAM_HEIGHTS[g.rarity] || 4.5;
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: beamTexture, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.7 : 0.6,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(isLeg ? 0.3 : 0.2, isLeg ? 0.42 : 0.3, beamH, 10, 1, true), beamMat);
+  beam.position.y = beamH / 2;
+  group.add(beam);
+
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(rc.color), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  });
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  ring.scale.setScalar(isLeg ? 1.55 : 1);
+  group.add(ring);
+
+  const glowSpr = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.42 : 0.24,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+  }));
+  glowSpr.position.y = 0.55;
+  glowSpr.scale.setScalar(isLeg ? 4.6 : 2.6);
+  group.add(glowSpr);
+
+  group.position.set(x, arc ? 0.8 : 0, z);
+  scene.add(group);
+  const p = {
+    id: nextPickupId++, kind: 'gear', gear: g, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
+    x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
+    settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
+  };
+  pickups.push(p);
+  state.run.gearDrops++;
+  if (!silent) {
+    showToast(`${RARITIES[g.rarity].label} ${GEAR_SLOTS[g.slot].label} DROPPED — ${g.name}`, 1700);
+    if (isLeg) audio.legendaryDrop();
+  }
+  return p;
+}
+
 function spawnPickup(kind, x, z, opts = {}) {
   const { arc = true } = opts;
   const isHealth = kind === 'health';
@@ -755,11 +838,23 @@ function collectPickup(p) {
 }
 
 function updateInteractPrompt(nearest) {
-  const key = nearest ? `${nearest.id}:${ownedCount()}` : 'none';
+  const gearHere = nearest && nearest.kind === 'gear' ? nearest.gear : null;
+  const key = nearest ? `${nearest.id}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : ownedCount()}` : 'none';
   if (state.promptKey === key) return;
   state.promptKey = key;
   if (!nearest) {
     els.interactPrompt.classList.add('hidden');
+    return;
+  }
+  if (nearest.kind === 'gear') {
+    const g = nearest.gear;
+    const grc = rarityOf(g);
+    const info = GEAR_SLOTS[g.slot];
+    const has = !!player.gear[g.slot];
+    const lines = info.statKeys.filter((k) => g.stats[k]).slice(0, 3).map((k) => gearStatText(k, g.stats[k])).join(' · ');
+    els.interactPrompt.style.setProperty('--rc', grc.color);
+    els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
+    els.interactPrompt.classList.remove('hidden');
     return;
   }
   const w = nearest.weapon;
@@ -794,8 +889,8 @@ function updatePickups(dt, t) {
       }
     }
     const pd = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-    if (p.kind === 'weapon') {
-      const isLeg = p.weapon.rarity === 'legendary';
+    if (p.kind === 'weapon' || p.kind === 'gear') {
+      const isLeg = (p.kind === 'weapon' ? p.weapon : p.gear).rarity === 'legendary';
       p.holder.position.y = 1.02 + Math.sin(p.age * 2.2 + p.phase) * 0.09;
       p.holder.rotation.y = p.age * 1.15 + p.phase;
       p.beam.rotation.y = p.age * 0.45;
@@ -818,11 +913,13 @@ function updatePickups(dt, t) {
     p.group.position.set(p.x, p.y, p.z);
     if (state.mode !== 'playing') continue;
     const d = pd;
-    if (p.kind !== 'weapon' && d < 1.7 && player.pos.y < 1.3) {
+    const reach = 1 + (player.gearMods.pickup || 0) / 100;
+    const lootable = p.kind === 'weapon' || p.kind === 'gear';
+    if (!lootable && d < 1.7 * reach && player.pos.y < 1.3) {
       collectPickup(p);
       continue;
     }
-    if (p.kind === 'weapon' && d < 3.1 && d < nearestD) {
+    if (lootable && d < 3.1 * reach && d < nearestD) {
       nearestD = d;
       nearest = p;
     }
@@ -836,6 +933,7 @@ function tryInteract() {
   const p = state.nearestPickup;
   if (!p || !pickups.includes(p)) return;
   if (p.kind === 'weapon') pickupWeapon(p);
+  else if (p.kind === 'gear') pickupGear(p);
   else collectPickup(p);
 }
 
@@ -1193,7 +1291,7 @@ function tickStatuses(enemy, dt) {
 }
 
 function addCredits(n) {
-  state.credits += n;
+  state.credits += Math.round(n * (1 + (player.gearMods ? player.gearMods.greed : 0) / 100));
   updateCreditsHud();
 }
 
@@ -1204,8 +1302,7 @@ function addXp(amount) {
   while (player.xp >= player.xpNext) {
     player.xp -= player.xpNext;
     player.level++;
-    player.maxHp += 14;
-    player.maxShield += 9;
+    // Levels make drops better. They do not make the human tougher: gear does that.
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.35);
     player.shield = player.maxShield;
     player.xpNext = Math.round(70 + 48 * (player.level - 1) + 6 * (player.level - 1) ** 2);
@@ -1213,7 +1310,7 @@ function addXp(amount) {
   }
   if (leveled) {
     audio.levelUp();
-    showBanner('LEVEL UP', `LEVEL ${player.level}`, 'Vitals increased. Shield restored.', 1900, false);
+    showBanner('LEVEL UP', `LEVEL ${player.level}`, 'Better drops. Shield restored. Gear is your power.', 1900, false);
     sparks.burst(new THREE.Vector3(player.pos.x, 1.2, player.pos.z - 0.8), '#ffd35a', 28, { speedMin: 2, speedMax: 6, lifeMin: 0.4, lifeMax: 0.8, gravity: 1.5 });
   }
   updateVitalsHud();
@@ -1273,22 +1370,33 @@ function spawnDrops(enemy) {
   const px = enemy.x, pz = enemy.z;
   const lvl = lootLevel();
   const info = enemy.info;
+  const gearLuck = player.gearMods ? (player.gearMods.luck || 0) : 0;
   const dropWeapon = (opts, ox = 0, oz = 0) => {
     const w = generateWeapon({
-      level: opts.level ?? lvl, luck: opts.luck ?? 0, minRarity: opts.minRarity ?? 'common', forceLegendary: !!opts.forceLegendary, type: opts.type || null,
+      level: opts.level ?? lvl, luck: (opts.luck ?? 0) + gearLuck, minRarity: opts.minRarity ?? 'common', forceLegendary: !!opts.forceLegendary, type: opts.type || null,
     });
     const p = spawnWeaponPickup(w, px + ox, pz + oz, { arc: true });
     p.vy += 0.8;
     return w;
   };
+  const dropGear = (opts, ox = 0, oz = 0) => {
+    const g = generateGear({
+      level: opts.level ?? lvl, luck: (opts.luck ?? 0) + gearLuck, minRarity: opts.minRarity ?? 'common', forceLegendary: !!opts.forceLegendary, slot: opts.slot || null,
+    });
+    const p = spawnGearPickup(g, px + ox, pz + oz, { arc: true });
+    p.vy += 0.8;
+    return g;
+  };
   if (enemy.kind === 'herald') {
     const forceLeg = Math.random() < 0.6;
     dropWeapon({ forceLegendary: forceLeg, minRarity: forceLeg ? 'common' : 'epic', luck: 5, level: lvl + 1 }, randRange(-1.0, -0.4), randRange(-0.7, 0.7));
     dropWeapon({ minRarity: 'rare', luck: 1.5, level: lvl }, randRange(0.4, 1.0), randRange(-0.7, 0.7));
+    dropGear({ minRarity: 'rare', luck: 4, level: lvl + 1 }, randRange(-0.9, 0.9), randRange(0.4, 1.0));
     spawnPickup('health', px + randRange(-1.2, 1.2), pz + 1.2);
     spawnPickup('ammo', px + randRange(-1.2, 1.2), pz - 1.0);
   } else if (enemy.kind === 'husk') {
     dropWeapon({ minRarity: 'uncommon', luck: info.lootLuck + 1, level: lvl + (Math.random() < 0.3 ? 1 : 0) }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
+    if (Math.random() < 0.5) dropGear({ minRarity: 'uncommon', luck: 1, level: lvl + (Math.random() < 0.25 ? 1 : 0) }, randRange(-0.6, 0.6), randRange(-0.6, 0.6));
     if (Math.random() < 0.55) spawnPickup('health', px + randRange(-1, 1), pz + randRange(-1, 1));
     if (Math.random() < 0.6) spawnPickup('ammo', px + randRange(-1, 1), pz + randRange(-1, 1));
   } else {
@@ -1296,6 +1404,7 @@ function spawnDrops(enemy) {
     // The first two kills always drop a gun so the loot loop starts right away.
     if (state.run.weaponDrops < 2) chance = 1;
     if (Math.random() < chance) dropWeapon({ luck: info.lootLuck, level: lvl }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
+    if (Math.random() < 0.13) dropGear({ luck: 0, level: lvl }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
     if (Math.random() < 0.15) spawnPickup('health', px + randRange(-0.8, 0.8), pz + randRange(-0.8, 0.8));
     if (Math.random() < 0.23) spawnPickup('ammo', px + randRange(-0.8, 0.8), pz + randRange(-0.8, 0.8));
   }
@@ -1317,6 +1426,9 @@ function killEnemy(enemy, opts = {}) {
   state.run.kills++;
   state.kills = state.run.kills;
   updateKillsHud();
+  // Gear effects on kill: Windstep stacks speed, Hare's Heart feeds the clock.
+  if (player.gearMods.effects.windstep) { player.windstep.stacks = Math.min(3, player.windstep.stacks + 1); player.windstep.timer = 4; }
+  if (player.gearMods.effects.hare && state.clock.active) state.clock.left = Math.min(state.clock.limit, state.clock.left + 0.6);
   addCredits(randInt(enemy.info.credits[0], enemy.info.credits[1]));
   addXp(enemy.xpValue);
   audio.kill();
@@ -1577,6 +1689,61 @@ function ownedCount() {
   return player.weapons.reduce((n, w) => n + (w ? 1 : 0), 0);
 }
 
+// --- Gear: stat totals, equip and pickup ------------------------------------
+// Re-add all worn gear into player.gearMods and resize health and shield.
+function refreshGearMods() {
+  const m = emptyGearMods();
+  for (const slot of GEAR_ORDER) {
+    const g = player.gear[slot];
+    if (!g) continue;
+    for (const key in g.stats) {
+      if (typeof g.stats[key] === 'number') m[key] = (m[key] || 0) + g.stats[key];
+    }
+    if (g.effect) m.effects[g.effect] = true;
+  }
+  player.gearMods = m;
+  player.maxHp = 100 + Math.round(m.health || 0);
+  player.maxShield = Math.max(0, Math.round(m.shield || 0));
+  if (player.hp > player.maxHp) player.hp = player.maxHp;
+  if (player.shield > player.maxShield) player.shield = player.maxShield;
+  return m;
+}
+
+function equipGear(slot, g) {
+  if (!GEAR_SLOTS[slot]) return;
+  player.gear[slot] = g || null;
+  refreshGearMods();
+  // A fresh plating comes up charged, so the upgrade shows at once.
+  if (slot === 'plating') player.shield = player.maxShield;
+  if (state.mode !== 'menu') updateVitalsHud();
+}
+
+function onGearPicked(g) {
+  if (g.rarity === 'legendary') {
+    state.run.legendaryFound++;
+    audio.legendaryDrop();
+    sparks.burst(new THREE.Vector3(player.pos.x, 1.15, player.pos.z - 0.8), RARITIES.legendary.color, 26, { speedMin: 1.5, speedMax: 5, lifeMin: 0.4, lifeMax: 0.9, gravity: 1.2 });
+    showToast(`LEGENDARY GEAR — ${g.name}`, 2500);
+  } else {
+    audio.pickup(RARITIES[g.rarity].tier);
+    showToast(`Wearing ${g.name}`, 1500);
+  }
+}
+
+function pickupGear(pickup) {
+  if (!pickup || pickup.kind !== 'gear' || !pickups.includes(pickup)) return;
+  const g = pickup.gear;
+  const old = player.gear[g.slot];
+  const x = pickup.x, z = pickup.z;
+  removePickupAt(pickup);
+  equipGear(g.slot, g);
+  onGearPicked(g);
+  // The old piece drops where the new one lay, so a swap never loses gear.
+  if (old) spawnGearPickup(old, x, z, { arc: true, silent: true });
+  state.promptKey = '';
+  if (state.mode === 'inventory') renderInventory();
+}
+
 function resolvePlayerObstacles() {
   world.resolve(player.pos, player.radius);
 }
@@ -1600,6 +1767,10 @@ function updateCamera(dt) {
 
 function updatePlayer(dt, t) {
   const keys = input.keys;
+  if (player.windstep.timer > 0) {
+    player.windstep.timer -= dt;
+    if (player.windstep.timer <= 0) { player.windstep.timer = 0; player.windstep.stacks = 0; }
+  }
   let fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   let str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const len = Math.hypot(fwd, str);
@@ -1611,7 +1782,10 @@ function updatePlayer(dt, t) {
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld;
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
-  const speed = player.sprinting ? 8.4 : 5.3;
+  // Boots move the legs; Windstep stacks add more speed for a few seconds after kills.
+  const gm = player.gearMods;
+  let speed = player.sprinting ? 8.4 * (1 + ((gm.move || 0) + (gm.sprint || 0)) / 100) : 5.3 * (1 + (gm.move || 0) / 100);
+  if (player.windstep.timer > 0) speed *= 1 + 0.08 * player.windstep.stacks;
   const accel = player.grounded ? (player.sprinting ? 11 : 15) : 4;
   player.vel.x = damp(player.vel.x, moveX * speed, accel, dt);
   player.vel.z = damp(player.vel.z, moveZ * speed, accel, dt);
@@ -1635,11 +1809,12 @@ function updatePlayer(dt, t) {
   } else {
     player.bobTime += dt * 1.1;
   }
-  // Shield recharge after a few quiet seconds.
-  if (state.time - player.lastHurt > 3.4 && player.shield < player.maxShield && player.hp > 0) {
+  // Shield recharge: only plating gives a shield. Gear can shorten the wait and speed the refill.
+  const shieldDelay = 3.4 * (1 - clamp((gm.delay || 0) / 100, 0, 0.6));
+  if (player.maxShield > 0 && state.time - player.lastHurt > shieldDelay && player.shield < player.maxShield && player.hp > 0) {
     if (!player.shieldRecharging) { player.shieldRecharging = true; audio.shieldRecharge(); }
-    player.shield = Math.min(player.maxShield, player.shield + 20 * dt);
-  } else if (state.time - player.lastHurt <= 3.4) {
+    player.shield = Math.min(player.maxShield, player.shield + 20 * (1 + (gm.recharge || 0) / 100) * dt);
+  } else if (player.maxShield <= 0 || state.time - player.lastHurt <= shieldDelay) {
     player.shieldRecharging = false;
   }
   player.recoilPitch = damp(player.recoilPitch, 0, 9, dt);
@@ -1746,7 +1921,7 @@ function startReload() {
   }
   player.reloading = true;
   player.reloadTimer = 0;
-  player.reloadTotal = w.stats.reload;
+  player.reloadTotal = w.stats.reload / (1 + (player.gearMods.reload || 0) / 100);
   audio.reloadStart(w.type);
 }
 function finishReload() {
@@ -1807,7 +1982,7 @@ function equipWeapon(index, animate = true) {
   setViewmodel(w);
   vm.swap = animate ? 1 : 0;
   vm.sprintBlend = 0;
-  player.swapTimer = animate ? 0.28 : 0;
+  player.swapTimer = animate ? 0.28 / (1 + (player.gearMods.swap || 0) / 100) : 0;
   player.fireCooldown = Math.max(player.fireCooldown, 0.16);
   updateHudWeapons();
 }
@@ -2075,11 +2250,14 @@ function renderInventory() {
   if (isSwap && !player.weapons[state.selectedSlot]) state.selectedSlot = player.slot;
   const selected = state.selectedSlot;
   els.invKicker.textContent = isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
-  els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR GUNS';
+  els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
   els.invSub.textContent = isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-    : 'Click a gun to inspect it and compare stats. Equip the best tool for the fight.';
+    : 'Click a gun to inspect and equip it. Your worn gear is shown above. Walk up to new gear in the Pit and press E to swap it in.';
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
+  if (els.invGear) {
+    els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
+  }
   els.invIncoming.innerHTML = isSwap ? incomingCardHTML(incoming, player.weapons[selected]) : '';
   els.invGrid.innerHTML = player.weapons.map((w, i) => {
     if (!w) return emptyCardHTML(i);
@@ -2168,6 +2346,11 @@ function findBestWeapon() {
   return best;
 }
 
+function gradesText(g) {
+  const gr = g || { swift: 0, steady: 0, scraped: 0 };
+  return `${gr.swift || 0} / ${gr.steady || 0} / ${gr.scraped || 0}`;
+}
+
 function renderEndStats(container) {
   const best = findBestWeapon();
   const elapsed = Math.max(0, performance.now() - state.run.startedAt);
@@ -2182,12 +2365,14 @@ function renderEndStats(container) {
     ['BEST GUN', best ? best.name : '—', 'best'],
     ['TIME IN THE PIT', `${mins}:${String(secs).padStart(2, '0')}`, ''],
     ['DAMAGE DEALT', Math.round(state.run.damageDealt).toLocaleString('en-US'), ''],
+    ['SWIFT / STEADY / SCRAPED', gradesText(state.run.grades), ''],
   ];
   container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
 }
 
 function die() {
   if (state.mode !== 'playing') return;
+  state.clock.active = false;
   state.mode = 'dead';
   input.fireHeld = false;
   input.fireJustPressed = false;
@@ -2291,6 +2476,148 @@ function setGateNote(show, label, sub) {
   els.gateNote.classList.remove('hidden');
 }
 
+// ---------------------------------------------------------------------------
+// Ash Clock: the floor timer. It runs until the floor is cleared or it seals.
+// ---------------------------------------------------------------------------
+const GRADE_LABEL = { swift: 'SWIFT', steady: 'STEADY', scraped: 'SCRAPED' };
+const GRADE_CREDIT_MULT = { swift: 1.6, steady: 1.25, scraped: 1 };
+
+function formatDuration(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function resetClock() {
+  state.clock = { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 };
+}
+
+// Build the timer for a fresh floor: floor limit + carried time + sigil seconds.
+function startFloorClock(layout) {
+  const base = layout && layout.clockLimit ? layout.clockLimit : 0;
+  const carryNext = state.clock ? (state.clock.carryNext || 0) : 0;
+  const carry = Math.min(CLOCK_CARRY_CAP, carryNext);
+  const bonus = Math.round(player.gearMods.clock || 0);
+  const limit = base + carry + bonus;
+  state.clock = {
+    active: base > 0, limit, left: limit, base, carry, bonus, grace: 0.9,
+    grade: null, lastBell: false, sealed: false, carryNext: 0,
+  };
+}
+
+function updateClock(dt) {
+  const c = state.clock;
+  if (!c.active || state.mode !== 'playing' || !state.waveInProgress) return;
+  if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
+  c.left = Math.max(0, c.left - dt);
+  if (!c.lastBell && c.left <= 10) {
+    c.lastBell = true;
+    showBanner('LAST BELL', '10 SECONDS', 'Clear the floor. The gate is about to seal.', 1700, true);
+    audio.waveStart();
+  }
+  if (c.left <= 0) sealFloor();
+}
+
+// Stop the clock on a cleared floor. Returns the grade, time used and carried time.
+function settleClockOnClear() {
+  const c = state.clock;
+  if (!c.active) return null;
+  c.active = false;
+  c.left = Math.max(0, c.left);
+  c.grade = clockGrade(c.left, c.limit);
+  c.carryNext = clockCarry(c.left);
+  if (state.run.grades) state.run.grades[c.grade] = (state.run.grades[c.grade] || 0) + 1;
+  return { grade: c.grade, used: Math.max(0, c.limit - c.left), left: c.left, limit: c.limit, carry: c.carryNext, cache: false };
+}
+
+// One gear piece waits near the gate for a STEADY or SWIFT clear. The faster the clear,
+// the better the piece: rare+ for SWIFT, epic+ from depth 8.
+function spawnTimeCache(res, layout) {
+  if (!layout || !layout.portal) return;
+  const minRarity = res.grade === 'swift' ? (state.wave >= 8 ? 'epic' : 'rare') : 'uncommon';
+  const g = generateGear({ level: lootLevel() + 1, minRarity, luck: 1 + (player.gearMods.luck || 0) });
+  const portal = layout.portal;
+  const candidates = [
+    [portal.x - portal.dx * 2.0 - portal.dz * 1.4, portal.z - portal.dz * 2.0 + portal.dx * 1.4],
+    [portal.x - portal.dx * 2.0, portal.z - portal.dz * 2.0],
+    [layout.exit.x, layout.exit.z],
+  ];
+  let px = candidates[2][0], pz = candidates[2][1];
+  for (const [x, z] of candidates) {
+    const [gx, gz] = layout.cellOf(x, z);
+    if (layout.floorAt(gx, gz)) { px = x; pz = z; break; }
+  }
+  spawnGearPickup(g, px, pz, { arc: false });
+  res.cache = true;
+}
+
+function updateClockHud() {
+  const c = state.clock;
+  const el = els.ashClock;
+  if (!el) return;
+  el.classList.toggle('hidden', !c.limit);
+  if (!c.limit) return;
+  const frac = clamp(c.left / c.limit, 0, 1);
+  els.ashClockFill.style.width = `${(frac * 100).toFixed(1)}%`;
+  const warn = c.active && c.left <= 15;
+  el.classList.toggle('warn', warn);
+  el.classList.toggle('done', !c.active && !c.sealed);
+  el.classList.toggle('sealed', !!c.sealed);
+  if (c.sealed) {
+    el.dataset.grade = 'sealed';
+    els.ashClockLabel.textContent = 'ASH CLOCK · SEALED';
+    els.ashClockTime.textContent = '0:00';
+  } else if (!c.active) {
+    el.dataset.grade = c.grade || '';
+    els.ashClockLabel.textContent = `ASH CLOCK · ${GRADE_LABEL[c.grade] || 'CLEARED'}`;
+    els.ashClockTime.textContent = formatDuration(c.left);
+  } else {
+    el.dataset.grade = '';
+    els.ashClockLabel.textContent = 'ASH CLOCK';
+    els.ashClockTime.textContent = formatDuration(c.left);
+  }
+  const extra = (c.carry || 0) + (c.bonus || 0);
+  const extraText = c.active ? (extra > 0 ? `+${extra}s` : '') : (c.carryNext > 0 ? `+${Math.min(CLOCK_CARRY_CAP, c.carryNext)}s next` : '');
+  if (els.ashClockExtra.textContent !== extraText) els.ashClockExtra.textContent = extraText;
+}
+
+// Time is up: the gate turns to stone and the run ends. The player does not die.
+function sealFloor() {
+  if (state.mode !== 'playing' || state.floorCleared) return;
+  const c = state.clock;
+  c.active = false;
+  c.sealed = true;
+  c.left = 0;
+  state.mode = 'sealed';
+  input.fireHeld = false;
+  input.fireJustPressed = false;
+  clearKeys();
+  state.pointerFallback = false;
+  state.prevHadLock = false;
+  els.lookNote.classList.add('hidden');
+  if (document.pointerLockElement === els.canvas) {
+    try { document.exitPointerLock(); } catch (err) { /* ignore */ }
+  }
+  state.locked = false;
+  document.body.classList.remove('playing-cursor');
+  els.interactPrompt.classList.add('hidden');
+  els.reloadIndicator.classList.add('hidden');
+  els.ammoWarning.classList.add('hidden');
+  els.bossBar.classList.add('hidden');
+  els.gateNote.classList.add('hidden');
+  updateClockHud();
+  commitRunRecord(true);
+  const lines = [
+    'The Ash Clock hit zero. The gate turned to stone.',
+    'You did not fall to the Choir. You simply ran out of time.',
+    `Depth ${state.wave} did not fall in time.`,
+    'The Pit only opens for the quick.',
+  ];
+  els.sealedLine.textContent = pickRandom(lines);
+  renderEndStats(els.sealedStats);
+  els.sealed.classList.remove('hidden');
+  audio.shieldBreak();
+}
+
 function clearFloorEntities() {
   for (const e of enemies) {
     scene.remove(e.group);
@@ -2364,7 +2691,19 @@ function beginFloor(n, seed) {
   } else if (layout.kind === 'arena') {
     showBanner(`DEPTH ${n} · THE PIT`, 'ARENA · HOLD THE PIT', `Survive ${layout.waves.length} waves. The gate opens when the pit is empty.`, 2800, false);
   } else {
-    showBanner(`DEPTH ${n}`, FLOOR_TITLES[n - 1] || 'DEEPER STILL', n === 1 ? 'Find the gate. Kill the Choir. Take everything.' : 'New ground. Same hunger.', 2500, false);
+    showBanner(`DEPTH ${n}`, FLOOR_TITLES[n - 1] || 'DEEPER STILL', n === 1 ? 'Gear up. Beat the Ash Clock. Go down.' : 'New ground. Same hunger.', 2500, false);
+  }
+  // Arm the Ash Clock and fire floor-start gear effects.
+  startFloorClock(layout);
+  if (player.gearMods.effects.warden) player.shield = player.maxShield;
+  // Depth 1 always hands over a Plating and Boots so the gear system shows up at once.
+  if (n === 1) {
+    const dx = layout.exit.x - layout.entry.x, dz = layout.exit.z - layout.entry.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const fx = layout.entry.x + (dx / dl) * 3.2, fz = layout.entry.z + (dz / dl) * 3.2;
+    spawnGearPickup(generateGear({ slot: 'plating', rarity: 'common', level: 1 }), fx + 1.1, fz, { arc: false, silent: true });
+    spawnGearPickup(generateGear({ slot: 'boots', rarity: 'common', level: 1 }), fx - 1.1, fz, { arc: false, silent: true });
+    showToast('You are only human. Your gear is the difference. Take the plating and boots (E).', 3200);
   }
   audio.waveStart();
   updateVitalsHud();
@@ -2489,21 +2828,34 @@ function endFloor() {
   audio.waveClear();
   player.shield = player.maxShield;
   player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.15));
-  addCredits(30 + cleared * 12);
-  addXp(25 + cleared * 8);
+
+  // Settle the Ash Clock first: the grade scales the pay and banks spare time.
+  const res = settleClockOnClear();
+  let creditPay = 30 + cleared * 12;
+  let xpPay = 25 + cleared * 8;
   // Arena floors pay a tribute: bonus credits, extra XP and a supply drop in the centre.
   if (flat) {
-    addCredits(20 + cleared * 8);
-    addXp(15 + cleared * 4);
+    creditPay += 20 + cleared * 8;
+    xpPay += 15 + cleared * 4;
+  }
+  if (layout && layout.kind === 'boss') {
+    creditPay += 60 + cleared * 15;
+    xpPay += 20 + cleared * 6;
+  }
+  const gradeMult = res ? GRADE_CREDIT_MULT[res.grade] : 1;
+  addCredits(Math.round(creditPay * gradeMult));
+  addXp(xpPay);
+  if (res) {
+    spawnTimeCache(res, layout);
+    showToast(`ASH CLOCK · ${GRADE_LABEL[res.grade]} · cleared in ${formatDuration(res.used)}${res.carry > 0 ? ` · +${res.carry}s carried` : ''}`, 2800);
+  }
+  if (flat) {
     const cx = layout.exit.x, cz = layout.exit.z;
     spawnPickup('health', cx - 1.4, cz, { arc: false });
     spawnPickup('ammo', cx + 1.4, cz, { arc: false });
   }
-  if (layout && layout.kind === 'boss') {
-    addCredits(60 + cleared * 15);
-    addXp(20 + cleared * 6);
-  }
   updateVitalsHud();
+  updateClockHud();
   record.bestWave = Math.max(record.bestWave, cleared);
   saveRecord();
   refreshRecordUI();
@@ -2514,9 +2866,15 @@ function endFloor() {
     showBanner('THE PIT FALLS SILENT', 'CHAMPION SLAIN', 'Depth 10 cleared. The Choir is broken.', 2400, false);
     return;
   }
-  if (flat) setGateNote(true, 'PIT CLEARED', 'The rune gate is open. Grab the tribute in the centre, then go down.');
-  else setGateNote(true, 'DEPTH CLEARED', 'The rune gate is open. Take the loot, then go down.');
-  showBanner('DEPTH CLEARED', 'THE GATE IS OPEN', 'Take what you can carry. The way down glows gold.', 2300, false);
+  let sub;
+  if (res) {
+    sub = `Cleared in ${formatDuration(res.used)} — ${GRADE_LABEL[res.grade]}.`;
+    if (res.carry > 0) sub += ` +${res.carry}s carried to the next floor.`;
+    if (res.cache) sub += ' A time cache waits by the gate.';
+  } else if (flat) sub = 'The rune gate is open. Grab the tribute in the centre, then go down.';
+  else sub = 'The rune gate is open. Take the loot, then go down.';
+  setGateNote(true, flat ? 'PIT CLEARED' : 'DEPTH CLEARED', sub);
+  showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Take what you can carry. The way down glows gold.', 2300, false);
 }
 
 function maybeEndFloor() {
@@ -2615,7 +2973,7 @@ function resetRun() {
   player.pitch = 0;
   player.strafeAmt = 0;
   player.hp = 100; player.maxHp = 100;
-  player.shield = 60; player.maxShield = 60;
+  player.shield = 0; player.maxShield = 0;
   player.level = 1; player.xp = 0; player.xpNext = 70;
   const starter = generateWeapon({ type: 'pistol', rarity: 'common', level: 1 });
   starter.mag = starter.stats.mag;
@@ -2626,6 +2984,10 @@ function resetRun() {
   player.bloom = 0; player.recoilPitch = 0; player.recoilYaw = 0; player.fovKick = 0;
   player.bobTime = 0; player.stepAcc = 0; player.grounded = true; player.sprinting = false; player.moving = 0;
   player.lastHurt = -20; player.shieldRecharging = false; player.swapTimer = 0;
+  player.gear = { plating: null, boots: null, mask: null, sigil: null };
+  player.windstep.stacks = 0; player.windstep.timer = 0;
+  refreshGearMods();
+  resetClock();
 
   state.mode = 'playing';
   state.fireGuardUntil = state.time + 0.35;
@@ -2634,7 +2996,7 @@ function resetRun() {
   state.discovered = new Set();
   state.kills = 0;
   state.credits = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, damageDealt: 0, startedAt: performance.now() };
+  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
   state.runRecorded = false;
   state.inventoryMode = 'manage';
   state.inventoryReturn = 'playing';
@@ -2667,6 +3029,7 @@ function startGame() {
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
+  els.sealed.classList.add('hidden');
   els.loading.classList.add('hidden');
   els.hud.classList.remove('hidden');
   resetRun();
@@ -2675,12 +3038,13 @@ function startGame() {
 }
 
 function restartRun() {
-  if (state.mode !== 'paused' && state.mode !== 'dead') return;
+  if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
   commitRunRecord(true);
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
+  els.sealed.classList.add('hidden');
   els.hud.classList.remove('hidden');
   resetRun();
   requestLock();
@@ -2694,7 +3058,9 @@ function quitToTitle() {
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
+  els.sealed.classList.add('hidden');
   els.manual.classList.add('hidden');
+  resetClock();
   if (document.pointerLockElement === els.canvas) {
     state.prevHadLock = false;
     try { document.exitPointerLock(); } catch (err) { /* ignore */ }
@@ -2705,7 +3071,7 @@ function quitToTitle() {
   els.menu.classList.remove('hidden');
   state.manualOpen = false;
   state.wave = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, damageDealt: 0, startedAt: 0 };
+  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
   state.kills = 0;
   state.credits = 0;
   input.fireHeld = false;
@@ -2721,6 +3087,7 @@ function quitToTitle() {
 // Frame updates
 // ---------------------------------------------------------------------------
 function updateHudDynamic(dt) {
+  updateClockHud();
   updateVitalsHud();
   const w = activeWeapon();
   const gap = w ? clamp(5 + w.stats.spread * 560 + player.bloom * w.stats.spread * 560 * 0.9 + (player.sprinting ? 4 : 0), 4, 34) : 8;
@@ -2779,6 +3146,8 @@ function updatePlaying(dt, t) {
   if (state.mode !== 'playing') return;
   revealAroundPlayer();
   updateFloor(dt);
+  if (state.mode !== 'playing') return;
+  updateClock(dt);
   if (state.mode !== 'playing') return;
   updateEnemies(dt, t);
   if (state.mode !== 'playing') return;
@@ -3111,6 +3480,11 @@ function onKeyDown(e) {
     if (code === 'Escape') quitToTitle();
     return;
   }
+  if (state.mode === 'sealed') {
+    if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
+    if (code === 'Escape') quitToTitle();
+    return;
+  }
   if (state.mode === 'victory') {
     if (code === 'Enter') { e.preventDefault(); continueEndless(); return; }
     if (code === 'Escape') quitToTitle();
@@ -3180,6 +3554,8 @@ function registerEvents() {
   els.btnDeathMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnEndless.addEventListener('click', () => { continueEndless(); });
   els.btnVictoryMenu.addEventListener('click', () => { quitToTitle(); });
+  els.btnSealedRetry.addEventListener('click', () => { restartRun(); });
+  els.btnSealedMenu.addEventListener('click', () => { quitToTitle(); });
 
   window.addEventListener('resize', onResize);
   window.addEventListener('keydown', onKeyDown);
@@ -3206,6 +3582,7 @@ window.__game = {
   renderAccountUI, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
+  generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
   restartRun, quitToTitle, openPause, resumeGame, fireWeapon, updateFloor, updateEnemies, drawMinimap,
   get activeWeapon() { return activeWeapon(); },
@@ -3220,6 +3597,13 @@ window.__game = {
     const dz = -Math.cos(player.yaw) * 2.2 - Math.sin(player.yaw) * 0.9;
     return spawnWeaponPickup(w, player.pos.x + dx, player.pos.z + dz, { arc: true });
   },
+  giveGear(opts = {}) {
+    const g = generateGear({ forceLegendary: opts.legendary === true, level: opts.level ?? lootLevel(), slot: opts.slot || null, rarity: opts.rarity || null, minRarity: opts.minRarity || 'common' });
+    const dx = -Math.sin(player.yaw) * 2.2 + Math.cos(player.yaw) * 0.9;
+    const dz = -Math.cos(player.yaw) * 2.2 - Math.sin(player.yaw) * 0.9;
+    return spawnGearPickup(g, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true });
+  },
+  setClockLeft(sec) { state.clock.left = Math.max(0, sec); state.clock.grace = 0; },
   killAll() {
     for (const e of [...enemies]) {
       if (!e.dead) applyDamage(e, 999999, { isCrit: true, hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
