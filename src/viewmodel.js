@@ -1,6 +1,93 @@
 import * as THREE from 'three';
-import { toonMaterial, ink, glowMaterial, outlineMaterial } from './render.js';
+import { toonMaterial, ink, glowMaterial, outlineMaterial, roundedBoxMesh, capsuleMesh, torusMesh } from './render.js';
 import { rarityOf, elementOf } from './loot.js';
+
+// First-person hands and sleeves. Each weapon type gets grip anchors in gun-local space:
+// axis 'y' wraps fingers around a vertical grip, axis 'z' cups a horizontal fore-end from below.
+const HAND_SPECS = {
+  pistol: [
+    { side: 1, pos: [0, -0.145, 0.025], axis: 'y', r: 0.062 },
+    { side: -1, pos: [0, -0.145, 0.025], axis: 'y', r: 0.076, fingers: 3 },
+  ],
+  smg: [
+    { side: 1, pos: [0, -0.13, 0.055], axis: 'y', r: 0.06 },
+    { side: -1, pos: [0, -0.112, -0.295], axis: 'y', r: 0.05, fingers: 3 },
+  ],
+  shotgun: [
+    { side: 1, pos: [0, -0.1, 0.07], axis: 'y', r: 0.064 },
+    { side: -1, pos: [0, -0.072, -0.36], axis: 'z', r: 0.08 },
+  ],
+  rifle: [
+    { side: 1, pos: [0, -0.125, 0.06], axis: 'y', r: 0.062 },
+    { side: -1, pos: [0, -0.125, -0.095], axis: 'z', r: 0.085 },
+  ],
+  sniper: [
+    { side: 1, pos: [0, -0.125, 0.07], axis: 'y', r: 0.058 },
+    { side: -1, pos: [0, -0.1, -0.15], axis: 'z', r: 0.076 },
+  ],
+};
+const UP_VEC = new THREE.Vector3(0, 1, 0);
+const FWD_VEC = new THREE.Vector3(0, 0, 1);
+
+function addFirstPersonArms(group, weapon, accentMat, outline) {
+  const sleeve = toonMaterial(0x46353f);
+  const sleeveLight = toonMaterial(0x5b4550);
+  const wrap = toonMaterial(0x80502f);
+  const glove = toonMaterial(0x33262b);
+  const gloveLight = toonMaterial(0x5c4047);
+  const place = (m, pos, rot) => {
+    m.position.set(pos[0], pos[1], pos[2]);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    m.castShadow = false;
+    group.add(m);
+    return m;
+  };
+  const aim = (m, dir) => { m.quaternion.setFromUnitVectors(FWD_VEC, dir); return m; };
+  const aimAlong = (m, dir) => { m.quaternion.setFromUnitVectors(UP_VEC, dir); return m; };
+
+  for (const spec of (HAND_SPECS[weapon.type] || HAND_SPECS.pistol)) {
+    const { side, axis, r } = spec;
+    const [ax, ay, az] = spec.pos;
+    const fingerR = 0.0165;
+    const ringR = r + fingerR * 0.55;
+    const count = spec.fingers || 4;
+    let wrist;
+    if (axis === 'y') {
+      // Vertical grip: palm on the outer side, fingers curl around the front.
+      place(roundedBoxMesh(0.052, 0.1, 0.088, 0.024, glove, { ink: outline }), [ax + side * (r * 0.92 + 0.008), ay, az + 0.004]);
+      place(roundedBoxMesh(0.03, 0.078, 0.07, 0.014, gloveLight, { ink: outline }), [ax + side * (r + 0.048), ay + 0.006, az + 0.004]);
+      for (let i = 0; i < count; i++) {
+        const y = ay + (count === 3 ? 0.03 : 0.045) - i * 0.03;
+        place(torusMesh(ringR, fingerR, glove, { ink: outline, arc: 2.55, radialSegments: 5, tubularSegments: 9 }), [ax, y, az + 0.006], [Math.PI / 2, 0, side > 0 ? -2.6 : Math.PI + 0.25]);
+      }
+      const thumb = place(capsuleMesh(0.018, 0.055, glove, { ink: outline, radialSegments: 8 }), [ax + side * (r + 0.008), ay + 0.052, az - 0.022], [Math.PI / 2 - 0.25, 0, side * 0.25]);
+      thumb.castShadow = false;
+      wrist = [ax + side * (r + 0.03), ay - 0.052, az + 0.05];
+    } else {
+      // Horizontal fore-end: palm under the gun, fingers wrap down and up the far side.
+      place(roundedBoxMesh(0.086, 0.05, 0.105, 0.022, glove, { ink: outline }), [ax - 0.008, ay - r * 0.9 - 0.012, az + 0.006], [0.05, 0, 0]);
+      place(roundedBoxMesh(0.07, 0.03, 0.085, 0.014, gloveLight, { ink: outline }), [ax, ay - r - 0.055, az + 0.006], [0.05, 0, 0]);
+      for (let i = 0; i < count; i++) {
+        const z = az + 0.048 - i * 0.031;
+        place(torusMesh(ringR, fingerR, glove, { ink: outline, arc: 2.55, radialSegments: 5, tubularSegments: 9 }), [ax, ay, z], [0, 0, Math.PI * 0.98]);
+      }
+      place(capsuleMesh(0.018, 0.055, glove, { ink: outline, radialSegments: 8 }), [ax - (r + 0.012), ay + 0.012, az - 0.018], [Math.PI / 2, 0, 0.22]);
+      wrist = [ax + side * 0.018, ay - r - 0.045, az + 0.06];
+    }
+    // Sleeve, wrapped cuff and rarity-coloured bracer run back toward the camera.
+    place(roundedBoxMesh(0.05, 0.05, 0.058, 0.02, glove, { ink: outline }), [wrist[0], wrist[1] + 0.012, wrist[2] - 0.015], [0.2, 0, 0]);
+    const dir = new THREE.Vector3(side * 0.5, -0.62, 0.95).normalize();
+    const arm = capsuleMesh(0.058, 0.44, side > 0 ? sleeve : sleeveLight, { ink: outline, radialSegments: 10 });
+    place(arm, [wrist[0] + dir.x * 0.28, wrist[1] + dir.y * 0.28, wrist[2] + dir.z * 0.28]);
+    aimAlong(arm, dir);
+    const cuff = torusMesh(0.063, 0.02, wrap, { ink: outline });
+    place(cuff, [wrist[0] + dir.x * 0.075, wrist[1] + dir.y * 0.075, wrist[2] + dir.z * 0.075]);
+    aim(cuff, dir);
+    const bracer = torusMesh(0.064, 0.015, accentMat, { ink: outline });
+    place(bracer, [wrist[0] + dir.x * 0.21, wrist[1] + dir.y * 0.21, wrist[2] + dir.z * 0.21]);
+    aim(bracer, dir);
+  }
+}
 
 // Builds an original first-person gun from primitives. Barrels point down -Z.
 // The same builder is used for viewmodels and for physical loot pickups.
@@ -174,6 +261,8 @@ export function buildWeaponModel(weapon, options = {}) {
     }
     muzzlePos.set(0, 0.028, -1.16);
   }
+
+  if (options.arms) addFirstPersonArms(group, weapon, mAccent, outline);
 
   const muzzle = new THREE.Object3D();
   muzzle.position.copy(muzzlePos);

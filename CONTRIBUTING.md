@@ -8,6 +8,7 @@ Thanks for helping. This guide keeps changes easy to review and safe to release 
 - **Ask before adding a dependency.** The game runs on Vite, Three.js and Firebase only. Build new mechanics with what is already here when you can.
 - **Plain ES modules.** JavaScript with semicolons and 2-space indentation, matching the files around you. No TypeScript.
 - **Art is procedural.** Models, icons and effects come from code (`src/dungeon.js`, `src/enemies.js`, `src/viewmodel.js`, `src/loot.js`). Fonts come from `@fontsource`.
+- **Model look:** creatures and first-person hands use the soft-geometry kit in `src/render.js` (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades) with toon materials and ink outlines. Avoid stacking plain boxes for bodies. Preview models without starting a run at `/tools/model-gallery.html` on the dev server (`?mode=enemies`, `?mode=vm`, `&only=herald`).
 - **Do not commit secrets.** No `.env*` files, Firebase keys or tokens. Real credentials live in Freebuff project secrets or the maintainer's own environment.
 
 ## Set up

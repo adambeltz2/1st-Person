@@ -389,7 +389,7 @@ function setViewmodel(weapon) {
     disposeModel(vm.model);
     vm.model = null;
   }
-  const model = buildWeaponModel(weapon, { detail: 'high' });
+  const model = buildWeaponModel(weapon, { detail: 'high', arms: true });
   const type = weapon.type;
   const p = VM_POS[type] || VM_POS.pistol;
   vm.basePos.set(p[0], p[1], p[2]);

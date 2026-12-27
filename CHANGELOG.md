@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- `tools/model-gallery.html`: a dev-only page that stages all four enemy models and the weapon-and-hands viewmodels for visual checks on the dev server (`/tools/model-gallery.html`).
+
+### Changed
+
+- **Enemy models rebuilt.** Ash Stalkers, Choir Gunners, Bone Husks and the Herald of Ash now use soft sculpted shapes: rounded limbs, hoods, greatcoat skirts, curved horns, antlers, crowns and layered armor. Stats, hit areas and animation timing did not change.
+- **First-person hands.** The player's gloved hands and sleeves now hold the gun. Fingers wrap the grip or the fore-end for each weapon type, with a wrapped cuff and a bracer in the gun's rarity color.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

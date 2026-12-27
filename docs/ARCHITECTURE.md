@@ -22,10 +22,11 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear legendaries; SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
-| `src/enemies.js` | Enemy stat table, procedural models, animation, hit flash. |
+| `src/enemies.js` | Enemy stat table, sculpted procedural models (hoods, cloth shells, tubes for horns, blades), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. |
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
-| `src/viewmodel.js` | First-person gun models built from weapon type/rarity. |
-| `src/render.js` | Toon material helper, ink outlines, mesh helpers, spark texture. |
+| `src/viewmodel.js` | First-person gun models built from weapon type/rarity, plus gloved hands, sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
+| `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
+| `tools/model-gallery.html` | Dev-only page (not in the build) that stages the four enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=herald`, `&view=front`. |
 | `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, ambience. |
 | `src/cloud.js` | `cloudReady`, save normalization and merge, Firebase lazy init, Google sign-in, Firestore listener, status callbacks. |
 | `src/style.css` | All styling. Sections are grouped by screen; the Ash Clock, gear row and sealed screen blocks are at the end. |

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Shared cel-shading kit. A tiny 4-step gradient map gives every surface hard light bands.
 const gradientData = new Uint8Array([26, 74, 150, 255]);
@@ -53,6 +54,49 @@ export function boxMesh(w, h, d, material, options = {}) {
 
 export function cylMesh(rTop, rBottom, h, material, options = {}) {
   return mesh(new THREE.CylinderGeometry(rTop, rBottom, h, options.segments || 8, 1, options.open || false), material, options);
+}
+
+// Soft-edged kit for creatures and hands: rounded blocks, capsules, spheres, rings and lathe profiles.
+export function roundedBoxMesh(w, h, d, radius, material, options = {}) {
+  const r = Math.max(0.002, Math.min(radius, w / 2 - 0.002, h / 2 - 0.002, d / 2 - 0.002));
+  return mesh(new RoundedBoxGeometry(w, h, d, options.segments || 2, r), material, options);
+}
+
+export function capsuleMesh(radius, length, material, options = {}) {
+  return mesh(new THREE.CapsuleGeometry(radius, length, options.capSegments || 3, options.radialSegments || 8), material, options);
+}
+
+export function sphereMesh(radius, material, options = {}) {
+  return mesh(new THREE.SphereGeometry(
+    radius, options.widthSegments || 10, options.heightSegments || 8,
+    options.phiStart ?? 0, options.phiLength ?? Math.PI * 2, options.thetaStart ?? 0, options.thetaLength ?? Math.PI
+  ), material, options);
+}
+
+export function torusMesh(radius, tube, material, options = {}) {
+  return mesh(new THREE.TorusGeometry(radius, tube, options.radialSegments || 6, options.tubularSegments || 14, options.arc ?? Math.PI * 2), material, options);
+}
+
+// Revolve a [[radius, y], ...] profile around Y. Points run bottom to top.
+export function latheMesh(points, material, options = {}) {
+  const pts = points.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y));
+  return mesh(new THREE.LatheGeometry(pts, options.segments || 12), material, options);
+}
+
+// Smooth tube through 3D points, for bent horns, antlers, hoses and straps.
+export function tubeMesh(points, radius, material, options = {}) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  return mesh(new THREE.TubeGeometry(curve, options.segments || 8, radius, options.radialSegments || 5, false), material, options);
+}
+
+// Flat diamond-section blade along +Z with its base at the origin. `wide` is corner to corner across X, `thick` across Y.
+export function bladeMesh(len, wide, thick, taper, material, options = {}) {
+  const g = new THREE.CylinderGeometry(Math.max(0.001, taper), 1, len, 4, 1);
+  g.rotateY(Math.PI / 4);
+  g.scale(wide / Math.SQRT2, 1, thick / Math.SQRT2);
+  g.translate(0, len / 2, 0);
+  g.rotateX(Math.PI / 2);
+  return mesh(g, material, options);
 }
 
 export function glowMaterial(color, opacity = 1) {
