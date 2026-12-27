@@ -1,0 +1,121 @@
+import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta } from './loot.js';
+
+function tagsHTML(w, includeElement = true) {
+  const el = elementOf(w);
+  const parts = [];
+  if (includeElement && w.element !== 'none') {
+    parts.push(`<span class="tag elem" style="--ec:${el.color}">${el.label}</span>`);
+  }
+  parts.push(`<span class="tag">${w.auto ? 'Auto' : 'Semi'}</span>`);
+  if (w.legendary) parts.push('<span class="tag legend">Legendary Effect</span>');
+  return parts.join('');
+}
+
+function deltaMarkup(value, baseValue, lowerIsBetter = false, rawValue = value, baseRaw = baseValue) {
+  if (baseValue === undefined || baseValue === null) return `<b>${value}</b>`;
+  const d = statDelta(rawValue, baseRaw, lowerIsBetter);
+  if (d.cls === 'neutral') return `<b>${value}</b>`;
+  return `<b class="${d.cls}"><span class="arrow">${d.arrow}</span>${value}</b>`;
+}
+
+function statRows(w, compare) {
+  const s = w.stats;
+  const cw = compare && compare !== w ? compare : null;
+  const b = cw ? cw.stats : null;
+  const dmgVal = s.pellets > 1 ? `${s.damage}×${s.pellets}` : `${s.damage}`;
+  const magVal = w.infinite ? Infinity : s.mag;
+  const ammoVal = w.infinite ? Infinity : w.reserve;
+  const rows = [];
+  rows.push(`<div class="ls-row"><span>DMG</span>${deltaMarkup(dmgVal, b ? b.damage * b.pellets : null, false, s.damage * s.pellets)}</div>`);
+  rows.push(`<div class="ls-row"><span>RATE</span>${deltaMarkup(`${s.fireRate}/s`, b ? b.fireRate : null, false, s.fireRate)}</div>`);
+  rows.push(`<div class="ls-row"><span>MAG</span>${deltaMarkup(w.infinite ? '∞' : s.mag, b ? (cw.infinite ? Infinity : b.mag) : null, false, magVal)}</div>`);
+  rows.push(`<div class="ls-row"><span>RELOAD</span>${deltaMarkup(`${s.reload}s`, b ? b.reload : null, true, s.reload)}</div>`);
+  rows.push(`<div class="ls-row"><span>CRIT</span>${deltaMarkup(`×${s.crit.toFixed(2)}`, b ? b.crit : null, false, s.crit)}</div>`);
+  rows.push(`<div class="ls-row"><span>AMMO</span>${deltaMarkup(w.infinite ? '∞' : w.reserve, b ? (cw.infinite ? Infinity : cw.reserve) : null, false, ammoVal)}</div>`);
+  rows.push(`<div class="ls-row dps"><span>DPS</span>${deltaMarkup(w.dps, b ? cw.dps : null, false, w.dps)}</div>`);
+  return rows.join('');
+}
+
+export function lootCardHTML(w, opts = {}) {
+  const { slot = 0, selected = false, active = false, compare = null, showSlot = true, keyLabel = '' } = opts;
+  const rc = rarityOf(w);
+  const el = elementOf(w);
+  const classes = ['loot-card', `r-${w.rarity}`];
+  if (selected) classes.push('selected');
+  const compareWeapon = compare && compare.id !== w.id ? compare : null;
+  const red = w.legendary
+    ? `<div class="lc-red">“${w.redText}”</div><div class="lc-desc">${w.desc}</div>`
+    : '';
+  const affixes = w.affixes && w.affixes.length
+    ? `<div class="lc-affixes">${w.affixes.map((a) => `<span class="affix">${a.text}</span>`).join('')}</div>`
+    : '';
+  const flag = active ? '<span class="equipped-flag">EQUIPPED</span>' : `<span>VALUE $${w.value}</span>`;
+  return `<article class="${classes.join(' ')}" data-slot="${slot}" style="--rc:${rc.color};--ec:${el.color}" tabindex="0" role="button" aria-label="${w.name}">
+    <div class="lc-head">
+      <span class="lc-rarity">${rc.label}</span>
+      <span class="lc-level">${showSlot ? `<span class="lc-slot">${keyLabel || slot + 1}</span>` : ''}LV ${w.level}</span>
+    </div>
+    <h3 class="lc-name">${w.name}</h3>
+    <div class="lc-sub">${w.manufacturer} · ${w.typeName}</div>
+    <div class="lc-icon">${weaponIcon(w)}</div>
+    <div class="lc-tags">${tagsHTML(w)}</div>
+    ${red}
+    <div class="lc-stats">${statRows(w, compareWeapon)}</div>
+    ${affixes}
+    <div class="lc-foot">${flag}<span>${w.typeName}</span></div>
+  </article>`;
+}
+
+export function emptyCardHTML(slot) {
+  return `<article class="loot-card empty" style="--rc:#463a41">
+    <div class="empty-num">0${slot + 1}</div>
+    <div class="empty-text">EMPTY HOLSTER</div>
+    <div class="empty-sub">Find a gun in the Pit. Walk up to it and press E.</div>
+  </article>`;
+}
+
+export function incomingCardHTML(w, compare) {
+  const rc = rarityOf(w);
+  const el = elementOf(w);
+  const cw = compare && compare.stats ? compare : null;
+  const b = cw ? cw.stats : null;
+  const red = w.legendary ? `<div class="ic-red">“${w.redText}”</div><div class="ic-desc">${w.desc}</div>` : '';
+  const stats = [
+    ['DPS', w.dps, cw ? cw.dps : null, false, w.dps],
+    ['DMG', w.stats.pellets > 1 ? `${w.stats.damage}×${w.stats.pellets}` : `${w.stats.damage}`, b ? b.damage * b.pellets : null, false, w.stats.damage * w.stats.pellets],
+    ['RATE', `${w.stats.fireRate}/s`, b ? b.fireRate : null, false, w.stats.fireRate],
+    ['MAG', w.infinite ? '∞' : w.stats.mag, cw ? (cw.infinite ? Infinity : b.mag) : null, false, w.infinite ? Infinity : w.stats.mag],
+    ['RELOAD', `${w.stats.reload}s`, b ? b.reload : null, true, w.stats.reload],
+    ['CRIT', `×${w.stats.crit.toFixed(2)}`, b ? b.crit : null, false, w.stats.crit],
+  ];
+  const statHTML = stats.map(([label, val, base, lower, raw]) => `<span>${label} ${deltaMarkup(val, base, lower, raw)}</span>`).join('');
+  return `<div class="incoming-card" style="--rc:${rc.color};--ec:${el.color}">
+    <div class="ic-icon">${weaponIcon(w)}</div>
+    <div class="ic-body">
+      <div class="ic-tag">INCOMING DROP · ${rc.label} ${w.typeName.toUpperCase()} · LV ${w.level}</div>
+      <h3 class="ic-name">${w.name}</h3>
+      <div class="ic-sub">${w.manufacturer} · ${w.auto ? 'Automatic' : 'Semi-automatic'}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.affixes?.length ? ` · ${w.affixes.map((a) => a.text).join(' · ')}` : ''}</div>
+      ${red}
+      <div class="ic-stats">${statHTML}</div>
+    </div>
+  </div>`;
+}
+
+export function menuCardHTML(w) {
+  const rc = rarityOf(w);
+  const el = elementOf(w);
+  return `<div class="menu-loot-card" style="--rc:${rc.color};--ec:${el.color}">
+    <div class="mlc-head"><span>${rc.label} ${w.typeName.toUpperCase()}</span><span>LV ${w.level}</span></div>
+    <div class="mlc-name">${w.name}</div>
+    <div class="mlc-sub">${w.manufacturer} · ${el.label}${w.affixes?.length ? ` · ${w.affixes[0].text}` : ''}</div>
+    <div class="mlc-icon">${weaponIcon(w)}</div>
+    <div class="mlc-red">“${w.redText}”</div>
+    <div class="mlc-desc">${w.desc}</div>
+    <div class="mlc-stats">
+      <span>DMG <b>${w.stats.pellets > 1 ? `${w.stats.damage}×${w.stats.pellets}` : w.stats.damage}</b></span>
+      <span>RATE <b>${w.stats.fireRate}/s</b></span>
+      <span>MAG <b>${w.stats.mag}</b></span>
+      <span>DPS <b>${w.dps}</b></span>
+    </div>
+  </div>`;
+}

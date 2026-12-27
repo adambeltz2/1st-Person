@@ -1,1 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b070c" />
+    <meta name="description" content="DUST & BONE — a single-player, cel-shaded wasteland FPS with random dungeon floors and open arenas, randomized loot, legendary guns and bosses." />
+    <title>DUST &amp; BONE — Wasteland Loot Shooter</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b070c'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23ff9a2b'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%230b070c'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Dust and Bone game view"></canvas>
 
+      <!-- Screen effects -->
+      <div class="screen-fx fx-vignette" aria-hidden="true"></div>
+      <div class="screen-fx fx-grain" aria-hidden="true"></div>
+      <div class="screen-fx fx-hurt" id="hurt-flash" aria-hidden="true"></div>
+      <div class="screen-fx fx-lowhp" id="low-hp" aria-hidden="true"></div>
+
+      <!-- HUD -->
+      <div id="hud" class="hud hidden" aria-hidden="true">
+        <div class="hud-top-left">
+          <div class="vital-panel">
+            <div class="level-badge">
+              <span class="level-small">LVL</span>
+              <span id="hud-level">1</span>
+            </div>
+            <div class="vital-bars">
+              <div class="vbar shield">
+                <div class="vbar-label"><span>SHIELD</span><span id="hud-shield-num">60 / 60</span></div>
+                <div class="vbar-track"><div class="vbar-fill" id="hud-shield-fill"></div></div>
+              </div>
+              <div class="vbar health">
+                <div class="vbar-label"><span>HEALTH</span><span id="hud-health-num">100 / 100</span></div>
+                <div class="vbar-track"><div class="vbar-fill" id="hud-health-fill"></div></div>
+              </div>
+              <div class="vbar xp">
+                <div class="vbar-track"><div class="vbar-fill" id="hud-xp-fill"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-top-center">
+          <div class="wave-chip">DEPTH <b id="hud-wave">1</b><span class="wave-chip-sep">/</span><span id="hud-wave-total">∞</span></div>
+          <div class="wave-objective" id="hud-objective">FIND THE GATE · KILL THE CHOIR</div>
+          <div id="boss-bar" class="boss-bar hidden">
+            <div class="boss-head"><span class="boss-name" id="boss-name">HERALD OF ASH</span><span class="boss-hp" id="boss-hp">0 / 0</span></div>
+            <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+            <div class="boss-sub" id="boss-sub">CHAMPION OF THE ASHEN CHOIR</div>
+          </div>
+          <div id="gate-note" class="intermission gate-note hidden">
+            <div class="int-label">DEPTH CLEARED</div>
+            <div class="int-sub" id="gate-sub">The rune gate is open. Take the loot, then go down.</div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="stat-row">
+            <div class="stat-pill credits"><span class="stat-glyph">$</span><span id="hud-credits">0</span></div>
+            <div class="stat-pill kills"><span class="stat-label">KILLS</span><span id="hud-kills">0</span></div>
+          </div>
+          <div class="hud-record"><span>BEST DEPTH</span><b id="hud-best">—</b></div>
+        </div>
+
+        <canvas id="minimap" class="minimap" width="168" height="168" aria-label="Floor map"></canvas>
+
+        <div id="loot-feed" class="loot-feed" aria-live="polite"></div>
+        <div id="enemy-bars" class="enemy-bars"></div>
+        <div id="floaters" class="floaters"></div>
+
+        <div id="crosshair" class="crosshair">
+          <span class="ch ch-top"></span>
+          <span class="ch ch-bottom"></span>
+          <span class="ch ch-left"></span>
+          <span class="ch ch-right"></span>
+          <span class="ch-dot"></span>
+          <span class="ch-hitmark">
+            <i></i><i></i><i></i><i></i>
+          </span>
+        </div>
+
+        <div id="reload-indicator" class="reload-indicator hidden">
+          <span>RELOADING</span>
+          <div class="reload-track"><div id="reload-fill"></div></div>
+        </div>
+
+        <div id="interact-prompt" class="interact-prompt hidden"></div>
+        <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
+        <div id="toast" class="toast" aria-live="polite"></div>
+        <div id="ammo-warning" class="ammo-warning hidden">OUT OF AMMO — SWITCH WEAPONS</div>
+
+        <div class="hud-bottom-left">
+          <div class="controls-mini">
+            <span><kbd>WASD</kbd> Move</span>
+            <span><kbd>SHIFT</kbd> Sprint</span>
+            <span><kbd>SPACE</kbd> Jump</span>
+            <span><kbd>R</kbd> Reload</span>
+            <span><kbd>E</kbd> Loot</span>
+            <span><kbd>TAB</kbd> Arsenal</span>
+            <span><kbd>M</kbd> Mute</span>
+          </div>
+        </div>
+
+        <div class="hud-bottom-right">
+          <div class="weapon-panel" id="weapon-panel"></div>
+          <div class="weapon-slots" id="weapon-slots"></div>
+        </div>
+
+        <div id="mute-indicator" class="mute-indicator hidden">SOUND OFF</div>
+        <div id="look-note" class="look-note hidden">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd>P</kbd> PAUSE</div>
+      </div>
+
+      <!-- Title screen -->
+      <section id="menu" class="screen menu-screen">
+        <div class="menu-shade" aria-hidden="true"></div>
+        <div class="menu-main">
+          <div class="kicker"><span class="kicker-line"></span>THE PIT REMEMBERS EVERYTHING</div>
+          <h1 class="logo" aria-label="Dust and Bone">
+            <span class="logo-dust">DUST</span><span class="logo-amp">&amp;</span><span class="logo-bone">BONE</span>
+          </h1>
+          <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. Descend into the Pit. Break the Ashen Choir. Steal their guns.</p>
+          <div class="menu-actions">
+            <button id="btn-start" class="btn btn-primary btn-hero">
+              <span class="btn-hero-top">SOLO RUN · RANDOM FLOORS</span>
+              <span class="btn-hero-main">ENTER THE PIT <span class="btn-arrow">→</span></span>
+            </button>
+            <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
+          </div>
+          <div class="menu-record">
+            <div class="record-cell"><span>BEST DEPTH</span><b id="menu-best-wave">—</b></div>
+            <div class="record-cell"><span>TOTAL KILLS</span><b id="menu-best-kills">0</b></div>
+            <div class="record-cell"><span>LEGENDARIES FOUND</span><b id="menu-best-legs">0</b></div>
+          </div>
+          <div id="account-bar" class="account-bar hidden">
+            <span id="account-dot" class="account-dot"></span>
+            <span id="account-text" class="account-text">PLAYING AS A GUEST</span>
+            <button id="btn-account" class="chip-btn account-btn" type="button">SIGN IN WITH GOOGLE</button>
+          </div>
+        </div>
+
+        <div class="menu-featured" aria-hidden="true">
+          <div class="featured-label"><span>FEATURED LOOT</span><i></i><em>LEGENDARY ARSENAL</em></div>
+          <div id="menu-loot-cards" class="menu-loot-cards"></div>
+          <p class="featured-note">Orange guns carry red text and a real special effect. The Choir drops them. Rarely.</p>
+        </div>
+
+        <div class="menu-footer">
+          <div class="menu-controls">
+            <span><kbd>WASD</kbd> Move</span>
+            <span><kbd>MOUSE</kbd> Aim</span>
+            <span><kbd>LMB</kbd> Shoot</span>
+            <span><kbd>R</kbd> Reload</span>
+            <span><kbd>1–4</kbd> Swap gun</span>
+            <span><kbd>E</kbd> Pick up</span>
+            <span><kbd>TAB</kbd> Arsenal</span>
+            <span><kbd>SHIFT</kbd> Sprint</span>
+            <span><kbd>SPACE</kbd> Jump</span>
+          </div>
+          <div class="menu-note">KEYBOARD + MOUSE · HEADPHONES RECOMMENDED</div>
+        </div>
+      </section>
+
+      <!-- Pause -->
+      <section id="pause" class="screen overlay hidden">
+        <div class="pause-layout">
+          <div class="overlay-card pause-card">
+            <div class="overlay-kicker">THE PIT WAITS</div>
+            <h2 class="overlay-title">PAUSED</h2>
+            <p class="overlay-sub" id="pause-sub">Catch your breath. They will not.</p>
+            <div class="pause-stats" id="pause-stats"></div>
+            <div class="pause-actions">
+              <button id="btn-resume" class="btn btn-primary">RESUME <span class="btn-arrow">→</span></button>
+              <button id="btn-pause-inventory" class="btn btn-ghost">FIELD ARSENAL <kbd>TAB</kbd></button>
+              <button id="btn-pause-restart" class="btn btn-ghost">RESTART RUN</button>
+              <button id="btn-pause-quit" class="btn btn-ghost danger">ABANDON RUN</button>
+            </div>
+            <div class="volume-row">
+              <label for="volume-slider">VOLUME</label>
+              <input id="volume-slider" type="range" min="0" max="100" value="70" />
+              <button id="btn-mute-toggle" class="chip-btn">SOUND ON</button>
+            </div>
+          </div>
+          <div class="overlay-card controls-card">
+            <div class="overlay-kicker">HOW TO SURVIVE</div>
+            <h3 class="controls-heading">CONTROLS</h3>
+            <div class="controls-grid">
+              <div><kbd>W A S D</kbd><span>Move</span></div>
+              <div><kbd>MOUSE</kbd><span>Aim</span></div>
+              <div><kbd>LMB</kbd><span>Shoot</span></div>
+              <div><kbd>R</kbd><span>Reload</span></div>
+              <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
+              <div><kbd>E</kbd><span>Pick up gun</span></div>
+              <div><kbd>SHIFT</kbd><span>Sprint</span></div>
+              <div><kbd>SPACE</kbd><span>Jump</span></div>
+              <div><kbd>TAB</kbd><span>Field arsenal</span></div>
+              <div><kbd>M</kbd><span>Mute sound</span></div>
+              <div><kbd>P / ESC</kbd><span>Pause</span></div>
+            </div>
+            <div class="tip-box">
+              <b>FIELD TIP</b>
+              <p>Headshots deal critical damage. Corroded enemies take extra damage. Your shield recharges after a few seconds without being hit.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Field arsenal / backpack swap -->
+      <section id="inventory" class="screen overlay hidden">
+        <div class="arsenal-wrap">
+          <header class="arsenal-head">
+            <div class="arsenal-title-block">
+              <div class="overlay-kicker" id="inv-kicker">FIELD ARSENAL</div>
+              <h2 class="overlay-title" id="inv-title">YOUR GUNS</h2>
+              <p class="overlay-sub" id="inv-sub">Click a gun to inspect it. Equip the best tool for the fight.</p>
+            </div>
+            <div class="arsenal-stats" id="inv-stats"></div>
+          </header>
+          <div id="inv-incoming"></div>
+          <div class="arsenal-grid" id="inv-grid"></div>
+          <footer class="arsenal-actions" id="inv-actions"></footer>
+        </div>
+      </section>
+
+      <!-- Death -->
+      <section id="death" class="screen overlay hidden">
+        <div class="end-wrap">
+          <div class="overlay-kicker danger-text">THE PIT CLAIMS ANOTHER</div>
+          <h2 class="end-title" id="death-title">YOU DIED</h2>
+          <p class="end-line" id="death-line">The Ashen Choir drags another name into the dust.</p>
+          <div class="end-stats" id="death-stats"></div>
+          <div class="end-actions">
+            <button id="btn-retry" class="btn btn-primary">RISE AGAIN <span class="btn-arrow">→</span></button>
+            <button id="btn-death-menu" class="btn btn-ghost">RETURN TO TITLE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory -->
+      <section id="victory" class="screen overlay hidden">
+        <div class="end-wrap victory-wrap">
+          <div class="overlay-kicker gold-text">DEPTH 10 CLEARED · THE HERALD IS ASH</div>
+          <h2 class="end-title victory-title">THE PIT IS<br /><span>SILENT</span></h2>
+          <p class="end-line">The Choir's champion is dead in the dust. For the first time tonight, nobody is screaming.</p>
+          <div class="end-stats" id="victory-stats"></div>
+          <div class="end-actions">
+            <button id="btn-endless" class="btn btn-primary">KEEP FIGHTING <span class="btn-arrow">→</span></button>
+            <button id="btn-victory-menu" class="btn btn-ghost">RETURN TO TITLE</button>
+          </div>
+          <p class="victory-note">The Pit has no bottom. Endless floors go deeper — every fifth depth sends another champion.</p>
+        </div>
+      </section>
+
+      <!-- Field manual -->
+      <section id="manual" class="screen overlay hidden">
+        <div class="manual-wrap">
+          <header class="manual-head">
+            <div>
+              <div class="overlay-kicker">SURVIVAL GUIDE</div>
+              <h2 class="overlay-title">FIELD MANUAL</h2>
+            </div>
+            <button id="btn-manual-close" class="btn btn-ghost">CLOSE [ESC]</button>
+          </header>
+          <div class="manual-grid">
+            <article class="manual-card">
+              <h3>THE JOB</h3>
+              <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to go down. Every fifth depth holds a champion. Break the Herald on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore.</p>
+              <h3>LOOT</h3>
+              <p>Enemies drop guns. Walk close and press <kbd>E</kbd> to take one. You carry four guns; if all four slots are full, choose one to throw away. Health kits and ammo crates are picked up by walking over them.</p>
+              <div class="rarity-legend">
+                <span class="r-chip r-common">COMMON</span>
+                <span class="r-chip r-uncommon">UNCOMMON</span>
+                <span class="r-chip r-rare">RARE</span>
+                <span class="r-chip r-epic">EPIC</span>
+                <span class="r-chip r-legendary">LEGENDARY</span>
+              </div>
+              <p><b class="gold-text">Legendary</b> guns are orange. They have red text and a real special effect: chain lightning, explosions, lifesteal, infinite ammo and more.</p>
+            </article>
+            <article class="manual-card">
+              <h3>ELEMENTS</h3>
+              <ul class="element-list">
+                <li><span class="dot fire"></span><b>Incendiary</b> burns targets over time.</li>
+                <li><span class="dot shock"></span><b>Shock</b> arcs to a nearby enemy.</li>
+                <li><span class="dot corrosive"></span><b>Corrosive</b> melts armor. Corroded enemies take 25% more damage.</li>
+                <li><span class="dot cryo"></span><b>Cryo</b> freezes targets, slowing them sharply.</li>
+              </ul>
+              <h3>THE CHOR</h3>
+              <ul class="enemy-list">
+                <li><b>Ash Stalker</b> — fast melee dual-blade fighter. Keep moving.</li>
+                <li><b>Choir Gunner</b> — keeps distance and fires bursts. Use pillars for cover.</li>
+                <li><b>Bone Husk</b> — slow armored brute with a ground slam. Aim for the head.</li>
+                <li><b>Herald of Ash</b> — champion boss. Watch for the sword fan and the slam.</li>
+              </ul>
+            </article>
+            <article class="manual-card">
+              <h3>CONTROLS</h3>
+              <div class="controls-grid manual-controls">
+                <div><kbd>W A S D</kbd><span>Move</span></div>
+                <div><kbd>MOUSE</kbd><span>Aim</span></div>
+                <div><kbd>LMB</kbd><span>Shoot</span></div>
+                <div><kbd>R</kbd><span>Reload</span></div>
+                <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
+                <div><kbd>E</kbd><span>Pick up gun</span></div>
+                <div><kbd>SHIFT</kbd><span>Sprint</span></div>
+                <div><kbd>SPACE</kbd><span>Jump</span></div>
+                <div><kbd>TAB</kbd><span>Field arsenal</span></div>
+                <div><kbd>M</kbd><span>Mute sound</span></div>
+                <div><kbd>P / ESC</kbd><span>Pause</span></div>
+              </div>
+              <div class="tip-box">
+                <b>IF MOUSE CAPTURE IS BLOCKED</b>
+                <p>Some embedded browsers block mouse capture. The game still runs: move the mouse over the screen to aim, click to shoot, and press <kbd>P</kbd> to pause.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <div id="loading" class="loading">
+        <div class="loading-kicker">THE PIT REMEMBERS EVERYTHING</div>
+        <div class="loading-logo">DUST <span>&amp;</span> BONE</div>
+        <div class="loading-sub">FORGING THE PIT...</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
