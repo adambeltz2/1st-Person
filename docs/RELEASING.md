@@ -32,7 +32,7 @@ Recommended repository settings for the maintainer (not stored in the repo):
    - Bump the version: `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and the lockfile), or edit both files.
    - In `CHANGELOG.md`, move the `Unreleased` items under `## [X.Y.Z] - YYYY-MM-DD` and leave a fresh empty `## [Unreleased]` heading above it.
    - Update any "current version" lines in `README.md`.
-3. **Merge the release PR** after CI passes.
+3. **Merge the release PR** after CI passes. The Pages workflow then deploys `main`; check the live site at <https://adambeltz2.github.io/1st-Person/>.
 4. **Tag the release** on `main`:
    - Recommended: open GitHub → Releases → **Draft a new release**, choose tag `vX.Y.Z` targeting `main`, title `vX.Y.Z`, paste the changelog section, and publish.
    - Or from a local clone: `git tag vX.Y.Z && git push origin vX.Y.Z`.
@@ -53,8 +53,19 @@ Recommended repository settings for the maintainer (not stored in the repo):
 - Use issues for anything that is not being done right now, and label them with the release milestone they are planned for.
 - Never commit credentials. For cloud saves, each developer uses their own local `.env.local` or Freebuff project secrets.
 
+## Deploy to GitHub Pages
+
+The game is served as a static site at <https://adambeltz2.github.io/1st-Person/>.
+
+- `.github/workflows/pages.yml` runs on every push to `main` and on manual dispatch. It runs `npm run check`, builds `dist/` with the four `VITE_FIREBASE_*` values and deploys the result to GitHub Pages. `vite.config.js` sets the base path to `/1st-Person/` so assets load from the project site.
+- One-time setup (maintainer): **Settings → Pages → Build and deployment → Source: GitHub Actions**. If the repo is private, GitHub Pages needs a paid plan; this repository is public.
+- The four `VITE_FIREBASE_*` values live in **Settings → Secrets and variables → Actions → Variables**. Vite reads them when it builds; after a value changes, rerun the workflow (**Actions → Deploy to GitHub Pages → Run workflow**).
+- Add `adambeltz2.github.io` to Firebase **Authentication → Settings → Authorized domains**. Firebase still handles sign-in and cloud saves; GitHub Pages only serves the files.
+- Pull request branches are not deployed. Use the dev preview or the CI artifact for review.
+- Release tags do not start a separate deploy. After the release PR merges, the site on `main` is already the release build.
+- A custom domain needs its own DNS records, a `public/CNAME` file, `base: '/'` in `vite.config.js` and the new host in Firebase Authorized domains.
+
 ## What is not automated yet
 
-- No deploy workflow. `dist/` is a static site and can be hosted on any static host. Add a deploy job to `.github/workflows/release.yml` once the team picks a host.
 - No automated browser/playtest suite. `npm run check` covers generators, the clock and gear; gameplay feel still needs a manual run (see `CONTRIBUTING.md`).
 - The GitHub Release workflow needs Actions enabled for the repository and `contents: write` permission (set in the workflow file).

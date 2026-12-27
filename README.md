@@ -6,6 +6,8 @@ You are only human: 100 health, no shield, the same legs. Gear is your power. De
 
 Current version: **1.1.0** — see [CHANGELOG.md](CHANGELOG.md).
 
+Play in the browser: <https://adambeltz2.github.io/1st-Person/> (live after GitHub Pages is turned on in the repository settings).
+
 ## Quick start
 
 Requires Node 22 or newer.
@@ -55,7 +57,7 @@ npm run dev -- --port 3000 --strictPort
 
 Records (best depth, total kills, legendaries found) and settings can sync to the player's own Google account through Firebase Auth and Cloud Firestore. The game stays fully playable as a guest.
 
-To turn sync on, create a Firebase web app and set these environment variables (for example in `.env.local` for local dev, or in Freebuff project secrets):
+To turn sync on, create a Firebase web app and set these environment variables (for example in `.env.local` for local dev, or in GitHub repository variables for the Pages build):
 
 ```
 VITE_FIREBASE_API_KEY
@@ -85,8 +87,9 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `scripts/check.mjs` | Headless sanity checks used by `npm run check` and CI. |
 | `scripts/release-notes.mjs` | Pulls a version's section from the changelog for GitHub Releases. |
 | `firestore.rules` | Firestore security rules: each player can only touch their own document. |
+| `vite.config.js` | Vite build settings. Sets the base path `/1st-Person/` for GitHub Pages. |
 | `docs/` | Design, architecture, cloud-save and release documentation. |
-| `.github/` | CI, release workflow, PR and issue templates, code owners. |
+| `.github/` | CI, release and Pages workflows, PR and issue templates, code owners. |
 
 ## Documentation
 
@@ -101,7 +104,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 
 - The Ash Clock limits, grades and gear drops are first-pass numbers. They pass the headless checks and a browser smoke run, but they still need tuning by hand in real play.
 - Real Google sign-in and cross-device sync are built and unit-checked, but end-to-end sign-in must be verified in a browser with real Firebase credentials.
-- There is no automated deploy yet. `dist/` is a static site and runs on any static host.
+- GitHub Pages deploys `main` through `.github/workflows/pages.yml` to <https://adambeltz2.github.io/1st-Person/>. Pages must be turned on once in the repository settings (Source: GitHub Actions). The four `VITE_FIREBASE_*` repository variables turn on the account bar on the live site. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## License
 
