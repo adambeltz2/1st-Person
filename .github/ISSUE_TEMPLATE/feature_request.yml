@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a mechanic, content or quality-of-life change.
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should the player be able to do? Keep it short.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How it fits the game
+      description: Tie it to the pillars: gear is power, the Ash Clock rewards speed, floors are random.
+      placeholder: For example, it gives boots another reason to matter on arena floors.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rough rules or numbers
+      description: Optional. Limits, timers, drop rates, new gear stats. It is fine to leave the numbers open.
+  - type: input
+    id: area
+    attributes:
+      label: Likely area
+      description: Optional. Files or docs you expect to change, for example src/loot.js or docs/ASH-CLOCK.md.

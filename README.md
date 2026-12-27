@@ -1,0 +1,108 @@
+# DUST & BONE
+
+A single-player, browser-playable, cel-shaded wasteland FPS with random floors, randomized loot, legendary guns and gear, and a hard floor timer called the **Ash Clock**.
+
+You are only human: 100 health, no shield, the same legs. Gear is your power. Descend into the Pit, clear each random floor before the Ash Clock runs out, and take what the Ashen Choir leaves behind.
+
+Current version: **1.1.0** — see [CHANGELOG.md](CHANGELOG.md).
+
+## Quick start
+
+Requires Node 22 or newer.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open the URL that Vite prints (default `http://localhost:5173`). To match the default preview port used in this repo's docs:
+
+```bash
+npm run dev -- --port 3000 --strictPort
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the Vite dev server with hot reload. |
+| `npm run check` | Headless checks for floor generation, the Ash Clock and gear rolls (no browser needed). |
+| `npm run build` | Build the static site into `dist/`. |
+| `npm run preview` | Serve the built `dist/` locally. |
+
+## How to play
+
+- **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Herald of Ash. Clear it and the rune gate opens. Walk into the gate to go down. Depth 10 ends the story; endless floors continue after it.
+- **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
+- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walk up to gear and press `E` to wear it; the old piece drops where the new one lay. Four legendary pieces carry red text and a real effect.
+- **Loot.** Enemies drop guns and gear. You carry four guns; press `E` near a drop to take or swap it. Health kits and ammo crates are picked up by walking over them.
+
+### Controls
+
+| Input | Action |
+| --- | --- |
+| `W A S D` | Move |
+| Mouse | Aim |
+| `LMB` | Shoot |
+| `R` | Reload |
+| `1–4` / wheel | Swap gun |
+| `E` | Take a gun or wear gear |
+| `SHIFT` | Sprint |
+| `SPACE` | Jump |
+| `TAB` | Field arsenal (loadout) |
+| `M` | Mute |
+| `P` / `ESC` | Pause |
+
+## Cloud saves (optional)
+
+Records (best depth, total kills, legendaries found) and settings can sync to the player's own Google account through Firebase Auth and Cloud Firestore. The game stays fully playable as a guest.
+
+To turn sync on, create a Firebase web app and set these environment variables (for example in `.env.local` for local dev, or in Freebuff project secrets):
+
+```
+VITE_FIREBASE_API_KEY
+VITE_FIREBASE_AUTH_DOMAIN
+VITE_FIREBASE_PROJECT_ID
+VITE_FIREBASE_APP_ID
+```
+
+Publish [firestore.rules](firestore.rules) in the Firebase console. The account bar stays hidden until all four values are present. Full setup and the merge rules are in [docs/CLOUD-SAVES.md](docs/CLOUD-SAVES.md). Never commit real keys.
+
+## Project layout
+
+| Path | What lives there |
+| --- | --- |
+| `index.html` | Single page: HUD, menus, Field Arsenal, results screens, Field Manual. |
+| `src/main.js` | Game loop, player, floors, Ash Clock, gear runtime, pickups, HUD, input, debug API. |
+| `src/dungeon.js` | Random floor generation (dungeons, arenas, boss floors), props, clock limits and grades. |
+| `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
+| `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
+| `src/enemies.js` | Enemy models, animation and stats. |
+| `src/world.js` | Floor meshes, lights, collision helpers. |
+| `src/viewmodel.js` | First-person weapon models. |
+| `src/render.js` | Shared toon materials and mesh helpers. |
+| `src/audio.js` | WebAudio sound engine. |
+| `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |
+| `src/style.css` | All UI styling, including the Ash Clock and gear cards. |
+| `scripts/check.mjs` | Headless sanity checks used by `npm run check` and CI. |
+| `scripts/release-notes.mjs` | Pulls a version's section from the changelog for GitHub Releases. |
+| `firestore.rules` | Firestore security rules: each player can only touch their own document. |
+| `docs/` | Design, architecture, cloud-save and release documentation. |
+| `.github/` | CI, release workflow, PR and issue templates, code owners. |
+
+## Documentation
+
+- [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md) — timer rules, limits, grades, rewards, gear design and tuning.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — code map, game states, data flow, debug API.
+- [docs/CLOUD-SAVES.md](docs/CLOUD-SAVES.md) — Firebase setup, merge rules, verification checklist.
+- [docs/RELEASING.md](docs/RELEASING.md) — versioning, CI, tag and GitHub Release process.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — workflow, checks, code and text style.
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each version.
+
+## Status and known gaps
+
+- The Ash Clock limits, grades and gear drops are first-pass numbers. They pass the headless checks and a browser smoke run, but they still need tuning by hand in real play.
+- Real Google sign-in and cross-device sync are built and unit-checked, but end-to-end sign-in must be verified in a browser with real Firebase credentials.
+- There is no automated deploy yet. `dist/` is a static site and runs on any static host.
+
+## License
+
+Private project. No license is set yet; ask the repository owner before reusing code.
