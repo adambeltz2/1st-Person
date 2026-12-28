@@ -210,6 +210,7 @@ const player = {
 const input = {
   keys: Object.create(null), fireHeld: false, fireJustPressed: false, mouseFireHeld: false,
   mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
+  wheelAcc: 0, wheelAt: 0, wheelSwitched: false,
 };
 const enemies = [];
 const pickups = [];
@@ -4225,8 +4226,25 @@ function onMouseUp(e) {
 function onWheel(e) {
   padModeOff();
   if (state.mode !== 'playing') return;
+  // Normalise to pixels (lines and pages become a pixel amount).
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+  const dy = e.deltaY * unit;
+  const dx = e.deltaX * unit;
+  // Trackpads also send sideways swipes, which must not change the gun.
+  if (Math.abs(dy) < 0.5 || Math.abs(dy) <= Math.abs(dx)) return;
   e.preventDefault();
-  cycleWeapon(e.deltaY > 0 ? 1 : -1);
+  const now = performance.now();
+  // One gesture (or one mouse notch) moves one gun: a short quiet gap starts a new gesture,
+  // and the rest of the same swipe, including its inertial tail, is ignored.
+  if (now - input.wheelAt > 180) { input.wheelAcc = 0; input.wheelSwitched = false; }
+  input.wheelAt = now;
+  if (input.wheelSwitched) return;
+  input.wheelAcc += dy;
+  if (Math.abs(input.wheelAcc) < 20) return;
+  const dir = input.wheelAcc > 0 ? 1 : -1;
+  input.wheelAcc = 0;
+  input.wheelSwitched = true;
+  cycleWeapon(dir);
 }
 
 function keyCodeOf(e) {
