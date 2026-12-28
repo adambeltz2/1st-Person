@@ -88,7 +88,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Gear stats, affixes, legendaries | `src/loot.js` (`GEAR_SLOTS`, `GEAR_AFFIX_POOLS`, `GEAR_LEGENDARIES`, `generateGear`) |
 | Gear sets | `src/loot.js` (`GEAR_SETS`) |
 | Champion variants | `src/dungeon.js` (`CHAMPIONS`), `src/main.js` (`applyChampion`, `damageHealth`, `summonAdds`) |
-| Ash Market stock and prices | `src/market.js`, screen in `src/main.js` and `index.html` |
+| Ash Market stock and prices | `src/market.js`, screen in `src/pickups.js` and `index.html` |
 | Settings | `src/settings.js`, pause screen in `index.html`, `registerSettingControls` in `src/main.js` |
 | Seeds and Daily Pit | `src/run.js` |
 | Gear effects in play | `src/main.js` (`refreshGearMods`, `updatePlayer`, `killEnemy`, `beginFloor`) |
@@ -98,6 +98,8 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | HUD messages and readouts | `src/hud.js` |
 | Particles and tracers | `src/effects.js` |
 | Minimap | `src/minimap.js` |
+| Pickups on the floor | `src/pickups.js` |
+| Death and victory screens | `src/endings.js` |
 | Melee, bomb and barrels | `src/combat.js` |
 | Keys, mouse, controller and pointer lock | `src/input.js`, `src/gamepad.js` |
 | HUD, menus, manual copy | `index.html`, `src/style.css` |
@@ -106,6 +108,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 
 ## Style notes for code
 
+- The split-out files (`combat.js`, `input.js`, `pickups.js` and so on) each export a `create...` function. `main.js` passes in what they need, so add to that list instead of importing from `main.js`.
 - Functions in `src/main.js` are grouped by area with banner comments. Put new code in the matching section and keep helpers near their callers.
 - Recompute derived player stats through `refreshGearMods()`; do not read gear pieces directly in combat or movement code. Use `player.gearMods`.
 - Any new per-floor resource belongs in `beginFloor()` and must be cleared in `clearFloorEntities()` / `resetRun()`.

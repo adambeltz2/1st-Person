@@ -260,6 +260,48 @@ try {
   check('controller R3 aims', await page(() => window.__game.player.aim > 0.5));
   await page(() => { navigator.getGamepads = () => []; });
 
+  // Loot on the floor, the chest, the Ash Market and the end screen.
+  await page(() => {
+    const g = window.__game;
+    g.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60);
+    g.player.weapons[2] = g.player.weapons[3] = null;
+    window.__guns = g.player.weapons.filter(Boolean).length;
+    const drop = g.give({ legendary: false });
+    Object.assign(drop, { x: g.player.pos.x, z: g.player.pos.z, y: 0, vx: 0, vz: 0, vy: 0, settled: true });
+  });
+  await until(() => window.__game.player.weapons.filter(Boolean).length > window.__guns, 'a gun to be picked up');
+  check('walking over a gun picks it up', true);
+
+  const chest = await page(() => {
+    const g = window.__game;
+    for (let seed = 1; seed < 100; seed++) {
+      g.beginFloor(3, seed);
+      const c = g.state.layout.chest;
+      if (!c) continue;
+      window.__quiet();
+      g.player.pos.set(c.x + 1.2, 0, c.z);
+      return true;
+    }
+    return false;
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Cursed Chest'), 'the chest prompt');
+  await key('KeyE', 'e');
+  check('a cursed chest opens', chest && await page(() => window.__game.enemies.length >= 3));
+
+  await page(() => { const g = window.__game; g.beginFloor(1, 1); g.enterPrep(); g.state.credits = 9999; g.openMarket(g.pickups.find((p) => p.kind === 'market')); });
+  check('the Ash Market opens', await page(() => window.__game.state.mode === 'market'));
+  await page(() => document.querySelector('#market-items button[data-item]:not([disabled])')?.click());
+  check('the Ash Market sells', await page(() => window.__game.state.credits < 9999));
+  await key('Escape', 'Escape');
+  check('the Ash Market closes', await page(() => window.__game.state.mode === 'playing'));
+
+  await page(() => window.__game.die());
+  check('dying shows the run stats', await page(() => window.__game.state.mode === 'dead' && document.querySelector('#death-stats').children.length >= 8));
+  await sleep(1200); // results screens ignore input for a moment
+  await key('Enter', 'Enter');
+  await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
+  check('Enter starts again', true);
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('the script finishes', false, `${err.message}${errors.length ? ` | page: ${errors[0]}` : ''}`);

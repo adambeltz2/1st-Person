@@ -124,6 +124,8 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/effects.js` | Spark and dust particles and shot tracers. |
 | `src/minimap.js` | The corner map. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
+| `src/pickups.js` | Loot on the floor, pickups and the Ash Market stall. |
+| `src/endings.js` | Death and victory screens, run stats and run summary. |
 | `src/input.js` | Keyboard, mouse, gamepad and pointer lock. |
 | `src/dungeon.js` | Random floor generation (dungeons, arenas, boss floors), props, clock limits and grades. |
 | `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
