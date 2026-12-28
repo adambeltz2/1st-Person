@@ -43,7 +43,7 @@ const els = {
   ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
-  crosshair: $('crosshair'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
+  crosshair: $('crosshair'), scope: $('scope'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
@@ -205,12 +205,14 @@ const player = {
   fireCooldown: 0, reloading: false, reloadTimer: 0, reloadTotal: 0,
   bloom: 0, recoilPitch: 0, recoilYaw: 0, fovKick: 0,
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
+  aim: 0, // 0 = from the hip, 1 = down the sights
   lastHurt: -20, shieldRecharging: false, swapTimer: 0,
 };
 const input = {
   keys: Object.create(null), fireHeld: false, fireJustPressed: false, mouseFireHeld: false,
   mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
   wheelAcc: 0, wheelAt: 0, wheelSwitched: false,
+  mouseAim: false, padAim: false,
 };
 const enemies = [];
 const pickups = [];
@@ -420,6 +422,16 @@ const VM_POS = {
 const VM_SCALE = { pistol: 0.76, smg: 0.7, shotgun: 0.65, rifle: 0.64, sniper: 0.56 };
 const RECOIL = { pistol: 0.014, smg: 0.0045, shotgun: 0.04, rifle: 0.007, sniper: 0.055 };
 const BLOOM_PER_SHOT = { pistol: 0.22, smg: 0.13, shotgun: 0.5, rifle: 0.13, sniper: 0.7 };
+// Aim down sights: how far each gun zooms and how much of its spread is left.
+const AIM = {
+  pistol: { zoom: 1.35, spread: 0.45 }, smg: { zoom: 1.35, spread: 0.55 }, shotgun: { zoom: 1.2, spread: 0.75 },
+  rifle: { zoom: 1.6, spread: 0.4 }, sniper: { zoom: 3.6, spread: 0.15 },
+};
+const aimStats = () => AIM[activeWeapon()?.type] || AIM.pistol;
+const wantsAim = () => (input.mouseAim || input.padAim) && !player.reloading && !!activeWeapon();
+const halfTan = (deg) => Math.tan(THREE.MathUtils.degToRad(deg) / 2);
+// Look speed shrinks with the view, so aiming feels the same when zoomed.
+const lookScale = () => Math.min(1, halfTan(camera.fov) / halfTan(settings.fov));
 const vmRoot = new THREE.Group();
 camera.add(vmRoot);
 vmRoot.visible = false;
@@ -482,8 +494,19 @@ function updateViewmodel(dt, t) {
   const rx = vm.kick * 0.1 - vm.sprintBlend * 0.24 + reloadArc * 0.18;
   const ry = 0.03 + vm.sprintBlend * 0.42 + reloadArc * 0.26;
   const rz = reloadArc * 0.42 + vm.sprintBlend * 0.18 + Math.sin(bobT * 0.5) * 0.012 * moving;
-  vm.model.position.set(px, py, pz);
-  vm.model.rotation.set(rx, ry, rz);
+  const a = player.aim;
+  const still = 1 - a * 0.8;
+  vm.model.position.set(
+    THREE.MathUtils.lerp(px, bobX * 0.2, a),
+    THREE.MathUtils.lerp(py, vm.basePos.y - 0.015 + bobY * 0.2 - vm.swap * 0.3 - reloadArc * 0.24, a),
+    pz);
+  vm.model.rotation.set(rx, ry * still, rz * still);
+  // The gun hangs off the camera, so undo the zoom to keep it the same size on screen.
+  const k = lookScale();
+  vmRoot.scale.set(k, k, 1);
+  const scoped = !!w && w.type === 'sniper' && a > 0.7;
+  vm.model.visible = !scoped;
+  els.scope.classList.toggle('show', scoped);
   if (w && w.type === 'sniper' && reloadArc > 0) vm.model.position.z -= reloadArc * 0.04;
 }
 
@@ -2066,9 +2089,12 @@ function resolvePlayerObstacles() {
 function updateCamera(dt) {
   const moving = player.grounded ? Math.min(1.2, player.moving) : 0;
   const bobY = Math.abs(Math.sin(player.bobTime)) * 0.035 * moving * (player.sprinting ? 1.25 : 1);
-  const targetFov = settings.fov + (player.sprinting ? 5 : 0) + (settings.reduceShake ? 0 : player.fovKick);
+  player.aim = damp(player.aim, wantsAim() ? 1 : 0, 14, dt);
+  const hipFov = settings.fov + (player.sprinting ? 5 : 0) + (settings.reduceShake ? 0 : player.fovKick);
+  const zoom = 1 + (aimStats().zoom - 1) * (wantsAim() ? 1 : 0);
+  const targetFov = THREE.MathUtils.radToDeg(2 * Math.atan(halfTan(hipFov) / zoom));
   const shaking = settings.reduceShake ? shake * 0.15 : shake;
-  camera.fov = damp(camera.fov, targetFov, 8, dt);
+  camera.fov = damp(camera.fov, targetFov, zoom > 1 ? 14 : 8, dt);
   camera.updateProjectionMatrix();
   camera.position.set(player.pos.x, player.pos.y + 1.68 + bobY, player.pos.z);
   const shakePitch = (Math.random() - 0.5) * shaking * 0.035;
@@ -2097,13 +2123,14 @@ function updatePlayer(dt, t) {
   const moveX = -sinY * fwd + cosY * str;
   const moveZ = -cosY * fwd - sinY * str;
   player.strafeAmt = str;
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld;
+  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
   // Boots move the legs; Windstep stacks add more speed for a few seconds after kills.
   const gm = player.gearMods;
   let speed = player.sprinting ? 8.4 * (1 + ((gm.move || 0) + (gm.sprint || 0)) / 100) : 5.3 * (1 + (gm.move || 0) / 100);
   if (player.windstep.timer > 0) speed *= 1 + 0.08 * player.windstep.stacks;
+  speed *= 1 - 0.3 * player.aim;
   const c = state.clock;
   if (gm.effects.lastmile && c.active && c.left < c.limit / 3) speed *= 1.25;
   const accel = player.grounded ? (player.sprinting ? 11 : 15) : 4;
@@ -2157,7 +2184,8 @@ function fireWeapon(w) {
   const right = new THREE.Vector3().crossVectors(baseDir, camera.up).normalize();
   if (right.lengthSq() < 0.001) right.set(1, 0, 0);
   const up = new THREE.Vector3().crossVectors(right, baseDir).normalize();
-  const spreadBase = w.stats.spread * (1 + player.bloom * 0.9 + (player.sprinting ? 0.7 : 0) + (player.grounded ? 0 : 0.8));
+  const spreadBase = w.stats.spread * (1 + player.bloom * 0.9 + (player.sprinting ? 0.7 : 0) + (player.grounded ? 0 : 0.8))
+    * THREE.MathUtils.lerp(1, aimStats().spread, player.aim);
   const pellets = w.stats.pellets;
   const el = elementOf(w);
   const tracerColor = w.element === 'none' ? rarityOf(w).color : el.color;
@@ -3751,7 +3779,7 @@ function updateHudDynamic(dt) {
   updateClockHud();
   updateVitalsHud();
   const w = activeWeapon();
-  const gap = w ? clamp(5 + w.stats.spread * 560 + player.bloom * w.stats.spread * 560 * 0.9 + (player.sprinting ? 4 : 0), 4, 34) : 8;
+  const gap = w ? clamp(5 + w.stats.spread * 560 + player.bloom * w.stats.spread * 560 * 0.9 + (player.sprinting ? 4 : 0), 4, 34) * THREE.MathUtils.lerp(1, aimStats().spread, player.aim) : 8;
   els.crosshair.style.setProperty('--gap', `${gap.toFixed(1)}px`);
   if (player.reloading) {
     els.reloadIndicator.classList.remove('hidden');
@@ -3799,6 +3827,13 @@ function updateHudDynamic(dt) {
     }
   }
   if (els.hudObjective.textContent !== objective) els.hudObjective.textContent = objective;
+}
+
+function dropAim() {
+  input.mouseAim = false;
+  input.padAim = false;
+  player.aim = 0;
+  els.scope.classList.remove('show');
 }
 
 function updatePlaying(dt, t) {
@@ -3968,6 +4003,8 @@ function animate(now) {
   sceneTime += dt;
   pollGamepad(dt);
   const t = state.time;
+  // Menus, pause and death screens drop the sights.
+  if (state.mode !== 'playing') dropAim();
   if (state.mode === 'playing') {
     updatePlaying(dt, t);
   } else if (state.mode === 'menu' || state.mode === 'manual') {
@@ -4125,8 +4162,11 @@ function padModeOff() {
 
 function handlePadInput(dt, pad) {
   if (state.mode === 'playing') {
-    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * settings.sensitivity * dt;
-    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * settings.sensitivity * dt, -1.48, 1.48);
+    if (pad.aim) input.padAim = !input.padAim;
+    if (pad.sprint) input.padAim = false;
+    const look = settings.sensitivity * lookScale() * dt;
+    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * look;
+    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
     if (pad.next) cycleWeapon(1);
     if (pad.prev) cycleWeapon(-1);
     if (pad.interact) tryInteract();
@@ -4284,7 +4324,7 @@ function onMouseMove(e) {
   if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
   if (state.mode !== 'playing') return;
   if (!state.locked && !state.pointerFallback) return;
-  const sens = 0.0021 * (state.locked ? 1 : 1.2) * settings.sensitivity;
+  const sens = 0.0021 * (state.locked ? 1 : 1.2) * settings.sensitivity * lookScale();
   player.yaw -= (e.movementX || 0) * sens;
   player.pitch = clamp(player.pitch - (e.movementY || 0) * sens * (settings.invertY ? -1 : 1), -1.48, 1.48);
 }
@@ -4307,11 +4347,13 @@ function onMouseDown(e) {
     input.fireJustPressed = true;
     e.preventDefault();
   } else if (e.button === 2) {
+    input.mouseAim = true;
     e.preventDefault();
   }
 }
 
 function onMouseUp(e) {
+  if (e.button === 2) input.mouseAim = false;
   if (e.button === 0) {
     input.mouseFireHeld = false;
     input.fireHeld = !!(input.pad && input.pad.fire);
@@ -4530,7 +4572,7 @@ function registerEvents() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('mouseup', onMouseUp);
-  window.addEventListener('blur', () => { clearKeys(); input.fireHeld = false; input.mouseFireHeld = false; });
+  window.addEventListener('blur', () => { clearKeys(); input.mouseAim = false; input.fireHeld = false; input.mouseFireHeld = false; });
   window.addEventListener('gamepadconnected', (e) => {
     const name = (e.gamepad && e.gamepad.id) ? e.gamepad.id.replace(/\(.*$/, '').trim() : 'Controller';
     showPadIndicator(`GAMEPAD CONNECTED — ${name}`);

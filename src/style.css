@@ -746,6 +746,19 @@ kbd {
   }
 }
 
+/* Sniper scope: a round window with a thin cross, everything else dark. */
+.scope {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(#0b070c, #0b070c) center / 100% 1.5px no-repeat,
+    linear-gradient(#0b070c, #0b070c) center / 1.5px 100% no-repeat,
+    radial-gradient(circle at center, transparent 0 36vmin, #0b070c 36.5vmin);
+}
+.scope.show { opacity: 1; }
+
 .crosshair {
   --gap: 8px;
   position: absolute;
