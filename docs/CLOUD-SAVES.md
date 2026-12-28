@@ -111,7 +111,8 @@ With real values saved, verify in a browser:
 ## Status
 
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
-- Not yet verified end to end: a real Google sign-in and Firestore write against a live Firebase project. The four values must be supplied first. Add the results here or open an issue when it is checked.
+- The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
+- Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
 
 ## Local emulators (dev server only)
 

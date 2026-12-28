@@ -142,7 +142,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 ## Status and known gaps
 
 - The Ash Clock limits, grades and gear drops are first-pass numbers. They pass the headless checks and a browser smoke run, but they still need tuning by hand in real play.
-- Real Google sign-in and cross-device sync are built and unit-checked, but end-to-end sign-in must be verified in a browser with real Firebase credentials.
+- Google sign-in works on the live site. Cross-device sync is tested against the Firebase emulators but not yet confirmed with two real devices.
 - GitHub Pages deploys `main` through `.github/workflows/pages.yml` to <https://adambeltz2.github.io/1st-Person/>. The workflow turns Pages on (Source: GitHub Actions) when it is not on yet; if that fails, set **Settings → Pages → Source: GitHub Actions** by hand and rerun the workflow. The four `VITE_FIREBASE_*` repository variables turn on the account bar on the live site. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## License
