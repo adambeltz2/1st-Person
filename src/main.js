@@ -6,9 +6,10 @@ import '@fontsource/rajdhani/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
@@ -91,16 +92,60 @@ scene.add(camera);
 const world = createWorld(scene, renderer);
 
 // Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
-// The composer draws off screen, so it needs its own multisampling to smooth edges.
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
-composer.setPixelRatio(pixelRatio);
-composer.setSize(window.innerWidth, window.innerHeight);
-composer.addPass(new RenderPass(scene, camera));
-const inkPass = createInkPass(camera);
+// Only the scene pass needs multisampling: the scene draws into a 4x target with a depth
+// texture, the ink pass reads it directly, and the composer buffers, bloom and output
+// passes use plain one-sample targets. In low quality (ink and bloom off) the scene target
+// is copied straight into a buffer for the output pass.
+const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
+
+class ScenePass extends Pass {
+  constructor(target) {
+    super();
+    this.target = target;
+    this.needsSwap = false; // like RenderPass, writes into readBuffer
+    this.copyToBuffer = false; // set by applyGraphicsSettings when the ink pass is off
+    this.copyUniforms = THREE.UniformsUtils.clone(CopyShader.uniforms);
+    const material = new THREE.ShaderMaterial({
+      name: 'SceneCopy',
+      uniforms: this.copyUniforms,
+      vertexShader: CopyShader.vertexShader,
+      fragmentShader: CopyShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+    });
+    material.blending = THREE.NoBlending;
+    this.copyQuad = new FullScreenQuad(material);
+  }
+
+  setSize(width, height) {
+    this.target.setSize(width, height);
+  }
+
+  render(renderer, writeBuffer, readBuffer) {
+    const oldAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(this.target);
+    renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+    renderer.render(scene, camera);
+    if (this.copyToBuffer) {
+      renderer.setRenderTarget(readBuffer);
+      this.copyUniforms.tDiffuse.value = this.target.texture;
+      this.copyQuad.render(renderer);
+    }
+    renderer.autoClear = oldAutoClear;
+  }
+}
+
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+const scenePass = new ScenePass(sceneTarget);
+composer.addPass(scenePass);
+const inkPass = createInkPass(camera, sceneTarget);
 composer.addPass(inkPass);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+composer.setPixelRatio(pixelRatio);
+composer.setSize(window.innerWidth, window.innerHeight);
 const glowTex = world.glowTex;
 const sparkTex = makeSparkTexture();
 
@@ -1815,6 +1860,7 @@ function applyGraphicsSettings() {
   inkPass.uniforms.uHatch.value = settings.grain ? 1 : 0;
   inkPass.enabled = !low;
   bloomPass.enabled = !low;
+  scenePass.copyToBuffer = low;
   const cap = maxPixelRatio();
   if (pixelRatio > cap) {
     pixelRatio = cap;
@@ -3364,7 +3410,7 @@ const {
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
+  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending,

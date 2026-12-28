@@ -1,7 +1,7 @@
 // The "gritty comic" look: hand-painted grime on every cel-shaded surface, and a finishing
 // pass that inks edges and roughens the picture.
 import * as THREE from 'three';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 // A repeating sheet of stains, pen hatching, scratches and specks, painted once on a canvas.
 let grimeTexture = null;
@@ -218,18 +218,32 @@ const InkShader = {
     }`,
 };
 
-// Place it straight after the RenderPass, on a composer whose target has a depth texture.
-export function createInkPass(camera) {
-  const pass = new ShaderPass(InkShader);
-  const draw = pass.render.bind(pass);
-  pass.render = (renderer, writeBuffer, readBuffer, ...rest) => {
-    const u = pass.uniforms;
-    u.tDepth.value = readBuffer.depthTexture;
-    u.texel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
+// Place it straight after the scene pass. When sceneTarget is given, the pass reads both
+// colour and depth from that render target instead of the composer's read buffer, so the
+// multisampled scene does not need to be copied first.
+export function createInkPass(camera, sceneTarget = null) {
+  const pass = new Pass();
+  const uniforms = THREE.UniformsUtils.clone(InkShader.uniforms);
+  const material = new THREE.ShaderMaterial({
+    name: InkShader.name || 'InkShader',
+    uniforms,
+    vertexShader: InkShader.vertexShader,
+    fragmentShader: InkShader.fragmentShader,
+  });
+  const quad = new FullScreenQuad(material);
+  pass.uniforms = uniforms;
+  pass.render = (renderer, writeBuffer, readBuffer) => {
+    const u = uniforms;
+    const source = sceneTarget || readBuffer;
+    u.tDiffuse.value = source.texture;
+    u.tDepth.value = source.depthTexture;
+    u.texel.value.set(1 / source.width, 1 / source.height);
     u.near.value = camera.near;
     u.far.value = camera.far;
     u.time.value = (performance.now() % 1000) / 41;
-    draw(renderer, writeBuffer, readBuffer, ...rest);
+    renderer.setRenderTarget(pass.renderToScreen ? null : writeBuffer);
+    if (pass.clear) renderer.clear(renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil);
+    quad.render(renderer);
   };
   return pass;
 }
