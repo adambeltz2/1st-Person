@@ -12,8 +12,9 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
-import { createEnemyModel, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
+import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
+import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -125,9 +126,9 @@ function writeStorage(key, value) {
 }
 
 let record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
-const savedSettings = Object.assign({ volume: 0.7, muted: false }, readStorage(SETTINGS_KEY, {}));
+const savedSettings = Object.assign({ volume: 0.7, muted: false, updatedAt: 0 }, readStorage(SETTINGS_KEY, {}));
 const audio = new AudioEngine();
-audio.volume = clamp(Number(savedSettings.volume) || 0.7, 0, 1);
+audio.volume = clamp(Number.isFinite(savedSettings.volume) ? savedSettings.volume : 0.7, 0, 1);
 audio.muted = !!savedSettings.muted;
 
 // ---------------------------------------------------------------------------
@@ -231,7 +232,8 @@ function disposeMaterials(root) {
 }
 function disposeTree(root) {
   disposeMaterials(root);
-  root.traverse((obj) => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });
+  // Cached enemy geometry and the shared pickup ring stay alive for the next spawn.
+  root.traverse((obj) => { if (obj.isMesh && !obj.geometry.userData.shared) obj.geometry.dispose(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -637,6 +639,7 @@ function createBeamTexture() {
 }
 const beamTexture = createBeamTexture();
 const ringGeo = new THREE.RingGeometry(0.5, 0.72, 30);
+ringGeo.userData.shared = true;
 const PICKUP_SCALE = { pistol: 0.64, smg: 0.56, shotgun: 0.48, rifle: 0.48, sniper: 0.36 };
 const PICKUP_CENTER = { pistol: 0.2, smg: 0.32, shotgun: 0.5, rifle: 0.42, sniper: 0.72 };
 const BEAM_HEIGHTS = { common: 4.2, uncommon: 5.0, rare: 6.2, epic: 7.6, legendary: 11.5 };
@@ -653,6 +656,7 @@ function spawnWeaponPickup(w, x, z, opts = {}) {
   model.scale.setScalar(PICKUP_SCALE[w.type] || 0.5);
   model.position.z = PICKUP_CENTER[w.type] || 0.4;
   model.rotation.z = 0.12;
+  mergeStatic(model);
   holder.add(model);
 
   const beamH = BEAM_HEIGHTS[w.rarity] || 4.5;
@@ -826,17 +830,17 @@ function removePickupAt(p) {
   const idx = pickups.indexOf(p);
   if (idx >= 0) pickups.splice(idx, 1);
   scene.remove(p.group);
-  disposeMaterials(p.group);
-  if (p.beam) p.beam.geometry.dispose();
+  disposeTree(p.group);
   if (state.nearestPickup === p) state.nearestPickup = null;
 }
 
 function collectPickup(p) {
   if (p.kind === 'health') {
+    if (player.hp >= player.maxHp) return;
     const before = player.hp;
     player.hp = Math.min(player.maxHp, player.hp + 34);
     audio.heal();
-    spawnFloaterAtPlayer(player.hp > before ? `+${Math.round(player.hp - before)} HEALTH` : 'HEALTH FULL', 'heal');
+    spawnFloaterAtPlayer(`+${Math.ceil(player.hp - before)} HEALTH`, 'heal');
     updateVitalsHud();
     removePickupAt(p);
   } else if (p.kind === 'ammo') {
@@ -848,10 +852,11 @@ function collectPickup(p) {
       w.reserve = Math.min(w.reserveMax, w.reserve + add);
       added += w.reserve - before;
     }
+    if (!added) return;
     audio.coin();
     audio.reloadDone();
     spawnFloaterAtPlayer('+AMMO', 'info');
-    showToast(added > 0 ? 'Ammo restocked for every gun.' : 'Ammo is full.', 1200);
+    showToast('Ammo restocked for every gun.', 1200);
     updateHudWeapons();
     removePickupAt(p);
   }
@@ -1001,19 +1006,13 @@ function spawnEnemy(kind, x, z) {
     slowTimer: 0, status: { burn: { time: 0, dps: 0, tick: 0 }, corrode: { time: 0, dps: 0, tick: 0 } },
     losTimer: Math.random() * 0.2, hasLOS: true, strafeDir: Math.random() < 0.5 ? -1 : 1, strafeTimer: randRange(1.4, 3.0),
     moveAmt: 0, barEl: null, barFill: null, barStatus: null, barVisibleTimer: 0, enraged: false,
-    dead: false, removeMe: false, deathT: 0, hitMeshes: [],
+    dead: false, removeMe: false, deathT: 0, hitMeshes: model.hitVolumes,
   };
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
   group.scale.setScalar(0.01);
   scene.add(group);
-  model.group.traverse((o) => {
-    if (o.isMesh && !o.userData.outline) {
-      o.userData.enemy = enemy;
-      o.userData.head = model.headMeshes.has(o);
-      enemy.hitMeshes.push(o);
-    }
-  });
+  for (const proxy of model.hitProxies) proxy.userData.enemy = enemy;
   enemies.push(enemy);
   createEnemyBar(enemy);
   if (info.boss) {
@@ -1163,11 +1162,13 @@ function getProcChance(w) {
 }
 function applyBurn(e, w, dmg) {
   const s = e.status.burn;
+  s.weapon = w;
   s.time = Math.max(s.time, 3.2);
   s.dps = Math.max(s.dps, Math.max(w.stats.damage * 0.4, dmg * 0.45));
 }
 function applyCorrode(e, w) {
   const s = e.status.corrode;
+  s.weapon = w;
   s.time = Math.max(s.time, 4.2);
   s.dps = Math.max(s.dps, w.stats.damage * 0.3);
 }
@@ -1238,19 +1239,21 @@ function handleOnHit(w, target, dmg, hit, opts = {}) {
   if (w.effect === 'explosive' && hit && hit.point) {
     if (explodeAt(hit.point, dmg * 0.55, 3.6, target, w)) killedAny = true;
   }
-  if (w.effect === 'lifesteal') {
-    const rate = w.name === 'Grave Tide' ? 0.1 : 0.08;
-    const heal = dmg * rate;
-    if (heal >= 1 && player.hp > 0 && player.hp < player.maxHp) {
-      player.hp = Math.min(player.maxHp, player.hp + heal);
-    }
-  }
   return killedAny;
+}
+
+// Lifesteal guns heal from every hit they cause, including damage over time.
+// Fractions of a point add up; overkill does not count.
+function applyLifesteal(w, dealt) {
+  if (!w || w.effect !== 'lifesteal' || player.hp <= 0) return;
+  const rate = w.name === 'Grave Tide' ? 0.1 : 0.08;
+  player.hp = Math.min(player.maxHp, player.hp + dealt * rate);
 }
 
 function applyDamage(enemy, amount, opts = {}) {
   if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
   const dmg = Math.max(1, Math.round(amount));
+  applyLifesteal(opts.weapon, Math.min(dmg, enemy.hp));
   enemy.hp -= dmg;
   enemy.flash = 1;
   enemy.barVisibleTimer = 4.5;
@@ -1294,6 +1297,7 @@ function tickStatuses(enemy, dt) {
     if (s.tick >= 0.5) {
       s.tick -= 0.5;
       const dmg = Math.max(1, Math.round(s.dps * 0.5));
+      applyLifesteal(s.weapon, Math.min(dmg, enemy.hp));
       enemy.hp -= dmg;
       enemy.flash = Math.max(enemy.flash, 0.35);
       state.run.damageDealt += dmg;
@@ -2070,7 +2074,11 @@ function refreshRecordUI() {
   els.menuBestLegs.textContent = record.legendaries || 0;
   els.hudBest.textContent = record.bestWave > 0 ? record.bestWave : '—';
 }
-let saveStamp = Date.now();
+// When the settings last changed. Records merge by maximum, so only settings need it.
+let saveStamp = Number(savedSettings.updatedAt) || 0;
+function writeSettings() {
+  writeStorage(SETTINGS_KEY, { volume: audio.volume, muted: audio.muted, updatedAt: saveStamp });
+}
 function localSaveData() {
   return {
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
@@ -2088,14 +2096,13 @@ function applyCloudSave(save) {
   audio.setVolume(clamp(Number(save.settings.volume), 0, 1));
   audio.setMuted(!!save.settings.muted);
   writeStorage(RECORD_KEY, record);
-  writeStorage(SETTINGS_KEY, { volume: audio.volume, muted: audio.muted });
+  writeSettings();
   refreshRecordUI();
   syncSettingsUI(false);
 }
 function saveRecord() {
-  saveStamp = Date.now();
   writeStorage(RECORD_KEY, record);
-  pushCloudSave(localSaveData());
+  pushCloudSave();
 }
 function commitRunRecord(final = true) {
   if (final) {
@@ -2111,8 +2118,8 @@ function commitRunRecord(final = true) {
 
 function saveSettings() {
   saveStamp = Date.now();
-  writeStorage(SETTINGS_KEY, { volume: audio.volume, muted: audio.muted });
-  pushCloudSave(localSaveData());
+  writeSettings();
+  pushCloudSave();
 }
 function syncSettingsUI(showIndicator = false) {
   els.volumeSlider.value = String(Math.round(audio.volume * 100));
@@ -2406,8 +2413,16 @@ function renderEndStats(container) {
   container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
 }
 
+// Results screens ignore keys and pad buttons briefly, so a reload or jump pressed
+// as the run ends does not skip past them.
+const END_SCREEN_GRACE_MS = 800;
+function endScreenReady() {
+  return performance.now() - state.endedAt >= END_SCREEN_GRACE_MS;
+}
+
 function die() {
   if (state.mode !== 'playing') return;
+  state.endedAt = performance.now();
   state.clock.active = false;
   state.mode = 'dead';
   input.fireHeld = false;
@@ -2443,6 +2458,7 @@ function die() {
 function showVictory() {
   if (state.mode !== 'playing') return;
   state.mode = 'victory';
+  state.endedAt = performance.now();
   state.victoryPending = false;
   state.victoryTimer = 0;
   state.victoryShown = true;
@@ -2660,6 +2676,7 @@ function sealFloor() {
   c.sealed = true;
   c.left = 0;
   state.mode = 'sealed';
+  state.endedAt = performance.now();
   input.fireHeld = false;
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
@@ -3346,6 +3363,7 @@ function drawMinimap(dt) {
 }
 
 let lastTime = performance.now();
+let sceneTime = 0; // drives ambient animation, which keeps moving behind menus
 let perfFrames = 0;
 let perfTime = 0;
 // Dynamic resolution: if frames run slow for a moment, render fewer pixels so weaker GPUs stay playable.
@@ -3375,16 +3393,18 @@ function animate(now) {
   lastTime = now;
   const dt = Math.min(0.05, raw > 0.0001 ? raw : 1 / 60);
   adaptResolution(raw);
-  state.time += dt;
+  // Game time stops while paused, so queued waves and shield delays wait too.
+  if (state.mode !== 'paused' && state.mode !== 'inventory') state.time += dt;
+  sceneTime += dt;
   pollGamepad(dt);
   const t = state.time;
   if (state.mode === 'playing') {
     updatePlaying(dt, t);
   } else if (state.mode === 'menu' || state.mode === 'manual') {
-    updateMenuCamera(t, dt);
+    updateMenuCamera(sceneTime, dt);
   }
   vmRoot.visible = state.mode === 'playing' || state.mode === 'paused' || state.mode === 'inventory';
-  world.update(dt, t);
+  world.update(dt, sceneTime);
   sparks.update(dt);
   dust.update(dt);
   updateTracers(dt);
@@ -3567,6 +3587,7 @@ function handlePadInput(dt, pad) {
     return;
   }
   if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory') {
+    if (!endScreenReady()) return;
     if (pad && pad.back) { quitToTitle(); return; }
     if (pad && pad.confirm) padActivate();
   }
@@ -3767,6 +3788,11 @@ function onKeyDown(e) {
     }
     return;
   }
+  const onEndScreen = state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory';
+  if (onEndScreen && (e.repeat || !endScreenReady())) {
+    e.preventDefault(); // also stops Space or Enter from pressing the focused button
+    return;
+  }
   if (state.mode === 'dead') {
     if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
     if (code === 'Escape') quitToTitle();
@@ -3933,6 +3959,7 @@ function boot() {
   camera.fov = 66;
   camera.updateProjectionMatrix();
   loadMenuFloor();
+  preloadEnemyModels();
   els.hudWaveTotal.textContent = '∞';
   refreshMenuLootCards();
   refreshRecordUI();

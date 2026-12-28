@@ -63,8 +63,8 @@ let handlers = { getLocalSave: () => null, applySave: () => {} };
 const listeners = new Set();
 let initPromise = null;
 let saveTimer = null;
-let pendingSave = null;
-let syncing = false;
+let pending = false;
+let inFlight = null;
 
 const AUTH_MESSAGES = {
   'auth/unauthorized-domain': 'This site address is not allowed in your Google sign-in settings.',
@@ -119,56 +119,66 @@ function handleAuthError(err) {
 // ---------------------------------------------------------------------------
 // Sync
 // ---------------------------------------------------------------------------
-async function syncFromCloud() {
-  if (!fb || !status.user || syncing) return;
-  syncing = true;
-  setPhase('syncing');
-  try {
-    const ref = fb.doc(fb.db, SAVE_COLLECTION, status.user.uid);
-    const snap = await fb.getDoc(ref);
-    const cloudSave = snap.exists() ? snap.data() : null;
-    const merged = mergeSave(handlers.getLocalSave(), cloudSave);
-    handlers.applySave(merged);
-    await fb.setDoc(ref, {
+// Read, merge and write in one transaction, so a save from another device is never
+// overwritten. Returns the merged save.
+export function mergeIntoCloud(store, ref, localSave, email = '') {
+  return store.runTransaction(store.db, async (tx) => {
+    const snap = await tx.get(ref);
+    const merged = mergeSave(localSave, snap.exists() ? snap.data() : null);
+    tx.set(ref, {
       record: merged.record,
       settings: merged.settings,
-      updatedAt: Date.now(),
-      email: status.user.email || '',
+      updatedAt: merged.updatedAt,
+      email,
     });
-    syncing = false;
-    setPhase('synced');
-  } catch (err) {
-    syncing = false;
-    setPhase('error', 'Sync failed. Your local save is safe.');
-  }
+    return merged;
+  });
 }
 
-async function flushSave() {
-  if (!fb || !status.user || syncing || !pendingSave) return;
-  const data = pendingSave;
-  pendingSave = null;
-  setPhase('saving');
-  try {
-    const save = normalizeSave({ ...data, updatedAt: Date.now() });
-    await fb.setDoc(fb.doc(fb.db, SAVE_COLLECTION, status.user.uid), {
-      record: save.record,
-      settings: save.settings,
-      updatedAt: save.updatedAt,
-      email: status.user.email || '',
-    });
-    if (!pendingSave) setPhase('synced');
-  } catch (err) {
-    if (!pendingSave) setPhase('error', 'Sync failed. Your local save is safe.');
+function scheduleSync() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(syncNow, 1000);
+}
+
+// One sync at a time. A change made while one runs stays pending and syncs afterwards.
+// A failed sync also stays pending, for the next change or reconnect.
+function syncNow(phase = 'saving') {
+  if (!fb || !status.user) return Promise.resolve();
+  if (inFlight) {
+    pending = true;
+    return inFlight;
   }
+  clearTimeout(saveTimer);
+  pending = false;
+  const { uid, email } = status.user;
+  setPhase(phase);
+  inFlight = (async () => {
+    let ok = false;
+    try {
+      const ref = fb.doc(fb.db, SAVE_COLLECTION, uid);
+      const merged = await mergeIntoCloud(fb, ref, handlers.getLocalSave(), email || '');
+      ok = true;
+      if (status.user?.uid === uid) {
+        // Merge again: settings may have changed while the transaction ran.
+        handlers.applySave(mergeSave(handlers.getLocalSave(), merged));
+        setPhase(pending ? 'saving' : 'synced');
+      }
+    } catch (err) {
+      pending = true;
+      if (status.user?.uid === uid) setPhase('error', 'Sync failed. Your local save is safe.');
+    }
+    inFlight = null;
+    if (pending && status.user && (ok || status.user.uid !== uid)) scheduleSync();
+  })();
+  return inFlight;
 }
 
 // Ask for a cloud save after a local change. Safe to call at any time.
-export function pushCloudSave(save) {
-  if (!fb || !status.user || syncing) return;
-  pendingSave = save;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushSave, 1000);
+export function pushCloudSave() {
+  if (!fb || !status.user) return;
+  pending = true;
   setPhase('saving');
+  scheduleSync();
 }
 
 // ---------------------------------------------------------------------------
@@ -196,18 +206,19 @@ export function initCloud(callbacks = {}) {
         signInWithPopup: authMod.signInWithPopup,
         signInWithRedirect: authMod.signInWithRedirect,
         signOut: authMod.signOut,
-        doc: storeMod.doc, getDoc: storeMod.getDoc, setDoc: storeMod.setDoc,
+        doc: storeMod.doc, runTransaction: storeMod.runTransaction,
       };
       authMod.onAuthStateChanged(auth, (user) => {
         status.user = user || null;
         if (user) {
-          syncFromCloud();
+          syncNow('syncing');
         } else {
           setPhase('signed-out');
         }
       });
       // Catch errors that come back from the redirect sign-in flow.
       authMod.getRedirectResult(auth).catch(handleAuthError);
+      window.addEventListener('online', () => { if (pending) syncNow(); });
       return true;
     } catch (err) {
       fb = null;
@@ -246,8 +257,9 @@ export async function signInWithGoogle() {
 
 export async function signOutCloud() {
   if (!fb || !status.user) return;
+  if (inFlight) await inFlight;
+  if (pending) await syncNow();
   clearTimeout(saveTimer);
-  if (pendingSave) await flushSave();
   try {
     await fb.signOut(fb.auth);
   } catch (err) {

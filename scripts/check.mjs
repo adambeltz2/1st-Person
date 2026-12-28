@@ -2,6 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
+import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -120,6 +121,24 @@ check('Start pauses', startBtn && startBtn.pause);
 const repeatA = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.A])], faceA.buttons);
 check('held button is not a new press', repeatA && !repeatA.jump && !repeatA.confirm);
 
+// --- Cloud save merging -------------------------------------------------------
+const save = (bestWave, volume, updatedAt) => ({ record: { bestWave }, settings: { volume, muted: false }, updatedAt });
+check('records keep the best of both', mergeSave(save(3, 0.5, 2), save(9, 0.2, 1)).record.bestWave === 9);
+check('newer cloud settings win', mergeSave(save(1, 0.7, 0), save(1, 0.2, 5)).settings.volume === 0.2);
+check('newer local settings win', mergeSave(save(1, 0, 9), save(1, 0.2, 5)).settings.volume === 0);
+
+// A transaction against a document another device has already improved.
+let stored = save(12, 0.4, 50);
+const fakeStore = {
+  runTransaction: (db, run) => run({
+    get: async () => ({ exists: () => true, data: () => stored }),
+    set: (ref, data) => { stored = data; },
+  }),
+};
+const synced = await mergeIntoCloud(fakeStore, {}, save(4, 0.9, 10));
+check('a sync never lowers a cloud record', stored.record.bestWave === 12 && synced.record.bestWave === 12);
+check('a sync keeps the newer settings and their time', stored.settings.volume === 0.4 && stored.updatedAt === 50);
+
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
 console.log('gamepad: stick, trigger, face buttons, shoulders and d-pad mapping checked');
@@ -127,4 +146,5 @@ if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
   process.exit(1);
 }
+console.log('cloud: record and settings merging checked');
 console.log('check passed');
