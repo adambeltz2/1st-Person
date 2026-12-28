@@ -3507,3 +3507,22 @@ kbd {
 }
 .daily-best { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
 .es-cell.seed b, .ps-cell.seed b { font-size: 14px; user-select: text; overflow-wrap: anywhere; }
+
+/* Ash Market stall screen. */
+.market-card { width: min(520px, 92vw); pointer-events: auto; }
+.market-items { display: grid; gap: 10px; margin: 14px 0 18px; }
+.market-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; text-align: left; justify-items: start; }
+.market-item .mi-desc { grid-column: 1; font-family: var(--font-ui); font-size: 12px; opacity: 0.8; }
+.market-item b { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; }
+
+/* Gear sets and the spare-gear bag in the field arsenal. */
+.gear-sets { margin: 8px 0 6px; }
+.bag-item { display: flex; flex-direction: column; gap: 6px; }
+.bag-actions { display: flex; gap: 8px; }
+.bag-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
+.lc-set { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: #ffd071; }
+#market.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+.market-card { height: auto; max-height: 92vh; overflow-y: auto; }
+/* Spares are compact so the guns below stay in view. */
+.gear-bag .lc-icon, .gear-bag .lc-foot { display: none; }
+.gear-bag .loot-card { min-height: 0; }

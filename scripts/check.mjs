@@ -1,10 +1,11 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
-import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
+import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
+import { marketStock } from '../src/market.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -78,7 +79,7 @@ for (const slot of GEAR_ORDER) {
   }
 }
 for (const def of GEAR_LEGENDARIES) {
-  const g = generateGear({ forceLegendary: true, slot: def.slot, level: 6 });
+  const g = generateGear({ key: def.key, forceLegendary: true, slot: def.slot, level: 6 });
   check('legendary gear rolls its slot item', g.rarity === 'legendary' && g.name === def.name && g.effect === def.effect, def.name);
   check('legendary gear has red text and a desc', !!g.redText && !!g.desc && !!g.legendary, def.name);
   check('legendary plating scales shield', def.slot !== 'plating' || g.stats.shield > 40, def.name);
@@ -158,6 +159,16 @@ const champions = new Set();
 for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));
 check('every champion variant appears', Object.keys(CHAMPIONS).every((k) => champions.has(k)));
 check('story champions stay the same', championFor(5, 1) === 'herald' && championFor(10, 2) === 'herald');
+
+check('market prices rise with depth', marketStock(8).every((item, i) => item.price > marketStock(1)[i].price));
+check('a discount lowers every price', marketStock(3, 0.3).every((item, i) => item.price < marketStock(3)[i].price));
+
+check('two of a set activate it', activeSets({ a: { set: 'ash' }, b: { set: 'ash' }, c: { set: 'bone' } }).join() === 'ash');
+check('one piece is not a set', activeSets({ a: { set: 'choir' }, b: null }).length === 0);
+for (let i = 0; i < 60; i++) {
+  const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
+  check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
+}
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);

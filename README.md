@@ -46,8 +46,11 @@ npm run dev -- --port 3000 --strictPort
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Herald of Ash. Clear it and the rune gate opens. Walk into the gate to go down. Depth 10 ends the story; endless floors continue after it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
-- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walk up to gear and press `E` to wear it; the old piece drops where the new one lay. Four legendary pieces carry red text and a real effect.
-- **Loot.** Enemies drop guns and gear. You carry four guns; press `E` near a drop to take or swap it. Health kits and ammo crates are picked up by walking over them.
+- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walk up to gear and press `E` to wear it; the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
+- **Loot.** Enemies drop guns and gear. You carry four guns; press `E` near a drop to take or swap it. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
+- **Trade.** A stall by the open gate sells healing, a gun, gear or extra clock time for credits.
+- **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
+- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, and effects and ambience volume.
 
 ### Controls
 
@@ -115,6 +118,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/render.js` | Shared toon materials and mesh helpers. |
 | `src/settings.js` | Player setting defaults and limits. |
 | `src/run.js` | Run seeds and the Daily Pit. |
+| `src/market.js` | Ash Market stock and prices. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |
 | `src/audio.js` | WebAudio sound engine. |
 | `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |

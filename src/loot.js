@@ -515,6 +515,26 @@ const GEAR_AFFIX_POOLS = {
   ],
 };
 
+// Themed sets: wear any two pieces from one set for its bonus.
+export const GEAR_SETS = {
+  ash: { name: 'Ash', stats: { clock: 3 } },
+  bone: { name: 'Bone', stats: { health: 20 } },
+  choir: { name: 'Choir', stats: { reload: 10 } },
+};
+export const SET_PIECES_NEEDED = 2;
+
+// The sets that are active for the gear being worn, as a list of set keys.
+export function activeSets(worn) {
+  const counts = {};
+  for (const g of Object.values(worn)) if (g?.set) counts[g.set] = (counts[g.set] || 0) + 1;
+  return Object.keys(counts).filter((key) => counts[key] >= SET_PIECES_NEEDED);
+}
+
+export function setText(key) {
+  const set = GEAR_SETS[key];
+  return `${set.name} set (2): ${Object.entries(set.stats).map(([k, v]) => gearStatText(k, v)).join(', ')}`;
+}
+
 // Legendary gear has a fixed personality and red text. "effect" keys are wired in main.js.
 export const GEAR_LEGENDARIES = [
   {
@@ -537,6 +557,26 @@ export const GEAR_LEGENDARIES = [
     redText: 'It keeps beating. Keep running.', desc: '+8 seconds on the Ash Clock. Each kill adds 0.6 seconds.',
     stats: { clock: 8, luck: 2 },
   },
+  {
+    key: 'thorns', slot: 'plating', name: 'Ribcage of Thorns', effect: 'thorns',
+    redText: 'Break me and bleed.', desc: 'When your shield breaks, a burst of bone hurts every enemy close by.',
+    stats: { shield: 48, health: 20 },
+  },
+  {
+    key: 'lastmile', slot: 'boots', name: 'Last Mile', effect: 'lastmile',
+    redText: 'Run like the gate is closing.', desc: '+25% speed while less than a third of the Ash Clock is left.',
+    stats: { move: 7, sprint: 8 },
+  },
+  {
+    key: 'gravemask', slot: 'mask', name: 'Grave Mask', effect: 'headreload',
+    redText: 'Look them in the eye.', desc: 'A headshot kill refills your magazine.',
+    stats: { reload: 14, luck: 1 },
+  },
+  {
+    key: 'toll', slot: 'sigil', name: 'Toll Keeper', effect: 'toll',
+    redText: 'Everyone pays. You pay less.', desc: 'The Ash Market charges 30% less and you earn 40% more credits.',
+    stats: { clock: 3, greed: 40 },
+  },
 ];
 
 let nextGearId = 1;
@@ -551,7 +591,8 @@ export function generateGear(options = {}) {
   let legendary = null;
   if (rarity === 'legendary') {
     const list = GEAR_LEGENDARIES.filter((l) => !options.slot || l.slot === options.slot);
-    legendary = pick(list.length ? list : GEAR_LEGENDARIES);
+    // `key` asks for one particular piece; otherwise any legendary for the slot.
+    legendary = list.find((l) => l.key === options.key) || pick(list.length ? list : GEAR_LEGENDARIES);
     slot = legendary.slot;
   }
   const info = GEAR_SLOTS[slot];
@@ -581,7 +622,11 @@ export function generateGear(options = {}) {
     }
   }
 
+  // Uncommon and better non-legendary pieces belong to a set.
+  const set = !legendary && rarity !== 'common' ? pick(Object.keys(GEAR_SETS)) : null;
+
   return {
+    set,
     id: `g${nextGearId++}`,
     kind: 'gear',
     slot,

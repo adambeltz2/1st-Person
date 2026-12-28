@@ -2,6 +2,14 @@
 
 Design reference for the 1.1.0 mechanic. Numbers here match the code at the time of writing. If you tune the code, update this file and `CHANGELOG.md`.
 
+## Ash Market
+
+A stall opens on every cleared floor. Each item sells once per floor. Prices are `base + per × depth` in `src/market.js`; Toll Keeper takes 30% off. Bottled Ash adds 15 seconds to the next floor only, outside the carry cap. The game is frozen while the market is open. These prices are first-pass numbers and need playtesting.
+
+## Gear sets and the gear bag
+
+Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload. Legendary and common gear have no set. The bag holds four spares, and spares can be worn only when no enemy is awake.
+
 ## Champion variants
 
 Depths 5 and 10 always use the original Herald. From depth 15 the floor seed picks one variant (`CHAMPIONS` in `src/dungeon.js`):
