@@ -12,7 +12,7 @@ Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn 
 
 ## Champion variants
 
-Depths 5 and 10 always use the original Herald. From depth 15 the floor seed picks one variant (`CHAMPIONS` in `src/dungeon.js`):
+Depths 5 and 10 fight the plain Bell Tyrant and Pulpit. From depth 15 the floor seed picks one variant (`CHAMPIONS` in `src/dungeon.js`):
 
 | Variant | Rule | Clock limit |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Three pillars:
 - **At 10 seconds left** the Last Bell banner shows once.
 - **At zero** the gate seals: `sealFloor()` ends the run with mode `sealed`, saves records, and shows the Gate Sealed screen. Buttons: Try Again (new run) and Return to Title. `Enter` / `R` restart, `Esc` returns to title.
 - The Rune Gate location is always drawn on the minimap (gold when open), so finding it costs seconds, not a run.
-- Champion floors end when the Herald dies, even if adds are alive; the clock stops there too, and a time cache is still placed.
+- Champion floors end when the champion dies, even if adds are alive; the clock stops there too, and a time cache is still placed.
 
 ## Limits
 
@@ -74,7 +74,7 @@ Example limits from real layouts (verified by `npm run check` and the test seeds
 | Arena, depth 2 (seed 3) | 10 enemies, 2 waves | 0:52 |
 | Arena, depth 3 (seed 1) | 12 enemies, 2 waves | 1:02 |
 | Arena, depth 4 (seed 2) | 14 enemies, 3 waves | 1:13 |
-| Champion, depth 5 (seed 12) | Herald + 6 adds | 1:18 |
+| Champion, depth 5 (seed 12) | Champion + 6 adds | 1:18 |
 | Arena, depth 8 (seed 6) | 22 enemies, 3 waves | 1:53 |
 | Champion, depth 10 (seed 1) | Herald + 8 adds | 2:08 |
 
