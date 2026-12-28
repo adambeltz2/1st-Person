@@ -8,7 +8,7 @@ export const SETTING_RANGES = {
   sensitivity: { def: 1, min: 0.2, max: 3 },
   fov: { def: 78, min: 65, max: 100 },
 };
-export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality'];
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'tutorialDone'];
 // Flags that start on for a new player. The rest start off.
 export const SETTING_FLAG_DEFAULTS = { grain: true };
 

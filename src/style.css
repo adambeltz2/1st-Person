@@ -1128,6 +1128,78 @@ body.no-grain .fx-grain {
   color: #ffd27a;
 }
 
+/* First-run tutorial tip on the HUD. It never takes mouse input. */
+.tutorial-card {
+  position: absolute;
+  left: 22px;
+  top: 128px;
+  width: min(330px, calc(100vw - 44px));
+  padding: 10px 14px 11px;
+  background: rgba(11, 8, 13, 0.92);
+  border: 2px solid var(--ink);
+  border-left: 4px solid var(--gold);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
+  text-align: left;
+}
+
+.tut-kicker {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+}
+
+.tut-title {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: #ffe3ab;
+}
+
+.tut-text {
+  margin: 5px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #eadbc5;
+}
+
+.tut-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.tut-keys:empty {
+  display: none;
+}
+
+.tut-keys kbd {
+  margin: 0;
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.tut-foot {
+  margin-top: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #b09d8b;
+}
+
+@media (max-width: 900px) {
+  .tutorial-card {
+    left: 16px;
+    top: 118px;
+    width: min(280px, calc(100vw - 32px));
+  }
+}
+
 /* The HUD hint flips to controller buttons while a gamepad is the active input. */
 .pad-mini {
   display: none;
