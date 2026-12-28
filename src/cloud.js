@@ -154,7 +154,9 @@ function handleAuthError(err) {
 // ---------------------------------------------------------------------------
 // Read, merge and write in one transaction, so a save from another device is never
 // overwritten. Returns the merged save.
-export function mergeIntoCloud(store, ref, localSave, email = '') {
+// The save document holds only the game's own fields. The account email is not stored;
+// the account bar reads it from Firebase Auth while signed in.
+export function mergeIntoCloud(store, ref, localSave) {
   return store.runTransaction(store.db, async (tx) => {
     const snap = await tx.get(ref);
     const merged = mergeSave(localSave, snap.exists() ? snap.data() : null);
@@ -163,7 +165,6 @@ export function mergeIntoCloud(store, ref, localSave, email = '') {
       daily: merged.daily,
       settings: merged.settings,
       updatedAt: merged.updatedAt,
-      email,
     });
     return merged;
   });
@@ -184,13 +185,13 @@ function syncNow(phase = 'saving') {
   }
   clearTimeout(saveTimer);
   pending = false;
-  const { uid, email } = status.user;
+  const { uid } = status.user;
   setPhase(phase);
   inFlight = (async () => {
     let ok = false;
     try {
       const ref = fb.doc(fb.db, SAVE_COLLECTION, uid);
-      const merged = await mergeIntoCloud(fb, ref, handlers.getLocalSave(), email || '');
+      const merged = await mergeIntoCloud(fb, ref, handlers.getLocalSave());
       ok = true;
       if (status.user?.uid === uid) {
         // Merge again: settings may have changed while the transaction ran.

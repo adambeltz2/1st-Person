@@ -15,7 +15,8 @@ One Firestore document per player: `players/{uid}`.
 | `settings` also holds | `ambience`, `effects`, `sensitivity`, `fov`, `invertY`, `reduceShake`, `reduceFlash`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
-| `email` | The signed-in account's email address. |
+
+The account email is **not** stored in the save document. The account bar reads it from Firebase Auth while signed in.
 
 Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`, `dust-and-bone-daily-v1`, `dust-and-bone-record-owner-v1` (the Google account uid that earned the local records).
 
@@ -41,6 +42,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 - **Cloud Firestore** stores the save document. Changes from another signed-in device arrive at the next sync: sign-in, page load or the next local save.
 - The Firebase SDK is split into lazy chunks by Vite and only loads when all four settings exist (`cloudReady` in `src/cloud.js`).
 - The Firebase web config is public in the client by design. Access control comes from `firestore.rules`, not from hiding the config.
+- **App Check** (considered, not enabled): it would need reCAPTCHA Enterprise or another provider plus client initialization, and it would reject requests from modified clients. Consider it before opening writes beyond each player's own document.
 - GitHub Pages only serves the static files. Firebase still handles sign-in and cloud saves; keep `VITE_FIREBASE_AUTH_DOMAIN` as `<project-id>.firebaseapp.com`.
 
 ## Setup
@@ -57,11 +59,53 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
    service cloud.firestore {
      match /databases/{database}/documents {
        match /players/{uid} {
-         allow read, write: if request.auth != null && request.auth.uid == uid;
+         function isOwner() { return request.auth != null && request.auth.uid == uid; }
+         function wholeNumber(v, lo, hi) { return v is int && v >= lo && v <= hi; }
+         function amount(v, lo, hi) { return (v is int || v is float) && v >= lo && v <= hi; }
+         function validRecord(r) {
+           return r is map
+             && r.keys().hasOnly(['bestWave', 'totalKills', 'legendaries'])
+             && wholeNumber(r.bestWave, 0, 9999)
+             && wholeNumber(r.totalKills, 0, 1000000000)
+             && wholeNumber(r.legendaries, 0, 1000000000);
+         }
+         function validDaily(d) {
+           return d == null || (
+             d is map
+             && d.keys().hasOnly(['date', 'depth', 'kills'])
+             && d.date is string
+             && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+             && wholeNumber(d.depth, 0, 9999)
+             && wholeNumber(d.kills, 0, 1000000000)
+           );
+         }
+         function validSettings(s) {
+           return s is map
+             && s.keys().hasOnly(['volume', 'ambience', 'effects', 'sensitivity', 'fov',
+               'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality'])
+             && amount(s.volume, 0, 1) && amount(s.ambience, 0, 1) && amount(s.effects, 0, 1)
+             && amount(s.sensitivity, 0.2, 3) && amount(s.fov, 65, 100)
+             && s.muted is bool && s.invertY is bool
+             && s.reduceShake is bool && s.reduceFlash is bool
+             && s.grain is bool && s.lowQuality is bool;
+         }
+         function validSave(d) {
+           return d.keys().hasOnly(['record', 'daily', 'settings', 'updatedAt'])
+             && d.keys().hasAll(['record', 'settings', 'updatedAt'])
+             && validRecord(d.record)
+             && validSettings(d.settings)
+             && (!('daily' in d) || validDaily(d.daily))
+             && amount(d.updatedAt, 0, 9007199254740991);
+         }
+         allow read: if isOwner();
+         allow create, update: if isOwner() && validSave(request.resource.data);
+         allow delete: if false;
        }
      }
    }
    ```
+
+   `firestore.rules` in the repo is the full, commented copy. It accepts only the save fields the game writes, with type and range checks, and refuses deletes.
 
 7. Set these environment variables:
 
@@ -116,6 +160,7 @@ With real values saved, verify in a browser:
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
 - Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
+- `firestore.rules` validates the save shape (2026-12-28). The new rules still have to be pasted into the Firebase console and sign-in retested (issue #52).
 
 ## Local emulators (dev server only)
 
