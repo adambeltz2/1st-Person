@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Keyboard or gamepad notice.** On phones and tablets the title screen now says the game needs a keyboard and mouse, or a gamepad. Touch controls are not built yet.
 - **Buffered clicks.** A click on a semi-automatic gun that lands just before the gun is ready waits a moment and fires as soon as it can, instead of being lost.
 - **Aim down sights.** Hold the right mouse button, or click the right stick, to zoom in and shoot straighter. Snipers get a scope. You walk slower while aiming.
 - **Powder Penitent.** A new enemy from depth 4 that runs at you with a powder keg and blows up. The keg also goes off when you kill it, so keep your distance.

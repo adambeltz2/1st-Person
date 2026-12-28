@@ -1862,6 +1862,20 @@ kbd {
   white-space: nowrap;
 }
 
+.touch-note {
+  width: fit-content;
+  max-width: 100%;
+  margin: 14px 0 0 6px;
+  padding: 8px 12px;
+  border-left: 3px solid #ffc24a;
+  background: rgba(8, 6, 11, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffe3a8;
+  text-shadow: 0 1px 0 #000;
+}
+
 .account-btn:disabled {
   opacity: 0.55;
   cursor: default;
