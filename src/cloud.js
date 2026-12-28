@@ -38,6 +38,17 @@ export function normalizeSave(save) {
   };
 }
 
+// Records belong to the Google account that earned them. A browser with no owner yet may
+// bring its guest records into the first account that signs in; after that, a different
+// account signing in on the same browser starts from its own cloud copy.
+export function recordIsForeign(ownerUid, accountUid) {
+  return !!(ownerUid && accountUid && ownerUid !== accountUid);
+}
+export function localRecordForAccount(save, ownerUid, accountUid) {
+  if (!recordIsForeign(ownerUid, accountUid)) return save;
+  return { ...save, record: { bestWave: 0, totalKills: 0, legendaries: 0 } };
+}
+
 // Merge a local save with a cloud save. Records keep the best of both, so
 // progress is never lost; settings come from whichever copy changed last.
 export function mergeSave(localSave, cloudSave) {
