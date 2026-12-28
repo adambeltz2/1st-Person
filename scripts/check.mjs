@@ -6,6 +6,7 @@ import { mergeSave, mergeIntoCloud, localRecordForAccount } from '../src/cloud.j
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
 import { marketStock } from '../src/market.js';
+import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 import * as THREE from 'three';
@@ -154,6 +155,13 @@ check('records from another account stay behind', localRecordForAccount(save(8, 
 check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
 check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
 check('a browser with no cloud user keeps its records', localRecordForAccount(save(8, 0.5, 1), 'acct-a', '').record.bestWave === 8);
+
+// Ground soot belongs to level geometry; creatures, hands, guns and loot turn it off.
+const levelMat = toonMaterial(0xffffff);
+const cleanMat = toonMaterial(0xffffff, { soot: false });
+check('level materials keep ground soot', levelMat.soot === true);
+check('creature, viewmodel and loot materials turn soot off', cleanMat.soot === false);
+check('cloning a material keeps its soot setting', levelMat.clone().soot === true && cleanMat.clone().soot === false);
 
 check('seeds ignore case and spaces', parseSeed('  Ash  Pit ').seed === parseSeed('ash pit').seed && parseSeed('  ') === null);
 check('number seeds are kept', parseSeed('12345').seed === 12345);
