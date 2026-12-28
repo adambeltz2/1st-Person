@@ -43,7 +43,7 @@ const els = {
   ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
-  crosshair: $('crosshair'), scope: $('scope'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
+  crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
@@ -207,6 +207,7 @@ const player = {
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
   aim: 0, // 0 = from the hip, 1 = down the sights
   meleeCooldown: 0,
+  bombCooldown: 0,
   lastHurt: -20, shieldRecharging: false, swapTimer: 0,
 };
 const input = {
@@ -1491,26 +1492,86 @@ function igniteBarrels(x, z, radius) {
   }
 }
 
+// One explosion: sparks, chain reactions, then damage to whatever is in reach.
+function detonate(x, z, enemyDamage, selfDamage) {
+  const point = new THREE.Vector3(x, 0.9, z);
+  const at = { x, z };
+  audio.explosion();
+  shake = Math.max(shake, 0.5);
+  sparks.burst(point, '#ffb03a', 60, { speedMin: 4, speedMax: 13, lifeMin: 0.3, lifeMax: 0.8, gravity: -6 });
+  dust.burst(point, '#3a2420', 26, { speedMin: 2, speedMax: 6, lifeMin: 0.6, lifeMax: 1.3, gravity: 0, up: 1.6 });
+  igniteBarrels(x, z, BARREL_RADIUS);
+  const scale = enemyScaling(Math.max(1, state.wave));
+  for (const e of [...enemies]) {
+    if (e.dead || e.spawning) continue;
+    const share = blastShare(at, e.x, e.z, BARREL_RADIUS + e.radius);
+    if (share) applyDamage(e, enemyDamage * scale.hp * share, { element: 'fire', hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+  }
+  const share = blastShare(at, player.pos.x, player.pos.z, BARREL_RADIUS);
+  if (share) damagePlayer(selfDamage * scale.dmg * share, x, z);
+}
+
 function explodeBarrel(barrel) {
   if (barrel.exploded) return;
   barrel.exploded = true;
   world.removeExplosive(barrel);
   refreshWorldHitMeshes();
   rebuildRayTargets();
-  const point = new THREE.Vector3(barrel.x, 0.9, barrel.z);
-  audio.explosion();
-  shake = Math.max(shake, 0.5);
-  sparks.burst(point, '#ffb03a', 60, { speedMin: 4, speedMax: 13, lifeMin: 0.3, lifeMax: 0.8, gravity: -6 });
-  dust.burst(point, '#3a2420', 26, { speedMin: 2, speedMax: 6, lifeMin: 0.6, lifeMax: 1.3, gravity: 0, up: 1.6 });
-  igniteBarrels(barrel.x, barrel.z, BARREL_RADIUS);
-  const scale = enemyScaling(Math.max(1, state.wave));
-  for (const e of [...enemies]) {
-    if (e.dead || e.spawning) continue;
-    const share = blastShare(barrel, e.x, e.z, BARREL_RADIUS + e.radius);
-    if (share) applyDamage(e, BARREL_DAMAGE * scale.hp * share, { element: 'fire', hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+  detonate(barrel.x, barrel.z, BARREL_DAMAGE, BARREL_SELF_DAMAGE);
+}
+
+// --- Thrown bomb -------------------------------------------------------------
+const BOMB_COOLDOWN = 9;
+const BOMB_FUSE = 1.5;
+const BOMB_DAMAGE = 90; // at depth 1; grows with enemy health
+const BOMB_SELF_DAMAGE = 24;
+const bombs = [];
+const bombGeo = new THREE.SphereGeometry(0.17, 14, 10);
+const bombBandGeo = new THREE.TorusGeometry(0.175, 0.035, 6, 18);
+const bombMat = new THREE.MeshBasicMaterial({ color: 0x241820 });
+const bombBandMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
+
+function throwBomb() {
+  if (state.mode !== 'playing' || player.bombCooldown > 0) return;
+  player.bombCooldown = BOMB_COOLDOWN;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const mesh = new THREE.Mesh(bombGeo, bombMat);
+  mesh.add(new THREE.Mesh(bombBandGeo, bombBandMat));
+  mesh.position.set(player.pos.x + dir.x * 0.6, player.pos.y + 1.45, player.pos.z + dir.z * 0.6);
+  // Start on the player's side of any wall they are pressed against.
+  if (wallBetween(player.pos.x, player.pos.z, mesh.position.x, mesh.position.z)) mesh.position.set(player.pos.x, mesh.position.y, player.pos.z);
+  scene.add(mesh);
+  bombs.push({ mesh, vel: new THREE.Vector3(dir.x * 15, dir.y * 15 + 3.5, dir.z * 15), fuse: BOMB_FUSE });
+  audio.swing();
+}
+
+function updateBombs(dt) {
+  for (let i = bombs.length - 1; i >= 0; i--) {
+    const bomb = bombs[i];
+    const p = bomb.mesh.position, v = bomb.vel;
+    bomb.fuse -= dt;
+    v.y -= 17 * dt;
+    // Bounce off walls one axis at a time, and roll to a stop on the floor.
+    const nx = p.x + v.x * dt, nz = p.z + v.z * dt;
+    if (wallBetween(p.x, p.z, nx, p.z)) v.x *= -0.4; else p.x = nx;
+    if (wallBetween(p.x, p.z, p.x, nz)) v.z *= -0.4; else p.z = nz;
+    p.y += v.y * dt;
+    if (p.y < 0.17) { p.y = 0.17; v.y *= -0.35; v.x *= 0.7; v.z *= 0.7; }
+    bomb.mesh.rotation.x += dt * 9;
+    const struck = enemies.some((e) => !e.dead && !e.spawning && p.y < e.height && Math.hypot(e.x - p.x, e.z - p.z) < e.radius + 0.2);
+    if (bomb.fuse > 0 && !struck) continue;
+    scene.remove(bomb.mesh);
+    bombs.splice(i, 1);
+    detonate(p.x, p.z, BOMB_DAMAGE, BOMB_SELF_DAMAGE);
+    if (state.mode !== 'playing') return;
   }
-  const share = blastShare(barrel, player.pos.x, player.pos.z, BARREL_RADIUS);
-  if (share) damagePlayer(BARREL_SELF_DAMAGE * scale.dmg * share, barrel.x, barrel.z);
+}
+
+function clearBombs() {
+  for (const bomb of bombs) scene.remove(bomb.mesh);
+  bombs.length = 0;
+  player.bombCooldown = 0;
 }
 
 function updateBarrels() {
@@ -2365,6 +2426,7 @@ function cancelReload() {
 function updateWeapon(dt, t) {
   player.fireCooldown = Math.max(0, player.fireCooldown - dt);
   player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
+  player.bombCooldown = Math.max(0, player.bombCooldown - dt);
   if (player.swapTimer > 0) player.swapTimer -= dt;
   // A click that captures the mouse or leaves a menu must not fire a round.
   if (state.time < (state.fireGuardUntil || 0)) { input.fireJustPressed = false; return; }
@@ -3234,6 +3296,7 @@ function clearFloorEntities() {
   pickups.length = 0;
   for (const b of bolts) scene.remove(b.group);
   bolts.length = 0;
+  clearBombs();
   clearTracers();
   sparks.reset();
   dust.reset();
@@ -3847,6 +3910,11 @@ function updateHudDynamic(dt) {
   const w = activeWeapon();
   const gap = w ? clamp(5 + w.stats.spread * 560 + player.bloom * w.stats.spread * 560 * 0.9 + (player.sprinting ? 4 : 0), 4, 34) * THREE.MathUtils.lerp(1, aimStats().spread, player.aim) : 8;
   els.crosshair.style.setProperty('--gap', `${gap.toFixed(1)}px`);
+  const bombText = player.bombCooldown > 0 ? `BOMB ${Math.ceil(player.bombCooldown)}s` : 'BOMB READY';
+  if (els.bomb.textContent !== bombText) {
+    els.bomb.textContent = bombText;
+    els.bomb.classList.toggle('ready', player.bombCooldown <= 0);
+  }
   if (player.reloading) {
     els.reloadIndicator.classList.remove('hidden');
     els.reloadFill.style.width = `${clamp((player.reloadTimer / Math.max(0.01, player.reloadTotal)) * 100, 0, 100)}%`;
@@ -3918,6 +3986,8 @@ function updatePlaying(dt, t) {
   updateBolts(dt);
   if (state.mode !== 'playing') return;
   updateBarrels();
+  if (state.mode !== 'playing') return;
+  updateBombs(dt);
   if (state.mode !== 'playing') return;
   updatePickups(dt, t);
   shake = damp(shake, 0, 10, dt);
@@ -4234,6 +4304,7 @@ function handlePadInput(dt, pad) {
     if (pad.lookX) player.yaw -= pad.lookX * 2.7 * look;
     if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
     if (pad.melee) meleeStrike();
+    if (pad.bomb) throwBomb();
     if (pad.next) cycleWeapon(1);
     if (pad.prev) cycleWeapon(-1);
     if (pad.interact) tryInteract();
@@ -4479,6 +4550,7 @@ function onKeyDown(e) {
     if (code === 'KeyR') { e.preventDefault(); if (!e.repeat) startReload(); return; }
     if (code === 'KeyE') { e.preventDefault(); if (!e.repeat) tryInteract(); return; }
     if (code === 'KeyV') { e.preventDefault(); if (!e.repeat) meleeStrike(); return; }
+    if (code === 'KeyG') { e.preventDefault(); if (!e.repeat) throwBomb(); return; }
     if (code.startsWith('Digit')) {
       const n = Number(code.slice(5));
       if (n >= 1 && n <= 4 && !e.repeat) switchWeapon(n - 1);
@@ -4672,7 +4744,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
-  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
+  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
