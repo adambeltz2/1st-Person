@@ -1444,7 +1444,7 @@ function meleeStrike() {
   if (state.mode !== 'playing' || player.meleeCooldown > 0) return;
   player.meleeCooldown = MELEE_COOLDOWN;
   vm.strike = MELEE_SWING;
-  audio.swing();
+  audio.strike();
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   const damage = MELEE_DAMAGE * enemyScaling(Math.max(1, state.wave)).hp;
   let landed = false, killed = false;
@@ -1547,7 +1547,7 @@ function throwBomb() {
   if (wallBetween(player.pos.x, player.pos.z, mesh.position.x, mesh.position.z)) mesh.position.set(player.pos.x, mesh.position.y, player.pos.z);
   scene.add(mesh);
   bombs.push({ mesh, vel: new THREE.Vector3(dir.x * 15, dir.y * 15 + 3.5, dir.z * 15), fuse: BOMB_FUSE });
-  audio.swing();
+  audio.strike();
 }
 
 function updateBombs(dt) {
@@ -1852,8 +1852,15 @@ function killEnemy(enemy, opts = {}) {
   dust.burst(p, '#3a2a36', 16, { speedMin: 1, speedMax: 3, lifeMin: 0.5, lifeMax: 0.95, gravity: -0.2, up: 0.9 });
   spawnDrops(enemy);
   rebuildRayTargets();
+  // A Penitent's keg goes off however it dies.
+  if (enemy.kind === 'bomber') detonate(enemy.x, enemy.z, BOMBER_BLAST, enemy.info.damage * (enemy.dmgMul / enemyScaling(Math.max(1, state.wave)).dmg));
   maybeEndFloor();
 }
+
+// Powder Penitent: how close it gets before lighting up, and how long you have.
+const BOMBER_TRIGGER = 2.8;
+const BOMBER_FUSE = 0.9;
+const BOMBER_BLAST = 60; // to other enemies at depth 1
 
 // --- Enemy AI --------------------------------------------------------------
 function startEnemyAttack(e, type, duration, strikeAt, radius, cooldown) {
@@ -1987,7 +1994,18 @@ function updateEnemies(dt, t) {
     let moveX = 0, moveZ = 0, moveSpeed = 0;
     let attackT = null;
 
-    if (e.attacking && e.attack) {
+    if (e.kind === 'bomber') {
+      if (e.lit === undefined && dist <= BOMBER_TRIGGER && e.hasLOS) e.lit = state.time + BOMBER_FUSE;
+      if (e.lit === undefined) {
+        moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
+      } else {
+        // Planted and blinking: the warning to run, or to shoot it from range.
+        e.flash = Math.sin(state.time * 38) > 0 ? 0.9 : 0;
+        setEnemyFlash(e.model, e.flash);
+        if (state.time >= (e.beepAt || 0)) { e.beepAt = state.time + 0.16; audio.fuse(); }
+        if (state.time >= e.lit) { killEnemy(e, {}); continue; }
+      }
+    } else if (e.attacking && e.attack) {
       const a = e.attack;
       a.t += dt / a.duration;
       attackT = Math.min(1, a.t);
@@ -2088,7 +2106,7 @@ function updateEnemies(dt, t) {
     } else {
       e.moveAmt = damp(e.moveAmt, 0, 10, dt);
     }
-    animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil });
+    animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined });
     e.group.position.set(e.x, 0, e.z);
   }
   for (let i = enemies.length - 1; i >= 0; i--) {

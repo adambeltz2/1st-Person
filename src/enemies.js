@@ -18,6 +18,10 @@ export const ENEMY_INFO = {
     label: 'Bone Husk', hp: 310, speed: 2.05, damage: 26, radius: 0.95, height: 2.85,
     xp: 52, credits: [30, 62], lootChance: 0.82, lootLuck: 2.2, scale: 1.0,
   },
+  bomber: {
+    label: 'Powder Penitent', hp: 46, speed: 5.3, damage: 28, radius: 0.55, height: 2.2,
+    xp: 22, credits: [12, 26], lootChance: 0.3, lootLuck: 0.5, scale: 1.0,
+  },
   herald: {
     label: 'Herald of Ash', hp: 1350, speed: 2.45, damage: 14, radius: 1.25, height: 3.95,
     xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.0, boss: true,
@@ -644,7 +648,7 @@ function buildModel(kind) {
       parts.armBase[side < 0 ? 'L' : 'R'] = -0.35;
       parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.12;
     }
-  } else {
+  } else if (kind === 'herald') {
     // ------------------------------------------------------------------
     // Herald of Ash: the boss. Layered crimson robes, a sculpted cuirass with
     // gold ribs, a burning core in a gold cage, crowned antlered helm with a
@@ -916,6 +920,69 @@ function buildModel(kind) {
     group.scale.setScalar(1.3);
   }
 
+  if (kind === 'bomber') {
+    // ------------------------------------------------------------------
+    // Powder Penitent: a thin, bent runner under an oversized powder keg.
+    // Red and yellow like the explosive barrels, with a lit fuse on top.
+    // ------------------------------------------------------------------
+    const skin = toon(0x8a6450);
+    const rags = toon(0x4a3a30);
+    const dark = toon(0x1f1a22);
+    const iron = toon(0x4b454e);
+    const keg = toon(0xc4231c);
+    const band = toon(0xf0b21e);
+    const bone = toon(0xdccaa9);
+    const eyeMat = ember(0xffd23a);
+
+    for (const side of [-1, 1]) {
+      const leg = pivot(group, side * 0.17, 0.98, 0);
+      LATHE(leg, [[0.07, -0.46], [0.1, -0.3], [0.11, -0.1], [0.09, -0.03]], rags, [0, 0, 0]);
+      SPH(leg, 0.085, skin, [0, -0.48, 0.03]);
+      LATHE(leg, [[0.055, -0.86], [0.07, -0.76], [0.082, -0.62], [0.07, -0.5]], skin, [0, 0, 0]);
+      TOR(leg, 0.075, 0.018, rags, [0, -0.72, 0], { rot: [Math.PI / 2, 0, 0] });
+      RB(leg, 0.16, 0.11, 0.32, 0.05, dark, [0, -0.91, 0.08]);
+      parts[side < 0 ? 'legL' : 'legR'] = leg;
+    }
+
+    const body = pivot(group, 0, 0.98, 0);
+    parts.body = body;
+    parts.bodyBaseY = 0.98;
+    SPH(body, 0.19, rags, [0, 0.02, 0], { scale: [1.1, 0.75, 0.9] });
+    LATHE(body, [[0.15, 0.06], [0.17, 0.22], [0.23, 0.42], [0.2, 0.56], [0.1, 0.62]], skin, [0, 0, 0.04], { scale: [1, 1, 0.8] });
+    TOR(body, 0.21, 0.035, dark, [0, 0.36, 0.05], { rot: [0.1, 0, 0.6], scale: [1.05, 1.15, 0.85] });
+    TOR(body, 0.21, 0.035, dark, [0, 0.36, 0.05], { rot: [0.1, 0, -0.6], scale: [1.05, 1.15, 0.85] });
+
+    // The keg rides high on the back and shows above the head from the front.
+    LATHE(body, [[0.001, 0.02], [0.3, 0.06], [0.4, 0.3], [0.42, 0.5], [0.4, 0.72], [0.3, 0.96], [0.001, 1.0]], keg, [0, 0.12, -0.38], { segments: 20 });
+    for (const y of [0.36, 0.62, 0.88]) TOR(body, y === 0.62 ? 0.425 : 0.38, 0.045, y === 0.62 ? iron : band, [0, y, -0.38], { rot: [Math.PI / 2, 0, 0], tubularSegments: 24 });
+    TUBE(body, [[0, 1.1, -0.38], [0.04, 1.22, -0.34], [0.12, 1.28, -0.3], [0.18, 1.25, -0.24]], 0.028, dark);
+    const spark = pivot(body, 0.19, 1.25, -0.23);
+    GEM(spark, 0.085, eyeMat, [0, 0, 0]);
+    parts.core = spark;
+
+    const head = pivot(body, 0, 0.7, 0.12);
+    parts.head = head;
+    SPH(head, 0.17, skin, [0, 0.04, 0], { scale: [0.95, 1.05, 1.0] });
+    RB(head, 0.29, 0.07, 0.29, 0.03, rags, [0, 0.11, -0.01]);
+    for (const side of [-1, 1]) GEM(head, 0.035, eyeMat, [side * 0.06, 0.04, 0.165], { scale: [1.2, 0.9, 0.5] });
+    for (let i = 0; i < 4; i++) RB(head, 0.028, 0.055, 0.03, 0.01, bone, [-0.054 + i * 0.036, -0.065, 0.15]);
+
+    for (const side of [-1, 1]) {
+      const arm = pivot(body, side * 0.27, 0.52, 0.05);
+      arm.rotation.x = -0.5;
+      arm.rotation.z = side * 0.22;
+      SPH(arm, 0.085, skin, [0, -0.01, 0]);
+      LATHE(arm, [[0.05, -0.3], [0.062, -0.2], [0.072, -0.05]], skin, [0, 0, 0]);
+      SPH(arm, 0.062, rags, [0, -0.31, 0.01]);
+      LATHE(arm, [[0.045, -0.56], [0.06, -0.46], [0.056, -0.33]], skin, [0, 0, 0.02]);
+      TOR(arm, 0.06, 0.02, iron, [0, -0.5, 0.02], { rot: [Math.PI / 2, 0, 0] });
+      SPH(arm, 0.07, skin, [0, -0.61, 0.03]);
+      parts[side < 0 ? 'armL' : 'armR'] = arm;
+      parts.armBase[side < 0 ? 'L' : 'R'] = -0.5;
+      parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.22;
+    }
+  }
+
   const model = { group, parts, flashMats, kind, height: ENEMY_INFO[kind].height };
   // Mark the head subtree so hitscan can detect headshots.
   const headMeshes = new Set();
@@ -1060,12 +1127,17 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const float = kind === 'herald' ? Math.sin(time * 1.9 + phase) * 0.035 : 0;
   p.body.position.y = p.bodyBaseY + bob + float;
 
-  let lean = kind === 'stalker' ? 0.08 + move * 0.14 : kind === 'choirman' ? 0.04 + move * 0.06 : kind === 'herald' ? 0.03 : 0.06 + move * 0.08;
+  let lean = kind === 'bomber' ? 0.14 + move * 0.16 : kind === 'stalker' ? 0.08 + move * 0.14 : kind === 'choirman' ? 0.04 + move * 0.06 : kind === 'herald' ? 0.03 : 0.06 + move * 0.08;
   const t = opts.attackT;
   let armLTarget = p.armBase.L ?? 0;
   let armRTarget = p.armBase.R ?? 0;
 
-  if (kind === 'stalker' || kind === 'husk') {
+  if (kind === 'bomber') {
+    armLTarget += Math.sin(time * strideFreq + phase) * 0.4 * move;
+    armRTarget -= Math.sin(time * strideFreq + phase) * 0.4 * move;
+    // The fuse spark flickers, and swells once it is lit.
+    if (p.core) p.core.scale.setScalar(1 + Math.sin(time * (opts.lit ? 46 : 14) + phase) * 0.3 + (opts.lit ? 1.1 : 0));
+  } else if (kind === 'stalker' || kind === 'husk') {
     armLTarget += Math.sin(time * strideFreq + phase) * 0.26 * move;
     armRTarget -= Math.sin(time * strideFreq + phase) * 0.26 * move;
     if (t !== undefined && t !== null) {
