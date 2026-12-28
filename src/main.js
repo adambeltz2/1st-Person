@@ -3934,7 +3934,10 @@ function movePadFocus(dx, dy) {
   const cur = document.activeElement;
   if (!list.includes(cur)) { ensurePadFocus(); return; }
   if (cur.matches('input[type="range"]') && dx !== 0) {
-    cur.value = String(clamp(Number(cur.value) + dx * 5, 0, 100));
+    // Use the slider's own limits: Aim Speed runs 20..300, while volume stops at 100.
+    const min = Number(cur.min) || 0;
+    const max = Number(cur.max) || 100;
+    cur.value = String(clamp(Number(cur.value) + dx * 5, min, max));
     cur.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
