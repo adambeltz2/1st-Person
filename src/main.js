@@ -3169,10 +3169,14 @@ function enterPrep() {
   const room = layout.rooms[0];
   // Targets down the right side, near to far.
   for (const z of [room.cz + 3, room.cz - 2.5, room.cz - 8]) spawnDummy(room.cx + 6.5, z);
-  // Loot carried from the floor, laid out on the left.
+  // Loot carried from the floor, laid out in rows on the left. When there are more
+  // than six rows, the rows squeeze together instead of putting two items on one spot.
+  const cols = 3;
+  const rows = Math.max(1, Math.ceil(loot.length / cols));
+  const stepZ = Math.min(2.4, 11.5 / Math.max(1, rows - 1));
   loot.forEach((item, i) => {
-    const x = room.minX + 2.2 + (i % 3) * 2.4;
-    const z = room.cz - 7 + (Math.floor(i / 3) % 6) * 2.4;
+    const x = room.minX + 2.2 + (i % cols) * 2.4;
+    const z = room.cz - 7 + Math.floor(i / cols) * stepZ;
     if (item.weapon) spawnWeaponPickup(item.weapon, x, z, { arc: false, silent: true, manual: item.manual });
     else spawnGearPickup(item.gear, x, z, { arc: false, silent: true, manual: item.manual });
   });

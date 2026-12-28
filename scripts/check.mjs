@@ -173,6 +173,12 @@ for (let i = 0; i < 60; i++) {
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
 }
 
+const prep = generateLayout({ depth: 3, seed: 1, prep: true });
+const prepRoom = prep.rooms[0];
+const inPrepRoom = (q) => q.x > prepRoom.minX && q.x < prepRoom.maxX && q.z > prepRoom.minZ && q.z < prepRoom.maxZ;
+check('prep room has no enemies or clock', prep.kind === 'prep' && prep.spawns.length === 0 && !prep.waves && prep.rooms.length === 1 && prep.clockLimit === 0);
+check('prep room gate and entry are inside the room', inPrepRoom(prep.portal) && inPrepRoom(prep.entry));
+
 const dot = { time: 0, dps: 0, weapon: null };
 const strongGun = { name: 'strong' };
 const weakGun = { name: 'weak' };
