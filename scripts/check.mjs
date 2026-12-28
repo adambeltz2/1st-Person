@@ -4,7 +4,7 @@ import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clock
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
-import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS } from '../src/run.js';
+import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
@@ -123,6 +123,9 @@ const bumper = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.LB])], []);
 check('LB strikes and keeps the gun', bumper && bumper.melee && !bumper.prev && !bumper.next);
 const throwPad = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.RB])], []);
 check('RB throws and keeps the gun', throwPad && throwPad.bomb && !throwPad.next);
+const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
+check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);
+check('run summary has no email', !summary.includes('@'));
 const faceX = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.X])], []);
 check('X reloads', faceX && faceX.reload);
 const viewBtn = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.BACK])], []);
