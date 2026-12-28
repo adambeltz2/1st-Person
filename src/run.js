@@ -35,3 +35,11 @@ export function betterDaily(best, result) {
   if (result.depth !== best.depth) return result.depth > best.depth ? result : best;
   return result.kills > best.kills ? result : best;
 }
+
+// Fast clicking on a semi-automatic gun: a click that lands just before the gun is
+// ready waits this long for the next shot instead of being thrown away.
+export const FIRE_BUFFER_MS = 120;
+export function bufferedClick(now, clickAt, justPressed) {
+  if (justPressed) return true;
+  return clickAt >= 0 && now >= clickAt && now - clickAt <= FIRE_BUFFER_MS;
+}
