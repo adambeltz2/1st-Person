@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
 ### Added
 
 - **Graphics and comfort options.** The pause screen has a **GRAIN & HATCHING** toggle, and a **LOW QUALITY** preset that turns off ink lines, bloom and grain and caps the resolution at normal pixels. The game also honors the system "reduce motion" setting by turning off pulses, blinks and slide animations.
