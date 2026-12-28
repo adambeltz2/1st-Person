@@ -47,7 +47,7 @@ For gameplay changes, also play one short run in the browser:
 2. Open the Field Arsenal (`TAB`) and check the worn gear row.
 3. Clear a floor and check the gate note and Ash Clock grade.
 4. Let a floor's clock run out (or use the debug helper below) and check the Gate Sealed screen, then Try Again.
-5. On a cleared floor, open the Ash Market (`E` at the stall), buy something and leave.
+5. Take the gold gate to the prep room: shoot a target, open the bench and the Ash Market (`E`), then take its gate down.
 6. Swap a spare from the gear bag in the Field Arsenal with no enemy awake.
 7. Change a comfort setting on the pause screen, reload, and check it stayed.
 8. Type a seed, start a run, restart it, and check the floor is the same.

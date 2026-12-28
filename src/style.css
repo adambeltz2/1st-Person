@@ -3532,14 +3532,3 @@ kbd {
 /* Spares are compact so the guns below stay in view. */
 .gear-bag .lc-icon, .gear-bag .lc-foot { display: none; }
 .gear-bag .loot-card { min-height: 0; }
-
-/* The Armory's way forward stays on screen however much gear is listed. */
-#inventory.armory .arsenal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  padding: 10px 0;
-  background: #140f16;
-  border-top: 2px solid #000;
-}
-

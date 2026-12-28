@@ -153,6 +153,8 @@ const state = {
   seed: { seed: 0, label: '', kind: 'random' },
   waveInProgress: false,
   floorCleared: false,
+  prep: false,
+  lentAmmo: new Map(),
   gateOpen: false,
   layout: null,
   floorSpawns: [],
@@ -841,14 +843,14 @@ function spawnPickup(kind, x, z, opts = {}) {
 
 // --- The Ash Market --------------------------------------------------------
 // A stall opens near the rune gate once a floor is cleared. Using it is optional.
-function spawnMarketStall(layout) {
+function spawnMarketStall(layout, spot) {
   const portal = layout.portal;
   const spots = [
     [portal.x - portal.dx * 1.4 + portal.dz * 3.0, portal.z - portal.dz * 1.4 - portal.dx * 3.0],
     [portal.x - portal.dx * 3.4 + portal.dz * 2.0, portal.z - portal.dz * 3.4 - portal.dx * 2.0],
     [layout.exit.x - 2.4, layout.exit.z],
   ];
-  const [x, z] = spots.find(([sx, sz]) => layout.floorAt(...layout.cellOf(sx, sz))) || spots[2];
+  const [x, z] = spot || spots.find(([sx, sz]) => layout.floorAt(...layout.cellOf(sx, sz))) || spots[2];
   const group = new THREE.Group();
   const wood = toonMaterial(0x6b422c), cloth = toonMaterial(0x8e2430), gold = toonMaterial(0xd9a43c);
   group.add(boxMesh(1.7, 0.85, 0.7, wood, { pos: [0, 0.43, 0], ink: 1.05, castShadow: true }));
@@ -970,6 +972,12 @@ function updateInteractPrompt(nearest) {
     els.interactPrompt.classList.remove('hidden');
     return;
   }
+  if (nearest.kind === 'bench') {
+    els.interactPrompt.style.setProperty('--rc', '#ffc24a');
+    els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>';
+    els.interactPrompt.classList.remove('hidden');
+    return;
+  }
   if (nearest.kind === 'gear') {
     const g = nearest.gear;
     const grc = rarityOf(g);
@@ -995,7 +1003,7 @@ function updatePickups(dt, t) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
     p.age += dt;
-    if (p.kind === 'market') {
+    if (p.kind === 'market' || p.kind === 'bench') {
       const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
       if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
       continue;
@@ -1064,6 +1072,7 @@ function tryInteract() {
   if (p.kind === 'weapon') pickupWeapon(p);
   else if (p.kind === 'gear') pickupGear(p);
   else if (p.kind === 'market') openMarket(p);
+  else if (p.kind === 'bench') openInventory('manage');
   else collectPickup(p);
 }
 
@@ -1170,6 +1179,7 @@ function summonAdds(e) {
 
 // Take damage off an enemy: ward first, then health. Returns the health actually lost.
 function damageHealth(e, amount, weapon, element) {
+  if (e.dummy) return amount; // targets never lose health, so nothing feeds lifesteal
   let dmg = amount;
   if (e.ward > 0) {
     const power = element === 'shock' ? 2 : 1;
@@ -1415,7 +1425,7 @@ function applyDamage(enemy, amount, opts = {}) {
   enemy.flash = 1;
   enemy.barVisibleTimer = 4.5;
   enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
-  state.run.damageDealt += dmg;
+  if (!enemy.dummy) state.run.damageDealt += dmg;
 
   if (enemy.kind === 'herald' && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.35) {
     enemy.enraged = true;
@@ -1456,7 +1466,7 @@ function tickStatuses(enemy, dt) {
       const dmg = Math.max(1, Math.round(s.dps * 0.5));
       damageHealth(enemy, dmg, s.weapon, key);
       enemy.flash = Math.max(enemy.flash, 0.35);
-      state.run.damageDealt += dmg;
+      if (!enemy.dummy) state.run.damageDealt += dmg;
       if (state.mode === 'playing') {
         tmpV1.set(enemy.x + randRange(-0.3, 0.3), Math.min(enemy.height * 0.66, 1.7), enemy.z + randRange(-0.25, 0.25));
         spawnFloater(tmpV1, dmg, key === 'burn' ? 'fire' : 'corrode');
@@ -1736,6 +1746,13 @@ function updateEnemies(dt, t) {
     e.losTimer -= dt;
     tickStatuses(e, dt);
     if (e.dead) continue;
+    if (e.dummy) {
+      e.staggerT = Math.max(0, e.staggerT - dt * 2);
+      e.group.rotation.y = Math.atan2(player.pos.x - e.x, player.pos.z - e.z);
+      animateEnemy(e.model, dt, t, { move: 0, phase: e.phase, stagger: e.staggerT });
+      e.group.position.set(e.x, 0, e.z);
+      continue;
+    }
 
     const info = e.info;
     const dx = player.pos.x - e.x, dz = player.pos.z - e.z;
@@ -2253,6 +2270,7 @@ function pickupWeapon(pickup) {
   if (free !== -1) {
     removePickupAt(pickup);
     player.weapons[free] = w;
+    lendAmmo(w);
     equipWeapon(free, false);
     onWeaponPicked(w);
     state.promptKey = '';
@@ -2558,7 +2576,6 @@ function openInventory(mode = 'manage', pickup = null) {
 
 function closeInventory() {
   if (state.mode !== 'inventory') return;
-  if (state.inventoryMode === 'armory') state.gateDeclined = true;
   state.inventoryMode = 'manage';
   state.pendingDrop = null;
   state.promptKey = '';
@@ -2583,14 +2600,9 @@ function renderInventory() {
   const incoming = isSwap ? state.pendingDrop.weapon : null;
   if (isSwap && !player.weapons[state.selectedSlot]) state.selectedSlot = player.slot;
   const selected = state.selectedSlot;
-  const isArmory = state.inventoryMode === 'armory';
-  els.inventory.classList.toggle('armory', isArmory);
-  const left = isArmory ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').length : 0;
-  els.invKicker.textContent = isArmory ? `DEPTH ${state.wave} CLEARED · THE CLOCK IS STOPPED` : isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
-  els.invTitle.textContent = isArmory ? 'ARMORY' : isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
-  els.invSub.textContent = isArmory
-    ? `Check your guns and gear before depth ${state.wave + 1}. ${left ? `${left} ${left === 1 ? 'piece' : 'pieces'} of loot still on this floor will be left behind.` : 'Nothing is left to collect here.'}`
-    : isSwap
+  els.invKicker.textContent = isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
+  els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
+  els.invSub.textContent = isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
     : 'Click a gun to inspect and equip it. Your worn gear is shown above. Press E on new gear to wear it; the old piece goes in your gear bag.';
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
@@ -2618,10 +2630,7 @@ function renderInventory() {
     const selW = player.weapons[selected];
     const isActive = selected === player.slot;
     const n = ownedCount();
-    const leave = isArmory
-      ? `<button id="inv-close" class="btn btn-ghost">STAY ON THIS FLOOR [ESC]</button><button id="inv-descend" class="btn btn-primary">DESCEND TO DEPTH ${state.wave + 1}</button>`
-      : '<button id="inv-close" class="btn btn-ghost">CLOSE [TAB]</button>';
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn ${isArmory ? 'btn-ghost' : 'btn-primary'}" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button>${leave}`;
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [TAB]</button>`;
   }
 }
 
@@ -2655,6 +2664,7 @@ function doSwap() {
   const old = player.weapons[idx];
   removePickupAt(state.pendingDrop);
   player.weapons[idx] = inc;
+  lendAmmo(inc);
   state.inventoryMode = 'manage';
   state.pendingDrop = null;
   state.promptKey = '';
@@ -2674,12 +2684,10 @@ function handleInventoryAction(id) {
   else if (id === 'inv-equip') {
     if (state.selectedSlot !== player.slot && player.weapons[state.selectedSlot]) {
       equipWeapon(state.selectedSlot, true);
-      if (state.inventoryMode === 'armory') { renderInventory(); ensurePadFocus(); }
-      else closeInventory();
+      closeInventory();
     }
   } else if (id === 'inv-drop') dropSelectedFromInventory();
   else if (id === 'inv-swap') doSwap();
-  else if (id === 'inv-descend') leaveArmory();
 }
 
 // ---------------------------------------------------------------------------
@@ -2805,7 +2813,8 @@ function continueEndless() {
   input.fireJustPressed = false;
   clearKeys();
   audio.ui();
-  openArmory();
+  enterPrep();
+  requestLock();
 }
 
 // ---------------------------------------------------------------------------
@@ -3024,6 +3033,8 @@ function sealFloor() {
 }
 
 function clearFloorEntities() {
+  returnAmmo();
+  state.prep = false;
   for (const e of enemies) {
     scene.remove(e.group);
     disposeTree(e.group);
@@ -3067,7 +3078,6 @@ function beginFloor(n, seed) {
   state.waveInProgress = true;
   state.floorCleared = false;
   state.gateOpen = false;
-  state.gateDeclined = false;
   state.discovered = new Set();
   state.flowTimer = 0;
   state.pit = { waves: 0, waveIndex: -1, queue: [], nextWaveTimer: 0 };
@@ -3116,26 +3126,92 @@ function beginFloor(n, seed) {
   updateHudDynamic(0);
 }
 
-// The Armory: a stop at the gate to review guns and gear before going deeper.
-function openArmory() {
-  if (state.mode !== 'playing') return;
-  state.mode = 'inventory';
-  state.inventoryMode = 'armory';
-  state.inventoryReturn = 'playing';
-  state.pendingDrop = null;
-  state.selectedSlot = player.slot;
-  releaseControls();
-  els.inventory.classList.remove('hidden');
-  els.inventory.scrollTop = 0;
-  renderInventory();
-  ensurePadFocus(true);
-  audio.ui();
+// --- Prep room ---------------------------------------------------------------
+// The safe room between depths: no clock, targets to try guns on, the loot you
+// carried in, the Ash Market and an arsenal bench. Its gate leads down.
+function enterPrep() {
+  if (state.mode !== 'playing' || state.prep) return;
+  const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear }));
+  clearFloorEntities();
+  state.prep = true;
+  const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
+  state.layout = layout;
+  state.waveInProgress = false;
+  state.floorCleared = true;
+  state.gateOpen = true;
+  state.discovered = new Set();
+  // Stop the Ash Clock but keep the time it carries to the next depth.
+  state.clock.active = false;
+  state.clock.limit = 0;
+  world.setFloor(layout);
+  world.setPortalOpen(true);
+  refreshWorldHitMeshes();
+  player.pos.set(layout.entry.x, 0, layout.entry.z);
+  player.vel.set(0, 0, 0);
+  player.yaw = layout.entry.yaw;
+  player.pitch = 0;
+  player.grounded = true;
+  cancelReload();
+  revealAroundPlayer();
+
+  const room = layout.rooms[0];
+  // Targets down the right side, near to far.
+  for (const z of [room.cz + 3, room.cz - 2.5, room.cz - 8]) spawnDummy(room.cx + 6.5, z);
+  // Loot carried from the floor, laid out on the left.
+  loot.forEach((item, i) => {
+    const x = room.minX + 2.2 + (i % 3) * 2.4;
+    const z = room.cz - 7 + (Math.floor(i / 3) % 6) * 2.4;
+    if (item.weapon) spawnWeaponPickup(item.weapon, x, z, { arc: false, silent: true });
+    else spawnGearPickup(item.gear, x, z, { arc: false, silent: true });
+  });
+  spawnMarketStall(layout, [room.minX + 3.2, room.maxZ - 4]);
+  spawnBench(room.maxX - 3.2, room.maxZ - 4);
+  for (const w of player.weapons) lendAmmo(w);
+  rebuildRayTargets();
+  updateHudWeapons();
+  state.fireGuardUntil = state.time + 0.3;
+  input.fireHeld = false;
+  input.mouseFireHeld = false;
+  input.fireJustPressed = false;
+  clearKeys();
+  showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Try your guns, then take the gate down.', 3000, false);
 }
 
-function leaveArmory() {
-  if (state.mode !== 'inventory' || state.inventoryMode !== 'armory') return;
-  closeInventory();
-  descendFloor();
+// A practice target: takes hits and shows damage, never fights back or dies.
+function spawnDummy(x, z) {
+  const e = spawnEnemy('choirman', x, z);
+  e.dummy = true;
+  const name = e.barEl && e.barEl.querySelector('.eb-name');
+  if (name) name.textContent = 'PRACTICE TARGET';
+}
+
+function spawnBench(x, z) {
+  const group = new THREE.Group();
+  const wood = toonMaterial(0x5a3b2c), iron = toonMaterial(0x4b454e), gold = toonMaterial(0xd9a43c);
+  group.add(boxMesh(2.2, 0.16, 0.9, wood, { pos: [0, 0.95, 0], ink: 1.04, castShadow: true }));
+  for (const side of [-0.95, 0.95]) group.add(boxMesh(0.14, 0.9, 0.7, iron, { pos: [side, 0.45, 0], ink: 1.08 }));
+  group.add(boxMesh(2.2, 1.0, 0.1, wood, { pos: [0, 1.55, -0.4], ink: 1.04 }));
+  for (const dx of [-0.7, 0, 0.7]) group.add(boxMesh(0.5, 0.14, 0.12, iron, { pos: [dx, 1.55, -0.3], ink: 1.12 }));
+  group.add(boxMesh(0.4, 0.12, 0.3, gold, { pos: [0.6, 1.09, 0.1], ink: 1.1 }));
+  group.position.set(x, 0, z);
+  group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
+  scene.add(group);
+  pickups.push({ id: nextPickupId++, kind: 'bench', group, x, z, y: 0, settled: true, age: 0 });
+}
+
+// Practice shots are free: fill each gun in the prep room, then put its ammo back on the way out.
+function lendAmmo(w) {
+  if (!state.prep || !w || w.infinite || state.lentAmmo.has(w)) return;
+  state.lentAmmo.set(w, { mag: w.mag, reserve: w.reserve });
+  w.mag = w.stats.mag;
+  w.reserve = Math.max(w.reserve, w.stats.mag * 5);
+}
+
+function returnAmmo() {
+  if (!state.lentAmmo.size) return;
+  for (const [w, ammo] of state.lentAmmo) Object.assign(w, ammo);
+  state.lentAmmo.clear();
+  updateHudWeapons();
 }
 
 // Leave the cleared floor through the rune gate and generate the next one.
@@ -3284,7 +3360,6 @@ function endFloor() {
     spawnPickup('health', cx - 1.4, cz, { arc: false });
     spawnPickup('ammo', cx + 1.4, cz, { arc: false });
   }
-  if (layout) spawnMarketStall(layout);
   updateVitalsHud();
   updateClockHud();
   record.bestWave = Math.max(record.bestWave, cleared);
@@ -3370,10 +3445,10 @@ function updateFloor(dt) {
   if (state.waveInProgress) return;
   // Gate is open: walk into it to go deeper.
   const portal = layout.portal;
-  const gateDistance = Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z);
-  // After "stay on this floor", step away from the gate before it offers the Armory again.
-  if (gateDistance > 2.5) state.gateDeclined = false;
-  else if (gateDistance < 1.5 && !state.gateDeclined) openArmory();
+  if (Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z) < 1.5) {
+    if (state.prep) descendFloor();
+    else enterPrep();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3584,6 +3659,7 @@ function updateHudDynamic(dt) {
   let objective = '';
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
+  else if (state.prep) objective = 'PREP ROOM · TAKE THE GOLD GATE WHEN READY';
   else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
@@ -4308,7 +4384,7 @@ if (import.meta.env.DEV) window.__game = {
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
-  openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
+  enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
   restartRun, quitToTitle, openPause, resumeGame, fireWeapon, updateFloor, updateEnemies, drawMinimap,
