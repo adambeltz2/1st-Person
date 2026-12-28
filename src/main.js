@@ -20,6 +20,7 @@ import { readPad } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { marketStock, MARKET_TIME } from './market.js';
 import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.js';
+import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
@@ -1337,16 +1338,10 @@ function getProcChance(w) {
   return base + (w.manufacturerKey === 'malice' ? 0.08 : w.manufacturerKey === 'voidtech' ? 0.04 : 0);
 }
 function applyBurn(e, w, dmg) {
-  const s = e.status.burn;
-  s.weapon = w;
-  s.time = Math.max(s.time, 3.2);
-  s.dps = Math.max(s.dps, Math.max(w.stats.damage * 0.4, dmg * 0.45));
+  refreshDot(e.status.burn, Math.max(w.stats.damage * 0.4, dmg * 0.45), w, 3.2);
 }
 function applyCorrode(e, w) {
-  const s = e.status.corrode;
-  s.weapon = w;
-  s.time = Math.max(s.time, 4.2);
-  s.dps = Math.max(s.dps, w.stats.damage * 0.3);
+  refreshDot(e.status.corrode, w.stats.damage * 0.3, w, 4.2);
 }
 function applySlow(e, seconds = 2.8) {
   e.slowTimer = Math.max(e.slowTimer, e.kind === 'herald' ? seconds * 0.55 : seconds);
