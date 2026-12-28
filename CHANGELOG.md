@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Documentation
+
+- `CONTRIBUTING.md` now states that every batch of merged changes ends with a full release: release PR, tag and GitHub Release with the zip.
+
 ## [1.4.2] - 2026-12-28
 
 ### Fixed

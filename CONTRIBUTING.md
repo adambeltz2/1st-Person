@@ -33,6 +33,12 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 - Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check` and `npm run build`).
 - Link the issue or milestone the PR belongs to. Ask for a review when the PR is ready.
 - Keep `CHANGELOG.md` current under `## [Unreleased]` while you work. The release PR moves those lines under the version number.
+- **Every batch of merged changes ends with a full release.** Do not stop after merging fix PRs. A release has these steps:
+  1. Open a release PR (`chore/release-vX.Y.Z`) that bumps the version in `package.json` and the lockfile, moves the `Unreleased` lines under `## [X.Y.Z] - YYYY-MM-DD`, and updates the README version line.
+  2. Merge the release PR after CI passes.
+  3. Tag `vX.Y.Z` on `main`.
+  4. Let the Release workflow publish the GitHub Release, with notes from `CHANGELOG.md` and the game zip attached, then check the release page and zip.
+  Pick PATCH for fixes, MINOR for new content and MAJOR for changes that break saves or controls. The full checklist is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Checks before you open a PR
 
