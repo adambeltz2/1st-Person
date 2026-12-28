@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-28
+
 ### Added
 
 - **More gear.** Four new legendary pieces, three two-piece sets and a four-slot gear bag for swapping between fights.
