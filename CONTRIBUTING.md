@@ -37,7 +37,7 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 ## Checks before you open a PR
 
 ```bash
-npm run check   # floors, Ash Clock, gear invariants
+npm run check   # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
 npm run build   # production build
 ```
 
@@ -47,17 +47,25 @@ For gameplay changes, also play one short run in the browser:
 2. Open the Field Arsenal (`TAB`) and check the worn gear row.
 3. Clear a floor and check the gate note and Ash Clock grade.
 4. Let a floor's clock run out (or use the debug helper below) and check the Gate Sealed screen, then Try Again.
+5. On a cleared floor, open the Ash Market (`E` at the stall), buy something and leave.
+6. Swap a spare from the gear bag in the Field Arsenal with no enemy awake.
+7. Change a comfort setting on the pause screen, reload, and check it stayed.
+8. Type a seed, start a run, restart it, and check the floor is the same.
 
 ### Testing helpers
 
-`window.__game` in the browser console exposes the game for checks and automation:
+On the dev server, `window.__game` in the browser console exposes the game for checks and automation. It is not in the built game.
 
 - `state`, `player`, `enemies`, `pickups`, `layout`
 - `beginFloor(depth, seed)`, `descendFloor()`, `endFloor()`, `nextFloor()`, `sealFloor()`
 - `setClockLeft(seconds)`, `state.clock`, `clockGrade(left, limit)`, `clockCarry(left)`
 - `generateGear({ slot, rarity, level, forceLegendary })`, `giveGear()`, `equipGear(slot, gear)`, `pickupGear(pickup)`
 - `killAll()`, `wakeRoom(id)`, `spawnAt(kind, distance)`
-- `openInventory()`, `closeInventory()`, `renderInventory()`
+- `openInventory()`, `closeInventory()`, `renderInventory()`, `wearFromBag(i)`, `dropFromBag(i)`
+- `openMarket(stall)`, `buyMarketItem(id)`, `closeMarket()`; the stall is the `pickups` entry with `kind: 'market'`
+- `generateGear({ slot, key, forceLegendary: true })` asks for one particular legendary
+
+Game time runs slower than real time when frames are slow (`dt` is capped), so wait on a state change, not a fixed delay.
 
 Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12 is the Herald floor; depth 4 seed 2 is a three-wave arena.
 
@@ -68,6 +76,11 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Ash Clock formulas, grades, carry cap | `src/dungeon.js` (`ashClockLimit`, `clockGrade`, `clockCarry`), docs in `docs/ASH-CLOCK.md` |
 | Clock rewards, cache rarity, HUD text | `src/main.js` (`endFloor`, `spawnTimeCache`, `updateClockHud`, `sealFloor`) |
 | Gear stats, affixes, legendaries | `src/loot.js` (`GEAR_SLOTS`, `GEAR_AFFIX_POOLS`, `GEAR_LEGENDARIES`, `generateGear`) |
+| Gear sets | `src/loot.js` (`GEAR_SETS`) |
+| Champion variants | `src/dungeon.js` (`CHAMPIONS`), `src/main.js` (`applyChampion`, `damageHealth`, `summonAdds`) |
+| Ash Market stock and prices | `src/market.js`, screen in `src/main.js` and `index.html` |
+| Settings | `src/settings.js`, pause screen in `index.html`, `registerSettingControls` in `src/main.js` |
+| Seeds and Daily Pit | `src/run.js` |
 | Gear effects in play | `src/main.js` (`refreshGearMods`, `updatePlayer`, `killEnemy`, `beginFloor`) |
 | Gear drop rates | `src/main.js` (`spawnDrops`, `spawnTimeCache`) |
 | New floor kind or arena rules | `src/dungeon.js` (`floorKind`, `generateLayout`) |

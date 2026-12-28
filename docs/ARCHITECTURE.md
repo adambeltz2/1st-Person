@@ -18,12 +18,12 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | File | Responsibility |
 | --- | --- |
 | `index.html` | Every overlay and HUD layer: menu, HUD (vitals, depth chip, Ash Clock, boss bar, gate note, minimap, weapon panel, prompts), pause, Field Arsenal (`#inventory`), death, sealed, victory, Field Manual. |
-| `src/main.js` | Boot, renderer/camera, post-processing (bloom), input (keyboard, mouse, controller, pointer lock and menu focus), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, pickups (guns, gear, health, ammo), Ash Clock runtime, gear runtime, HUD updates, record storage, cloud wiring, `window.__game` debug API. |
+| `src/main.js` | Boot, renderer/camera, post-processing (bloom), input (keyboard, mouse, controller, pointer lock and menu focus), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, pickups (guns, gear, health, ammo), Ash Clock runtime, gear runtime and gear bag, champion variants, Ash Market stall and screen, HUD updates, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
-| `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
-| `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear legendaries; SVG icons for guns and gear. |
+| `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
+| `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
-| `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. |
+| `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. Each kind is built and merged once, then cloned (see Enemy models and hit testing). |
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
 | `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
@@ -32,8 +32,8 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. |
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
 | `tools/model-gallery.html` | Dev-only page (not in the build) that stages the four enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=herald`, `&view=front`. |
-| `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, ambience. |
-| `src/cloud.js` | `cloudReady`, save normalization and merge, Firebase lazy init, Google sign-in, Firestore listener, status callbacks. |
+| `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, Ash Clock cues and ambience. Master volume, with separate effects and ambience levels under it. |
+| `src/cloud.js` | `cloudReady`, save normalization and merge, Firebase lazy init, Google sign-in, transactional sync, status callbacks. |
 | `src/style.css` | All styling. Sections are grouped by screen; the Ash Clock, gear row and sealed screen blocks are at the end. |
 
 ## Game states
@@ -45,19 +45,20 @@ menu ──▶ playing ──▶ paused ⇄ playing
             │  │        │
             │  │        ▼
             │  │     inventory (opens paused or from playing; returns to the same)
+            │  ├──▶ market   (E at the stall on a cleared floor) ⇄ playing
             │  ├──▶ dead     (health reaches 0)      ──▶ restartRun / quitToTitle
             │  ├──▶ sealed   (Ash Clock reaches 0)   ──▶ restartRun / quitToTitle
             │  └──▶ victory  (depth 10 cleared once) ──▶ continueEndless / quitToTitle
             └──◀ quitToTitle ─▶ menu
 ```
 
-Only `playing` runs the simulation (`updatePlaying` inside the `animate` loop). The Field Arsenal and pause screens freeze the world, including the Ash Clock.
+Only `playing` runs the simulation (`updatePlaying` inside the `animate` loop). The Field Arsenal, pause and market screens freeze the world, including the Ash Clock and `state.time`. Ambient animation uses `sceneTime`, which never stops. The death, sealed and victory screens ignore keys and pad buttons for 0.8 s (`endScreenReady`).
 
 ## Frame loop
 
 `animate(now)` in `src/main.js`:
 
-1. Clamp `dt` to 0.05 s; advance `state.time`; adapt render resolution (`adaptResolution`); poll the gamepad (`pollGamepad`).
+1. Clamp `dt` to 0.05 s; advance `state.time` (not while paused, in the arsenal or in the market); adapt render resolution (`adaptResolution`); poll the gamepad (`pollGamepad`).
 2. `playing`: `updatePlaying(dt, t)` runs `updatePlayer` → `updateViewmodel` → `updateWeapon` → `revealAroundPlayer` → `updateFloor` → `updateClock` → `updateEnemies` → `updateBolts` → `updatePickups` → `updateHudDynamic`.
 3. Menu states run the slow orbit camera.
 4. Update world, particles, tracers; redraw enemy health bars and minimap while a run is on screen; render through the `EffectComposer` (scene pass → bloom → output pass).
@@ -75,6 +76,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 
 ## Run and floor lifecycle
 
+- `startGame()` picks the run seed (`chooseSeed`: Daily Pit, typed, or random). Each floor uses `floorSeed(runSeed, depth)`. Restarting keeps a typed or daily seed and rolls a new random one.
 - `startGame()` → `resetRun()`: clears the world, resets the player to the base human (100 health, 0 shield), empty gear, starter pistol, empty clock, then `beginFloor(1)`.
 - `beginFloor(n, seed?)`:
   1. `generateLayout({ depth: n, seed })` picks the floor kind and builds the grid, props, spawns/waves, portal, and `clockLimit`.
@@ -85,7 +87,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
   - Arena floors drive `updatePitFloor()` (queued spawns, next wave, clear check).
   - Cleared floors: walking within 1.5 m of the portal calls `descendFloor()`.
 - `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no Herald stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
-- `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, shows the gate note and banner. Depth 10 schedules the victory screen.
+- `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, opens the Ash Market stall (`spawnMarketStall`), shows the gate note and banner. Depth 10 schedules the victory screen.
 - `sealFloor()`: ends the run when the clock reaches zero; mode `sealed`, records saved, sealed overlay shown.
 - `descendFloor()` → `clearFloorEntities()` → `beginFloor(depth + 1)`. The clock's `carryNext` from the previous floor is consumed by the new floor's `startFloorClock()`.
 
@@ -94,7 +96,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 ```
 dungeon.js generateLayout ──▶ layout.clockLimit (computed from kind/depth/enemies/waves/rooms)
 main.js beginFloor ──▶ startFloorClock(layout)
-        limit = layout.clockLimit + min(15, carryNext) + round(gearMods.clock)
+        limit = layout.clockLimit + min(15, carryNext) + round(gearMods.clock) + time bought at the market
 updatePlaying ──▶ updateClock(dt) ──▶ last bell at 10s ──▶ sealFloor() at 0
 endFloor ──▶ settleClockOnClear() ──▶ grade (share left), carryNext = min(15, floor(left/2))
           ──▶ credit multiplier ──▶ spawnTimeCache(res, layout) (gear pickup near the gate)
@@ -107,28 +109,37 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
    │
    ├─ spawnGearPickup(gear, x, z)   // main.js: 3D model, beam, pickup entry { kind: 'gear', gear }
    │      └─ E near it → pickupGear(pickup) → equipGear(slot, gear) → refreshGearMods()
-   │                       └─ old piece re-spawns at the pickup's spot
+   │                       └─ old piece goes to player.bag (4 slots), or re-spawns at the spot if full
    └─ drops: spawnDrops(enemy) (herald/husk/normal), spawnTimeCache() (grade reward), depth-1 starter
 ```
 
-`refreshGearMods()` sums all worn pieces into `player.gearMods` and resizes `maxHp` / `maxShield`. Gameplay code reads `player.gearMods.*` (`updatePlayer`, `startReload`, `equipWeapon`, `killEnemy`, `spawnDrops`, `periodic endFloor`, `beginFloor` for Warden's Oath, `updatePickups` for reach). The HUD and Field Arsenal read `player.gear` and `player.gearMods`.
+`refreshGearMods()` sums all worn pieces and any active set bonus into `player.gearMods` and resizes `maxHp` / `maxShield`. Gameplay code reads `player.gearMods.*` (`updatePlayer`, `startReload`, `equipWeapon`, `killEnemy`, `spawnDrops`, `endFloor`, `beginFloor` for Warden's Oath, `updatePickups` for reach). The HUD and Field Arsenal read `player.gear` and `player.gearMods`.
 
 ## Combat and loot loop (short form)
 
-- `fireWeapon()` raycasts `state.rayTargets` (world hit meshes + living enemy meshes) with spread, crit and element logic; hits go through `applyDamage()`.
+- `fireWeapon()` raycasts `state.rayTargets` (world hit meshes + living enemy meshes) with spread, crit and element logic; hits go through `applyDamage()`. All health loss, including damage over time, goes through `damageHealth()`, which applies the champion ward, lifesteal and summon thresholds. Add new on-damage rules there.
 - `killEnemy()` adds kills, credits and XP, applies on-kill gear effects, drops loot (`spawnDrops`) and calls `maybeEndFloor()`.
 - Weapon pickups (`kind: 'weapon'`) need `E`; if all four gun slots are full the Field Arsenal opens in swap mode. Gear, health and ammo use other pickup kinds. Weapon and gear pickups use the same "nearest lootable" prompt; health and ammo are auto-collected on contact.
 - `addXp()` levels the player (drop level only; refills health/shield) and never changes max stats.
 
+## Enemy models and hit testing
+
+`createEnemyModel(kind)` builds a kind once (`buildTemplate`), merges its static parts per joint (`merge.js`) and clones the result for each enemy. All kinds are built at load (`preloadEnemyModels`).
+
+- Cloned enemies share geometry. It is tagged `geometry.userData.shared`, and `disposeTree()` skips it. Never dispose it, or change it on one enemy.
+- Materials are copied per enemy, so hit flash stays per enemy.
+- Shots do not test the merged meshes. Each joint has a `HitVolume` that checks a bounding sphere, then the original part shapes, so headshots work as before.
+- To add a moving part, add its name to `JOINTS` in `enemies.js`. Anything not listed is merged into its nearest listed parent and cannot move on its own.
+
 ## Debug API
 
-`window.__game` exposes the live objects and helpers listed in `CONTRIBUTING.md`. It exists for browser-console checks and Playwright smoke runs. It is always present in production builds; it only exposes state the client already owns (no extra authority). Treat it as a testing seam, not a public API.
+`window.__game` exposes the live objects and helpers listed in `CONTRIBUTING.md`, for console checks and Playwright smoke runs. It exists only on the dev server (`import.meta.env.DEV`), not in the built game. Treat it as a testing seam, not a public API.
 
 ## Persistence
 
-- `localStorage` keys: `dust-and-bone-record-v1` (best depth, total kills, legendaries) and `dust-and-bone-settings-v1` (volume, muted).
+- `localStorage` keys: `dust-and-bone-record-v1` (best depth, total kills, legendaries), `dust-and-bone-settings-v1` (all settings in `settings.js`, plus `updatedAt`) and `dust-and-bone-daily-v1` (today's Daily Pit best; this device only).
 - `saveRecord()` / `saveSettings()` write local storage and push to the cloud when signed in.
-- `commitRunRecord()` folds a finished run into the lifetime record once.
+- `commitRunRecord()` folds a finished run into the lifetime record once. `saveOnLeave()` does the same on `pagehide`, counting only what is not yet banked.
 - Gear, guns and credits live in the current run only. A refresh or a new run starts fresh.
 
 ## Performance notes
@@ -142,6 +153,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 
 - `worldHitMeshes` is rebuilt on every floor change; raycasting and LOS depend on it.
 - Portals are objects `{ x, z, dx, dz }` where `(dx, dz)` points out of the floor (toward the gate wall). Pickups placed near a gate should step inward with `-dx, -dz`.
+- The market stall is a `pickups` entry of kind `market`, so floor cleanup removes it.
 - `clearFloorEntities()` removes enemies and pickups; anything new that lives on a floor must be cleared there.
 - `state.clock` is replaced wholesale by `startFloorClock()`; do not keep references across floors.
 - Cloud status callbacks (`onCloudChange`) can fire while a run is active; the account UI only updates on the menu.
