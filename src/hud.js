@@ -84,6 +84,8 @@ export function createHud({
 
   function updateCreditsHud() {
     els.hudCredits.textContent = state.credits;
+    if (els.marketCredits) els.marketCredits.textContent = `$${state.credits}`;
+    if (els.benchCredits) els.benchCredits.textContent = `$${state.credits}`;
   }
 
   function updateKillsHud() {
