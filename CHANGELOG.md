@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- Ground soot now darkens level geometry only. Held guns, hands, pickups and enemies no longer get dark patches, and enemy legs stay readable against the floor.
 - A hidden tab now goes quiet. The sound pauses while the tab is in the background and resumes when the tab comes back.
 - Local records now belong to the Google account that earned them. A fresh guest browser still brings its progress into the first account that signs in, but a second account on the same browser no longer inherits the first account's records.
 - When the Herald falls on a champion floor, any enemies still awake fall with it. They no longer keep attacking on the cleared floor, and shots already in the air are wiped.

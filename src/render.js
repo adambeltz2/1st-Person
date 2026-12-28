@@ -15,12 +15,14 @@ export const outlineMaterial = new THREE.MeshBasicMaterial({
   side: THREE.BackSide,
 });
 
-export function toonMaterial(color, options = {}) {
-  return new GrittyToonMaterial({
+export function toonMaterial(color, { soot = true, ...options } = {}) {
+  const material = new GrittyToonMaterial({
     color,
     gradientMap: toonGradient,
     ...options,
   });
+  material.soot = soot;
+  return material;
 }
 
 // Inverted-hull ink line. The outline shares geometry and is scaled from the parent's centre.

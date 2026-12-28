@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
-  toonMaterial, ink, glowMaterial, outlineMaterial,
+  toonMaterial as baseToonMaterial, ink, glowMaterial, outlineMaterial,
   roundedBoxMesh, capsuleMesh, torusMesh, sphereMesh,
 } from './render.js';
 import { rarityOf, elementOf } from './loot.js';
+
+// Hands, guns and weapon pickups stay clean: ground soot is for level geometry only.
+function cleanMaterial(color, options = {}) {
+  return baseToonMaterial(color, { ...options, soot: false });
+}
 
 // First-person hands and sleeves. Each weapon type gets grip anchors in gun-local space:
 // axis 'y' wraps fingers around a vertical grip, axis 'z' cups a horizontal fore-end from below.
@@ -34,14 +39,14 @@ const UP_VEC = new THREE.Vector3(0, 1, 0);
 const FWD_VEC = new THREE.Vector3(0, 0, 1);
 
 function addFirstPersonArms(group, weapon, accentMat, outline) {
-  const sleeve = toonMaterial(0x46353f);
-  const sleeveLight = toonMaterial(0x5b4550);
-  const sleeveFold = toonMaterial(0x6d5561);
-  const wrap = toonMaterial(0x855431);
-  const wrapDark = toonMaterial(0x5f3a25);
-  const glove = toonMaterial(0x34272c);
-  const gloveLight = toonMaterial(0x5f434a);
-  const strap = toonMaterial(0x241a20);
+  const sleeve = cleanMaterial(0x46353f);
+  const sleeveLight = cleanMaterial(0x5b4550);
+  const sleeveFold = cleanMaterial(0x6d5561);
+  const wrap = cleanMaterial(0x855431);
+  const wrapDark = cleanMaterial(0x5f3a25);
+  const glove = cleanMaterial(0x34272c);
+  const gloveLight = cleanMaterial(0x5f434a);
+  const strap = cleanMaterial(0x241a20);
   const place = (mesh, pos, rot) => {
     mesh.position.set(pos[0], pos[1], pos[2]);
     if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
@@ -124,18 +129,18 @@ export function buildWeaponModel(weapon, options = {}) {
   const isLegendary = weapon.rarity === 'legendary';
   const isEpic = weapon.rarity === 'epic' || isLegendary;
 
-  const mBody = toonMaterial(0x3f3945);
-  const mLight = toonMaterial(0x685d6c);
-  const mDark = toonMaterial(0x211d27);
-  const mSteel = toonMaterial(0x8c8283);
-  const mBrass = toonMaterial(0xb17d3c);
-  const mWood = toonMaterial(0x6b422c);
-  const mWrap = toonMaterial(0x7a4a30);
-  const mGrip = toonMaterial(0x2b242d);
+  const mBody = cleanMaterial(0x3f3945);
+  const mLight = cleanMaterial(0x685d6c);
+  const mDark = cleanMaterial(0x211d27);
+  const mSteel = cleanMaterial(0x8c8283);
+  const mBrass = cleanMaterial(0xb17d3c);
+  const mWood = cleanMaterial(0x6b422c);
+  const mWrap = cleanMaterial(0x7a4a30);
+  const mGrip = cleanMaterial(0x2b242d);
   const mAccent = isEpic
-    ? toonMaterial(new THREE.Color(rc), { emissive: new THREE.Color(rc), emissiveIntensity: isLegendary ? 0.8 : 0.38 })
-    : toonMaterial(new THREE.Color(rc));
-  const mElement = toonMaterial(new THREE.Color(ec), { emissive: new THREE.Color(ec), emissiveIntensity: 0.7 });
+    ? cleanMaterial(new THREE.Color(rc), { emissive: new THREE.Color(rc), emissiveIntensity: isLegendary ? 0.8 : 0.38 })
+    : cleanMaterial(new THREE.Color(rc));
+  const mElement = cleanMaterial(new THREE.Color(ec), { emissive: new THREE.Color(ec), emissiveIntensity: 0.7 });
   const mGlow = glowMaterial(new THREE.Color(weapon.element === 'none' ? rc : ec));
 
   function part(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, doInk = true) {
@@ -276,7 +281,7 @@ export function buildWeaponModel(weapon, options = {}) {
       cyl(0.041, 0.065, mSteel, x, 0.05, -0.88, Math.PI / 2, 14);
       torus(0.041, 0.01, mDark, x, 0.05, -0.85, Math.PI / 2, 0, 0);
       torus(0.041, 0.01, mDark, x, 0.05, -0.91, Math.PI / 2, 0, 0);
-      sph(0.033, toonMaterial(0x120c10), x, 0.05, -0.914, 1, 1, 0.25, false);
+      sph(0.033, cleanMaterial(0x120c10), x, 0.05, -0.914, 1, 1, 0.25, false);
     }
     rbox(0.02, 0.022, 0.76, mSteel, 0, 0.086, -0.49, 0, 0, 0, 0.008);
     rbox(0.15, 0.032, 0.3, mLight, 0, 0.094, -0.34, 0, 0, 0, 0.014);
@@ -404,7 +409,7 @@ export function buildWeaponModel(weapon, options = {}) {
     cyl(0.039, 0.15, mSteel, 0, 0.03, -1.13, Math.PI / 2, 16);
     for (const z of [-1.075, -1.13, -1.185]) torus(0.039, 0.011, mDark, 0, 0.03, z, Math.PI / 2, 0, 0);
     for (let i = 0; i < 3; i++) rbox(0.014, 0.016, 0.046, mDark, 0, 0.069, -1.06 - i * 0.065, 0, 0, 0, 0.005, false);
-    sph(0.024, toonMaterial(0x120c10), 0, 0.03, -1.208, 1, 1, 0.25, false);
+    sph(0.024, cleanMaterial(0x120c10), 0, 0.03, -1.208, 1, 1, 0.25, false);
     // Scope: tube, bells, illuminated lens, turrets, focus ring and mounts.
     cyl(0.052, 0.38, mDark, 0, 0.176, -0.07, Math.PI / 2, 18);
     cyl(0.066, 0.085, mSteel, 0, 0.176, -0.285, Math.PI / 2, 18);
