@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
 ### Changed
 
 - Two new champions replace the Herald of Ash: the Bell Tyrant at depth 5 and The Pulpit at depth 10, taking turns after that (#122).
