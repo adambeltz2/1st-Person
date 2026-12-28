@@ -3,15 +3,25 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { outlineMaterial } from './render.js';
 
+// Texture slots that need geometry UVs. Merged parts drop their UVs, so any part with
+// one of these textures stays on its own instead of being merged.
+const TEXTURE_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'bumpMap', 'displacementMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'specularMap'];
+
+// Materials merge only when they draw the same way. Everything that changes the look or
+// the draw state must match, or the first material would be used for every part.
 const materialKey = (m) => [
-  m.type, m.color.getHex(), m.side, m.toneMapped, m.fog,
+  m.type, m.color ? m.color.getHex() : '', m.side, m.toneMapped, m.fog, m.flatShading, m.vertexColors,
   m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity ?? '',
+  m.transparent, m.opacity, m.depthWrite, m.depthTest, m.blending, m.alphaTest, m.wireframe,
 ].join('|');
+
+// One material and no texture: the only parts that share the baked layout safely.
+const canMerge = (m) => !!m.material && !Array.isArray(m.material) && !TEXTURE_SLOTS.some((k) => m.material[k]);
 
 // A copy of the part's geometry in the anchor's space, with a layout every part shares.
 function bake(geometry, matrix) {
   const g = geometry.clone();
-  g.deleteAttribute('uv'); // none of these models is textured
+  g.deleteAttribute('uv'); // merged materials are untextured, so UVs are not needed
   if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
   g.clearGroups();
   return g.applyMatrix4(matrix);
@@ -42,6 +52,7 @@ export function mergeStatic(root, anchors = new Set([root])) {
     for (const m of found) {
       const matrix = toAnchor.clone().multiply(m.matrixWorld);
       parts.push({ mesh: m, matrix });
+      if (!canMerge(m)) continue;
       const key = `${materialKey(m.material)}|${m.castShadow}|${m.receiveShadow}`;
       if (!buckets.has(key)) buckets.set(key, { source: m, geometries: [] });
       buckets.get(key).geometries.push(bake(m.geometry, matrix));
@@ -49,7 +60,7 @@ export function mergeStatic(root, anchors = new Set([root])) {
         if (o.userData.outline) outlines.push(bake(o.geometry, toAnchor.clone().multiply(o.matrixWorld)));
       }
     }
-    for (const m of found) m.removeFromParent();
+    for (const m of found) if (canMerge(m)) m.removeFromParent();
 
     for (const { source, geometries } of buckets.values()) {
       const merged = new THREE.Mesh(mergeGeometries(geometries), source.material);

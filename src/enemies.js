@@ -636,7 +636,6 @@ function buildModel(kind) {
         CLAW(maul, [[0, -0.18, 1.18], [0, -0.31, 1.18], [0, -0.43, 1.22]], 0.06, bone, { tip: 0.16 });
         CLAW(maul, [[0, 0, 1.37], [0, 0.02, 1.5], [0, 0.08, 1.6]], 0.06, bone, { tip: 0.15 });
         for (const [x, y, rz] of [[-0.12, 0.17, -0.3], [0.12, 0.17, 0.3]]) CLAW(maul, [[x, y, 1.18], [x * 1.3, y + 0.1, 1.18], [x * 1.5, y + 0.2, 1.16]], 0.045, bone, { tip: 0.14 });
-        parts.maul = maul;
       } else {
         for (let i = 0; i < 3; i++) CAP(arm, 0.045, 0.1, dark, [-0.095 + i * 0.095, -0.875, 0.13], { rot: [0.75, 0, 0], ink: 1.09, radialSegments: 9, capSegments: 4 });
       }
@@ -889,7 +888,6 @@ function buildModel(kind) {
     }
     for (let i = 0; i < 4; i++) CONE(sword, 0.05, 0.2, gold, [0.155, 0, 1.36 + i * 0.42], { rot: [0, 0, -Math.PI / 2], seg: 8, ink: 1.075 });
     for (let i = 0; i < 3; i++) GEM(sword, 0.038, goldLight, [-0.148, 0, 1.58 + i * 0.42], { scale: [0.7, 1, 0.7], ink: 1.09 });
-    parts.sword = sword;
 
     // Claw arm: gold knuckle plate and four long gilded talons.
     const armL = pivot(body, -0.63, 0.84, 0.0);

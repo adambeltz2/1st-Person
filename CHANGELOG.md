@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Fixed
 
 - Damage over time starts fresh after it ends, so a weaker burn or corrode no longer uses an old, stronger value. Lifesteal counts toward the gun that set the active effect.
+- Gun and enemy models now share a mesh only when their parts draw the same way. Parts with a texture keep their own mesh.
 
 ## [1.4.1] - 2026-12-28
 
