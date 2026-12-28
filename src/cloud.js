@@ -202,6 +202,11 @@ export function initCloud(callbacks = {}) {
       const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp({ ...cloudConfig });
       const auth = authMod.getAuth(app);
       const db = storeMod.getFirestore(app);
+      // Dev server only: talk to the local Firebase emulators instead of a real project.
+      if (env.DEV && env.VITE_FIREBASE_EMULATOR) {
+        authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+        storeMod.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+      }
       fb = {
         auth, db,
         GoogleAuthProvider: authMod.GoogleAuthProvider,

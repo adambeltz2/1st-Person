@@ -112,3 +112,10 @@ With real values saved, verify in a browser:
 
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - Not yet verified end to end: a real Google sign-in and Firestore write against a live Firebase project. The four values must be supplied first. Add the results here or open an issue when it is checked.
+
+## Local emulators (dev server only)
+
+Set `VITE_FIREBASE_EMULATOR=1` to point the dev server at the Firebase emulators (Auth on 9099, Firestore on 8080) instead of a real project. The four `VITE_FIREBASE_*` values must still be set; any placeholder works with a `demo-` project id. The built game ignores this switch.
+
+Checked against the emulators (2026-12-28): two devices merge records, a stale device does not lower them, a change made offline syncs after reconnect, a change just before sign-out is saved, and the rules refuse signed-out and other users. The Google popup was not covered: it loads scripts from `apis.google.com`, so the test signed in with an emulator-only credential. Check the popup on the live site.
+
