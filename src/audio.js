@@ -238,6 +238,10 @@ export class AudioEngine {
     this.tone({ freq: 180, endFreq: 40, type: 'sawtooth', dur: 0.3, gain: 0.16 });
   }
 
+  swing() {
+    this.noise({ dur: 0.18, gain: 0.22, type: 'bandpass', freq: 500, endFreq: 2400, q: 1.1 });
+  }
+
   reloadStart(type = 'pistol') {
     this.tone({ freq: 1350, endFreq: 760, type: 'square', dur: 0.045, gain: 0.06 });
     this.tone({ freq: 900, endFreq: 480, type: 'square', dur: 0.06, gain: 0.06, delay: 0.16 });
