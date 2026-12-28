@@ -13,6 +13,7 @@
   --rare: #42b8ff;
   --epic: #c56bff;
   --legendary: #ffa021;
+  --weapon-panel-w: min(340px, 31vw);
   --font-display: 'Bangers', Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif;
   --font-ui: 'Rajdhani', 'Arial Narrow', 'Segoe UI', sans-serif;
 }
@@ -1036,11 +1037,15 @@ body.no-grain .fx-grain {
   text-shadow: 0 2px 0 #000;
 }
 
+/* Centred in the space left of the weapon panel, so long messages never run under it. */
 .toast {
   position: absolute;
-  left: 50%;
+  left: 16px;
+  right: calc(var(--weapon-panel-w) + 38px);
   bottom: 13.5%;
-  transform: translate(-50%, 8px);
+  transform: translateY(8px);
+  width: fit-content;
+  margin-inline: auto;
   max-width: 80vw;
   padding: 7px 18px 8px;
   background: rgba(11, 8, 13, 0.93);
@@ -1058,7 +1063,7 @@ body.no-grain .fx-grain {
 
 .toast.show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
 }
 
 .ammo-warning {
@@ -1192,7 +1197,7 @@ body.no-grain .fx-grain {
 .weapon-panel {
   --rc: var(--gold);
   --ec: #fff;
-  width: min(340px, 31vw);
+  width: var(--weapon-panel-w);
   padding: 9px 14px 10px 12px;
   background: linear-gradient(155deg, rgba(24, 17, 26, 0.94), rgba(9, 7, 11, 0.95));
   border: 3px solid var(--ink);
@@ -3123,8 +3128,8 @@ body.no-grain .fx-grain {
     width: 40vw;
   }
 
-  .weapon-panel {
-    width: min(310px, 42vw);
+  :root {
+    --weapon-panel-w: min(310px, 42vw);
   }
 }
 
@@ -3254,8 +3259,8 @@ body.no-grain .fx-grain {
     top: 92px;
   }
 
-  .weapon-panel {
-    width: 210px;
+  :root {
+    --weapon-panel-w: 210px;
   }
 
   .wp-icon {

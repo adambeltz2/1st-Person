@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- Long pop-up messages no longer run under the weapon panel in the bottom right corner. The message sits in the free space to the left of the panel at 1280x720 and other sizes.
 - A bomb can no longer be thrown in the prep room, where its blast could end your run.
 - Pillars now stop thrown bombs and explosions, as walls do.
 
