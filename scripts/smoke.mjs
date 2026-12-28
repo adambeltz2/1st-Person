@@ -349,6 +349,8 @@ try {
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 
   // The "something broke" screen. These break the game on purpose, so they come last.
+  await page(() => document.querySelector('#btn-start').click());
+  await until(() => window.__game.state.mode === 'playing', 'a run for the crash checks');
   const crashTitle = () => page(() => { const s = document.querySelector('#crash:not(.hidden) h2'); return s ? s.textContent : ''; });
   await page(() => { window.__lose = window.__game.renderer.getContext().getExtension('WEBGL_lose_context'); window.__lose.loseContext(); });
   await until(() => !!document.querySelector('#crash:not(.hidden)'), 'the graphics message');

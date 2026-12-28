@@ -113,6 +113,11 @@ export function createResume({
     const s = read();
     els.btnContinue.classList.toggle('hidden', !s);
     els.btnContinue.classList.toggle('btn-primary', !!s);
+    els.btnContinue.classList.toggle('btn-ghost', !s);
+    // Only one button should look like the obvious choice.
+    els.btnStart.classList.toggle('btn-primary', !s);
+    els.btnStart.classList.toggle('btn-ghost', !!s);
+    els.btnStart.querySelector('.btn-hero-top').textContent = s ? 'NEW RUN · REPLACES THE SAVED ONE' : 'SOLO RUN · RANDOM FLOORS';
     if (s) els.btnContinue.textContent = `CONTINUE RUN · DEPTH ${s.wave}`;
   }
 
