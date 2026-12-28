@@ -171,7 +171,7 @@ const state = {
   victoryShown: false,
   kills: 0,
   credits: 0,
-  run: { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
+  run: { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
   // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
   clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
@@ -1939,9 +1939,17 @@ function equipGear(slot, g) {
   if (state.mode !== 'menu') updateVitalsHud();
 }
 
+// A legendary piece counts once per run, even when it is dropped and picked up again.
+function countLegendary(item) {
+  if (!state.run.legendarySeen) state.run.legendarySeen = new WeakSet();
+  if (state.run.legendarySeen.has(item)) return;
+  state.run.legendarySeen.add(item);
+  state.run.legendaryFound++;
+}
+
 function onGearPicked(g) {
   if (g.rarity === 'legendary') {
-    state.run.legendaryFound++;
+    countLegendary(g);
     audio.legendaryDrop();
     sparks.burst(new THREE.Vector3(player.pos.x, 1.15, player.pos.z - 0.8), RARITIES.legendary.color, 26, { speedMin: 1.5, speedMax: 5, lifeMin: 0.4, lifeMax: 0.9, gravity: 1.2 });
     showToast(`LEGENDARY GEAR — ${g.name}`, 2500);
@@ -2263,7 +2271,7 @@ function cycleWeapon(dir) {
 function onWeaponPicked(w) {
   const tier = RARITIES[w.rarity].tier;
   if (w.rarity === 'legendary') {
-    state.run.legendaryFound++;
+    countLegendary(w);
     audio.legendaryDrop();
     sparks.burst(new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * 1.2, 1.15, player.pos.z - Math.cos(player.yaw) * 1.2), RARITIES.legendary.color, 30, { speedMin: 1.5, speedMax: 5, lifeMin: 0.4, lifeMax: 0.9, gravity: 1.2 });
     showToast(`LEGENDARY ACQUIRED — ${w.name}`, 2500);
@@ -3523,7 +3531,7 @@ function resetRun() {
   state.discovered = new Set();
   state.kills = 0;
   state.credits = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
   state.runRecorded = false;
   state.boughtTime = 0;
   state.stall = null;
@@ -3626,7 +3634,7 @@ function quitToTitle() {
   els.menu.classList.remove('hidden');
   state.manualOpen = false;
   state.wave = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
   state.kills = 0;
   state.credits = 0;
   input.fireHeld = false;
