@@ -26,7 +26,9 @@ async function stop() {
   const exited = new Promise((r) => chrome.once('exit', r));
   if (chrome.exitCode === null) { chrome.kill(); await exited; }
   await server.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  // Chrome's helper processes can still be writing for a moment. A leftover
+  // temporary folder must not fail a run that passed.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (err) { /* ignore */ }
 }
 
 const endpoint = await new Promise((resolve, reject) => {
