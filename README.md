@@ -48,7 +48,7 @@ npm run dev -- --port 3000 --strictPort
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Herald of Ash. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
-- **Share a run.** Copy a short text summary from any end screen.
+- **Share a run.** Copy a short text summary or a seed link from any end screen.
 - **Five enemies.** Stalkers, gunners, brutes, kegs on legs and the Herald.
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
 - **Explosive barrels.** Shoot a red barrel to blow up what is near it, you included.
@@ -136,7 +136,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/viewmodel.js` | First-person weapon models. |
 | `src/render.js` | Shared toon materials and mesh helpers. |
 | `src/settings.js` | Player setting defaults and limits. |
-| `src/run.js` | Run seeds and the Daily Pit. |
+| `src/run.js` | Run seeds, seed share links and the Daily Pit. |
 | `src/market.js` | Ash Market stock and prices. |
 | `src/status.js` | Damage-over-time refresh helper for burn and corrode. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |

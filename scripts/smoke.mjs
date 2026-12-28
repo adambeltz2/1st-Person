@@ -69,7 +69,9 @@ const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
 const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
 await send('Runtime.enable', {}, sessionId);
 await send('Page.enable', {}, sessionId);
-await send('Page.navigate', { url }, sessionId);
+const startUrl = new URL(url);
+startUrl.searchParams.set('seed', 'SMOKE LINK');
+await send('Page.navigate', { url: startUrl.href }, sessionId);
 
 // Run a function in the page and return its value.
 async function page(fn, arg) {
@@ -122,6 +124,8 @@ const helpers = () => {
 
 try {
   await until(() => !!window.__game, 'the game to load');
+  const linked = await page(() => ({ seed: document.querySelector('#seed-input').value, active: document.activeElement?.id }));
+  check('a seed link fills the seed field and focuses Start', linked.seed === 'SMOKE LINK' && linked.active === 'btn-start', JSON.stringify(linked));
   await page(helpers);
   await page(() => document.querySelector('#btn-start').click());
   await until(() => window.__game.state.mode === 'playing', 'a run to start');
@@ -297,6 +301,14 @@ try {
 
   await page(() => window.__game.die());
   check('dying shows the run stats', await page(() => window.__game.state.mode === 'dead' && document.querySelector('#death-stats').children.length >= 8));
+  await page(() => {
+    window.__smokeClip = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__smokeClip = t; return Promise.resolve(); } } });
+  });
+  await page(() => document.querySelector('#death .btn-seed-link').click());
+  await sleep(50);
+  const seedLink = await page(() => ({ clip: window.__smokeClip, label: document.querySelector('#death .btn-seed-link').textContent }));
+  check('the end screen copies a seed link', seedLink.clip.endsWith('?seed=SMOKE+LINK') && seedLink.label === 'LINK COPIED', JSON.stringify(seedLink));
   await sleep(1200); // results screens ignore input for a moment
   await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'playing', 'a new run after dying');

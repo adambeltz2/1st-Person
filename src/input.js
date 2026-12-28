@@ -41,6 +41,13 @@ export function createInput({
       .filter((el) => el.getClientRects().length > 0);
   }
 
+  // A focused button on the current screen, for keyboard activation with Enter.
+  function activeScreenButton() {
+    const root = visibleScreen();
+    const el = document.activeElement;
+    return root && el && el.tagName === 'BUTTON' && !el.disabled && root.contains(el) && el.getClientRects().length > 0 ? el : null;
+  }
+
   function ensurePadFocus(force = false) {
     const root = visibleScreen();
     if (!root) return;
@@ -434,18 +441,16 @@ export function createInput({
       e.preventDefault(); // also stops Space or Enter from pressing the focused button
       return;
     }
-    if (state.mode === 'dead') {
-      if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
-      if (code === 'Escape') quitToTitle();
-      return;
-    }
-    if (state.mode === 'sealed') {
-      if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
-      if (code === 'Escape') quitToTitle();
-      return;
-    }
-    if (state.mode === 'victory') {
-      if (code === 'Enter') { e.preventDefault(); continueEndless(); return; }
+    if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory') {
+      if (code === 'Enter') {
+        e.preventDefault();
+        const button = activeScreenButton();
+        if (button) button.click();
+        else if (state.mode === 'victory') continueEndless();
+        else restartRun();
+        return;
+      }
+      if (code === 'KeyR' && state.mode !== 'victory') { e.preventDefault(); restartRun(); return; }
       if (code === 'Escape') quitToTitle();
       return;
     }

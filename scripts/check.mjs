@@ -4,7 +4,7 @@ import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clock
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
-import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary } from '../src/run.js';
+import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
@@ -207,6 +207,14 @@ const day = dailySeed(new Date('2030-01-02T23:00:00Z'));
 check('the daily seed can be typed back', day.date === '2030-01-02' && parseSeed(day.label).seed === day.seed);
 const sameFloor = () => JSON.stringify(generateLayout({ depth: 4, seed: floorSeed(day.seed, 4) }).spawns);
 check('a seed replays its floors', sameFloor() === sameFloor() && floorSeed(1, 2) !== floorSeed(1, 3));
+const seedUrl = seedLinkText('  ash  pit ', 'https://example.test/play/?old=1#frag');
+check('a seed link keeps the page and sets the seed', seedUrl === 'https://example.test/play/?seed=ASH+PIT', seedUrl);
+const seedRead = readSeedLink(new URL(seedUrl).search);
+check('a seed link reads back', seedRead && seedRead.ok && seedRead.label === 'ASH PIT');
+check('a seed link replays the typed seed', parseSeed(seedRead.label).seed === parseSeed('ash pit').seed);
+check('the default seed link points at the live game', seedLinkText('12345') === 'https://adambeltz2.github.io/1st-Person/?seed=12345');
+check('a page without a seed link is left alone', readSeedLink('') === null && readSeedLink('?x=1') === null);
+check('empty and very long seed links are rejected', readSeedLink('?seed=').ok === false && readSeedLink(`?seed=${'A'.repeat(33)}`).ok === false);
 const a1 = { date: 'd', depth: 4, kills: 9 };
 check('daily best keeps the deeper run', betterDaily(a1, { date: 'd', depth: 3, kills: 50 }) === a1 && betterDaily(a1, { date: 'e', depth: 1, kills: 0 }).date === 'e');
 

@@ -21,7 +21,7 @@ import { mergeStatic } from './merge.js';
 import { readPad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { marketStock, MARKET_TIME } from './market.js';
-import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick, runSummary } from './run.js';
+import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick, runSummary, readSeedLink } from './run.js';
 import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -55,7 +55,7 @@ const els = {
   crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
-  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
+  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
@@ -2979,6 +2979,19 @@ function copySeed() {
   navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
 }
 
+// A seed link opens the title screen with that seed ready to start.
+function applySeedLink() {
+  const link = readSeedLink(window.location.search);
+  if (!link) return;
+  if (link.ok) {
+    els.seedInput.value = link.label;
+    els.btnStart.focus({ preventScroll: true });
+    return;
+  }
+  els.seedLinkNote.textContent = 'SEED LINK NOT VALID — USING RANDOM FLOORS';
+  els.seedLinkNote.classList.remove('hidden');
+}
+
 function startGame(opts = {}) {
   audio.init();
   state.seed = chooseSeed(!!opts.daily);
@@ -3275,6 +3288,8 @@ function refreshMenuLootCards() {
 function registerEvents() {
   els.btnStart.addEventListener('click', () => { audio.init(); startGame(); });
   for (const button of document.querySelectorAll('.btn-summary')) button.addEventListener('click', () => copySummary(button));
+  for (const button of document.querySelectorAll('.btn-seed-link')) button.addEventListener('click', () => copySeedLink(button));
+  els.seedInput.addEventListener('input', () => els.seedLinkNote.classList.add('hidden'));
   els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
@@ -3389,7 +3404,7 @@ const {
 });
 
 const {
-  die, renderEndStats, showVictory, copySummary, continueEndless, endScreenReady,
+  die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock: (...args) => requestLock(...args),
 });
@@ -3480,6 +3495,7 @@ function boot() {
   syncSettingsUI(false);
   showTouchNote();
   registerEvents();
+  applySeedLink();
   initAccount();
   lastTime = performance.now();
   requestAnimationFrame(animate);
