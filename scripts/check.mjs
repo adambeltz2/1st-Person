@@ -35,7 +35,7 @@ for (let depth = 1; depth <= 30; depth++) {
     check('clock limit is set', Number.isFinite(layout.clockLimit) && layout.clockLimit > 20, `${where}: ${layout.clockLimit}`);
     check('clock limit is sane', layout.clockLimit <= 400, `${where}: ${layout.clockLimit}`);
     const enemies = layout.waves ? layout.waves.reduce((n, w) => n + w.length, 0) : layout.spawns.length;
-    const expected = ashClockLimit(layout.kind, depth, enemies, layout.waves ? layout.waves.length : 0, layout.roomCount, layout.champion || 'herald');
+    const expected = ashClockLimit(layout.kind, depth, enemies, layout.waves ? layout.waves.length : 0, layout.roomCount, layout.champion || 'plain');
     check('clock limit matches its floor', layout.clockLimit === expected, `${where}: ${layout.clockLimit} vs ${expected}`);
     limits.min = Math.min(limits.min, layout.clockLimit);
     limits.max = Math.max(limits.max, layout.clockLimit);
@@ -239,7 +239,7 @@ check('daily best keeps the deeper run', betterDaily(a1, { date: 'd', depth: 3, 
 const champions = new Set();
 for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));
 check('every champion variant appears', Object.keys(CHAMPIONS).every((k) => champions.has(k)));
-check('story champions stay the same', championFor(5, 1) === 'herald' && championFor(10, 2) === 'herald');
+check('story champions stay the same', championFor(5, 1) === 'plain' && championFor(10, 2) === 'plain');
 
 check('market prices rise with depth', marketStock(8).every((item, i) => item.price > marketStock(1)[i].price));
 check('a discount lowers every price', marketStock(3, 0.3).every((item, i) => item.price < marketStock(3)[i].price));

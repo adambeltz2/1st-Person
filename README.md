@@ -45,11 +45,11 @@ npm run dev -- --port 3000 --strictPort
 
 ## How to play
 
-- **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Herald of Ash. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
+- **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
-- **Five enemies.** Stalkers, gunners, brutes, kegs on legs and the Herald.
+- **Five enemies.** Stalkers, gunners, brutes, kegs on legs and two champions.
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
 - **Explosive barrels.** Shoot a red barrel to blow up what is near it, you included.
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
@@ -127,6 +127,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/minimap.js` | The corner map. |
 | `src/resume.js` | Saving a run and continuing it later. |
 | `src/crash.js` | The message shown when the game breaks. |
+| `src/bosses.js` | The two boss models. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Loot on the floor, pickups and the Ash Market stall. |
 | `src/endings.js` | Death and victory screens, run stats and run summary. |

@@ -4,6 +4,7 @@ import {
   roundedBoxMesh, capsuleMesh, sphereMesh, torusMesh, latheMesh, tubeMesh, bladeMesh,
 } from './render.js';
 import { mergeStatic } from './merge.js';
+import { buildTyrant, buildPulpit } from './bosses.js';
 
 export const ENEMY_INFO = {
   stalker: {
@@ -22,9 +23,13 @@ export const ENEMY_INFO = {
     label: 'Powder Penitent', hp: 46, speed: 5.3, damage: 28, radius: 0.55, height: 2.2,
     xp: 22, credits: [12, 26], lootChance: 0.3, lootLuck: 0.5, scale: 1.0,
   },
-  herald: {
-    label: 'Herald of Ash', hp: 1350, speed: 2.45, damage: 14, radius: 1.25, height: 3.95,
-    xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.0, boss: true,
+  tyrant: {
+    label: 'Bell Tyrant', hp: 1350, speed: 2.45, damage: 14, radius: 1.45, height: 5.1,
+    xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.2, boss: true,
+  },
+  pulpit: {
+    label: 'The Pulpit', hp: 1500, speed: 2.45, damage: 14, radius: 1.7, height: 5.4,
+    xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.2, boss: true,
   },
 };
 
@@ -648,276 +653,9 @@ function buildModel(kind) {
       parts.armBase[side < 0 ? 'L' : 'R'] = -0.35;
       parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.12;
     }
-  } else if (kind === 'herald') {
-    // ------------------------------------------------------------------
-    // Herald of Ash: the boss. Layered crimson robes, a sculpted cuirass with
-    // gold ribs, a burning core in a gold cage, crowned antlered helm with a
-    // halo, armoured claw and an ember-edged greatsword.
-    // ------------------------------------------------------------------
-    const armor = toon(0x3d2735);
-    const plate = toon(0x70363f);
-    const plateUp = cloth(0x70363f);
-    const gold = toon(0xd09a40);
-    const goldLight = toon(0xe6b455);
-    const goldUp = cloth(0xd09a40);
-    const goldDark = toon(0x9a6b2c);
-    const crimson = toon(0x84212a);
-    const crimsonUp = cloth(0x84212a);
-    const crimsonDark = toon(0x59151d);
-    const dark = toon(0x1c1620);
-    const bone = toon(0xe6cd9a);
-    const blade = toon(0xd6ccd2);
-    const bladeDark = toon(0x8c8089);
-    const emberGlow = ember(0xff7d26);
-    const goldGlow = ember(0xffc55a);
-    const coreHot = ember(0xffe7b0);
-
-    // Long layered robe with a curved hem, gold border and raised pleats.
-    LATHE(group, [[0.83, 0.015], [0.79, 0.12], [0.71, 0.38], [0.62, 0.72], [0.54, 1.0], [0.46, 1.19]], crimsonUp, [0, 0, 0], { segments: 30, scale: [1, 1, 0.9], ink: 1.035 });
-    TOR(group, 0.815, 0.048, gold, [0, 0.045, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.9], ink: 1.05, tubularSegments: 34 });
-    TOR(group, 0.795, 0.02, goldDark, [0, 0.19, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.9], ink: 1.075, tubularSegments: 32 });
-    TOR(group, 0.73, 0.026, crimsonDark, [0, 0.52, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 1, 0.9], ink: 1.075, tubularSegments: 30 });
-    for (const side of [-1, 1]) {
-      RB(group, 0.07, 0.96, 0.035, 0.02, crimsonDark, [side * 0.27, 0.58, 0.55], { rot: [-0.24, 0, side * 0.06], ink: 1.06 });
-      RB(group, 0.06, 0.98, 0.035, 0.018, crimson, [side * 0.47, 0.56, 0.45], { rot: [-0.22, side * 0.25, side * 0.1], ink: 1.06 });
-      RB(group, 0.06, 0.92, 0.035, 0.018, crimsonDark, [side * 0.62, 0.54, 0.2], { rot: [-0.2, side * 0.9, side * 0.13], ink: 1.06 });
-    }
-    for (const [x, y, z, rz] of [[0.33, 0.24, 0.635, 0.4], [0.56, 0.25, 0.49, 0.9], [-0.6, 0.23, 0.38, 1.2]]) {
-      GEM(group, 0.065, gold, [x, y, z], { rot: [0, x > 0 ? 0.4 : -0.8, rz], scale: [1, 1.15, 0.3], ink: 1.08 });
-      GEM(group, 0.06, gold, [-x, y, z], { rot: [0, x > 0 ? -0.8 : 0.4, -rz], scale: [1, 1.15, 0.3], ink: 1.08 });
-    }
-
-    // Armoured legs under the robe.
-    for (const side of [-1, 1]) {
-      const leg = pivot(group, side * 0.235, 1.15, 0);
-      SPH(leg, 0.19, dark, [0, -0.03, 0], { scale: [1.02, 0.85, 1], ink: 1.05 });
-      LATHE(leg, [[0.13, -0.44], [0.17, -0.37], [0.19, -0.2], [0.18, -0.04]], armor, [0, 0, 0], { scale: [1, 1, 0.95], segments: 18, ink: 1.05 });
-      SPH(leg, 0.16, plate, [0, -0.47, 0.045], { scale: [1.0, 0.96, 1.02], ink: 1.05 });
-      CONE(leg, 0.07, 0.17, gold, [0, -0.47, 0.19], { rot: [1.25, 0, 0], seg: 10, ink: 1.08 });
-      LATHE(leg, [[0.11, -0.9], [0.15, -0.83], [0.175, -0.67], [0.165, -0.52], [0.14, -0.45]], plate, [0, 0, 0], { scale: [1, 1, 0.95], segments: 18, ink: 1.045 });
-      TOR(leg, 0.17, 0.03, gold, [0, -0.52, 0.01], { rot: [Math.PI / 2, 0, 0], scale: [1, 0.97, 1], ink: 1.06 });
-      TOR(leg, 0.155, 0.026, gold, [0, -0.78, 0.01], { rot: [Math.PI / 2, 0, 0], scale: [1, 0.97, 1], ink: 1.075 });
-      RB(leg, 0.33, 0.24, 0.5, 0.085, armor, [0, -0.9, 0.07], { ink: 1.05 });
-      SPH(leg, 0.14, plate, [0, -0.895, 0.29], { scale: [1.04, 0.78, 1.0], ink: 1.055 });
-      RB(leg, 0.345, 0.055, 0.52, 0.022, goldDark, [0, -1.02, 0.07], { ink: 1.07, castShadow: false });
-      TOR(leg, 0.15, 0.032, gold, [0, -0.74, 0.02], { rot: [Math.PI / 2, 0, 0], scale: [1, 0.98, 1], ink: 1.07 });
-      parts[side < 0 ? 'legL' : 'legR'] = leg;
-    }
-
-    const body = pivot(group, 0, 1.15, 0);
-    parts.body = body;
-    parts.bodyBaseY = 1.15;
-
-    // Flowing back cape with a gold hem.
-    LATHE(body, [[0.75, -1.08], [0.69, -0.8], [0.61, -0.48], [0.56, -0.18], [0.51, 0.04]], crimsonUp, [0, 0, 0], { thetaStart: Math.PI - 1.2, thetaLength: 2.4, scale: [1, 1, 0.7], segments: 24, ink: 1.035 });
-    RING(body, 0.755, 0.742, 0.048, gold, [0, -1.06, 0], { thetaStart: Math.PI - 1.2, thetaLength: 2.4, seg: 24, scale: [1, 1, 0.7], ink: 1.055 });
-    RING(body, 0.7, 0.69, 0.025, crimsonDark, [0, -0.82, 0], { thetaStart: Math.PI - 1.2, thetaLength: 2.4, seg: 24, scale: [1, 1, 0.7], ink: 1.075 });
-    for (const a of [-0.75, 0, 0.75]) {
-      const x = Math.sin(Math.PI + a) * 0.63;
-      RB(body, 0.075, 0.95, 0.035, 0.02, crimsonDark, [x, -0.52, -0.45 * Math.cos(a)], { rot: [0.22 * Math.cos(a), 0, -0.1 * Math.sin(a)], ink: 1.06 });
-    }
-
-    // Hips, belt, tassets and the long front tabard.
-    SPH(body, 0.37, armor, [0, 0.025, 0], { scale: [1.12, 0.7, 0.8], ink: 1.045 });
-    TOR(body, 0.42, 0.06, gold, [0, 0.07, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.04, 0.8, 1], ink: 1.055, tubularSegments: 26 });
-    RB(body, 0.18, 0.18, 0.075, 0.035, dark, [0, 0.07, 0.325], { rot: [0, 0, Math.PI / 4], ink: 1.06 });
-    RB(body, 0.105, 0.105, 0.075, 0.025, gold, [0, 0.07, 0.345], { rot: [0, 0, Math.PI / 4], ink: 1.07 });
-    for (const side of [-1, 1]) {
-      SPH(body, 0.24, plate, [side * 0.45, -0.13, 0.085], { scale: [0.82, 1.28, 0.58], ink: 1.05 });
-      SPH(body, 0.24, gold, [side * 0.475, -0.37, 0.08], { scale: [0.8, 0.3, 0.56], rot: [0, 0, side * 0.2], ink: 1.065 });
-      STUD_ARC(body, 4, 0.108, goldLight, -0.05, 0.17, side * 0.455, { r: 0.027, squashY: 1.0 });
-      RB(body, 0.16, 0.055, 0.09, 0.025, gold, [side * 0.4, 0.035, 0.09], { rot: [0, 0, side * 0.18], ink: 1.07 });
-    }
-    const tabard = pivot(body, 0, 0, 0.5);
-    tabard.rotation.x = -0.25;
-    RB(tabard, 0.31, 1.06, 0.06, 0.03, plate, [0, -0.5, 0.03], { ink: 1.045 });
-    RB(tabard, 0.22, 0.99, 0.07, 0.03, crimsonDark, [0, -0.505, 0.033], { ink: 1.06 });
-    for (const side of [-1, 1]) {
-      RB(tabard, 0.045, 1.06, 0.072, 0.02, gold, [side * 0.155, -0.5, 0.035], { ink: 1.06 });
-      CLAW(tabard, [[side * 0.1, -0.955, 0.03], [side * 0.11, -1.06, 0.03], [side * 0.115, -1.16, 0.04]], 0.034, gold, { tip: 0.1 });
-    }
-    for (const y of [0.005, -1.005]) RB(tabard, 0.33, 0.05, 0.072, 0.02, gold, [0, y, 0.035], { ink: 1.06 });
-    GEM(tabard, 0.15, gold, [0, -0.29, 0.082], { scale: [1, 1.25, 0.34], ink: 1.07 });
-    GEM(tabard, 0.09, crimsonDark, [0, -0.29, 0.1], { scale: [1, 1.25, 0.3], ink: 1.09 });
-    GEM(tabard, 0.07, gold, [0, -0.68, 0.083], { scale: [1, 1.2, 0.3], ink: 1.08 });
-    GEM(tabard, 0.07, gold, [0, -0.01, 0.083], { scale: [1.4, 1.0, 0.3], ink: 1.08 });
-
-    // Sculpted cuirass with sweeping gold ribs and a layered collar.
-    LATHE(body, [[0.34, 0.04], [0.4, 0.2], [0.46, 0.46], [0.49, 0.64], [0.43, 0.8], [0.3, 0.88], [0.18, 0.92]], armor, [0, 0, 0], { scale: [1, 1, 0.72], segments: 24, ink: 1.035 });
-    SPH(body, 0.4, plate, [0, 0.52, 0.125], { scale: [1.0, 0.84, 0.62], ink: 1.04 });
-    TOR(body, 0.35, 0.045, goldDark, [0, 0.79, 0.01], { rot: [Math.PI / 2 - 0.08, 0, 0], scale: [1, 0.78, 1], ink: 1.07, tubularSegments: 24 });
-    for (const side of [-1, 1]) {
-      TUBE(body, [[side * 0.06, 0.665, 0.335], [side * 0.16, 0.64, 0.35], [side * 0.275, 0.56, 0.325], [side * 0.335, 0.44, 0.275]], 0.036, gold, [0, 0, 0], { ink: 1.065, segments: 12 });
-      TUBE(body, [[side * 0.065, 0.49, 0.355], [side * 0.17, 0.47, 0.35], [side * 0.27, 0.4, 0.315], [side * 0.315, 0.31, 0.27]], 0.03, gold, [0, 0, 0], { ink: 1.07, segments: 12 });
-      TUBE(body, [[side * 0.13, 0.25, 0.31], [side * 0.2, 0.2, 0.3], [side * 0.25, 0.11, 0.26]], 0.024, goldDark, [0, 0, 0], { ink: 1.08, segments: 10 });
-      SPH(body, 0.032, goldLight, [side * 0.34, 0.44, 0.275], { ink: 1.1, widthSegments: 8, heightSegments: 6 });
-      SPH(body, 0.026, goldLight, [side * 0.315, 0.31, 0.27], { ink: 1.1, widthSegments: 8, heightSegments: 6 });
-      SPH(body, 0.026, gold, [side * 0.185, 0.52, 0.34], { ink: 1.1, widthSegments: 8, heightSegments: 6 });
-    }
-    // Shoulder-to-chest gold collar arc.
-    TUBE(body, [[-0.3, 0.67, 0.27], [-0.17, 0.725, 0.32], [0, 0.71, 0.345], [0.17, 0.725, 0.32], [0.3, 0.67, 0.27]], 0.034, gold, [0, 0, 0], { ink: 1.06, segments: 16 });
-
-    // Burning core: white-hot centre, ember shell and a gold cage.
-    const core = new THREE.Group();
-    core.position.set(0, 0.43, 0.395);
-    const coreGem = mesh(new THREE.OctahedronGeometry(0.165, 0), emberGlow, { scale: [0.92, 1.12, 0.72], ink: false, castShadow: false });
-    const coreInner = mesh(new THREE.OctahedronGeometry(0.085, 0), coreHot, { pos: [0, 0, 0.045], scale: [0.92, 1.12, 0.55], ink: false, castShadow: false });
-    core.add(coreGem, coreInner);
-    body.add(core);
-    TOR(body, 0.245, 0.038, gold, [0, 0.43, 0.375], { ink: 1.065, radialSegments: 8, tubularSegments: 26 });
-    TOR(body, 0.155, 0.018, goldDark, [0, 0.43, 0.405], { ink: 1.08, radialSegments: 6, tubularSegments: 22 });
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      CLAW(body, [[Math.cos(a) * 0.235, 0.43 + Math.sin(a) * 0.235, 0.385], [Math.cos(a) * 0.31, 0.43 + Math.sin(a) * 0.31, 0.405], [Math.cos(a) * 0.335, 0.43 + Math.sin(a) * 0.335, 0.455]], 0.03, gold, { tip: 0.1, segments: 6 });
-    }
-    parts.core = core;
-
-    // High collar, gold rim and inner gorget.
-    RING(body, 0.3, 0.225, 0.42, plateUp, [0, 0.98, -0.01], { thetaStart: 0.85, thetaLength: Math.PI * 2 - 1.7, seg: 24, scale: [1, 1, 0.95], ink: 1.05 });
-    RING(body, 0.31, 0.3, 0.06, goldUp, [0, 1.19, -0.01], { thetaStart: 0.85, thetaLength: Math.PI * 2 - 1.7, seg: 24, scale: [1, 1, 0.95], ink: 1.065 });
-    RING(body, 0.24, 0.2, 0.13, armor, [0, 0.84, 0.0], { thetaStart: 0.8, thetaLength: Math.PI * 2 - 1.6, seg: 22, scale: [1, 1, 0.9], ink: 1.06 });
-    SPH(body, 0.125, dark, [0, 0.9, 0.035], { scale: [1, 0.9, 1], ink: 1.055 });
-
-    // Layered pauldrons with gold bands, rivets and swept sun-ray claws.
-    for (const side of [-1, 1]) {
-      SPH(body, 0.28, plate, [side * 0.57, 0.86, 0], { scale: [1.15, 0.82, 1.0], ink: 1.04 });
-      SPH(body, 0.2, armor, [side * 0.6, 0.955, 0], { scale: [1.05, 0.7, 0.95], ink: 1.055 });
-      TOR(body, 0.275, 0.042, gold, [side * 0.595, 0.765, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.08, 1.02, 1], ink: 1.06, tubularSegments: 24 });
-      TOR(body, 0.21, 0.034, goldDark, [side * 0.61, 0.915, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.1, 0.98, 1], ink: 1.075, tubularSegments: 22 });
-      STUD_ARC(body, 4, 0.268, goldLight, 0.885, 0.19, side * 0.59, { r: 0.027, squashY: 0.74 });
-      CLAW(body, [[side * 0.6, 0.96, 0], [side * 0.75, 1.12, -0.02], [side * 0.86, 1.31, -0.06], [side * 0.88, 1.48, -0.1]], 0.06, gold, { tip: 0.2, segments: 12 });
-      CLAW(body, [[side * 0.53, 0.98, -0.1], [side * 0.61, 1.14, -0.16], [side * 0.65, 1.33, -0.24]], 0.048, gold, { tip: 0.17 });
-      CLAW(body, [[side * 0.72, 0.9, 0.16], [side * 0.86, 1.0, 0.24], [side * 0.95, 1.15, 0.3]], 0.05, gold, { tip: 0.16 });
-      CLAW(body, [[side * 0.46, 1.0, 0.08], [side * 0.5, 1.13, 0.15], [side * 0.52, 1.28, 0.2]], 0.038, goldDark, { tip: 0.14 });
-      TOR(body, 0.078, 0.018, goldDark, [side * 0.735, 1.05, -0.04], { rot: [0.2, 0, -side * 0.9], ink: 1.09, tubularSegments: 16 });
-    }
-
-    // Crowned, antlered helm with a bone mask and a burning halo.
-    const head = pivot(body, 0, 0.93, 0.07);
-    parts.head = head;
-    head.scale.setScalar(1.08);
-    SPH(head, 0.205, plate, [0, 0.03, 0], { scale: [1, 1.12, 1], ink: 1.045 });
-    SPH(head, 0.17, bone, [0, 0.0, 0.12], { scale: [0.9, 1.08, 0.6], ink: 1.05 });
-    for (const side of [-1, 1]) {
-      RB(head, 0.07, 0.19, 0.15, 0.03, plate, [side * 0.165, -0.01, 0.075], { rot: [0, side * 0.2, side * 0.04], ink: 1.055 });
-      GEM(head, 0.046, emberGlow, [side * 0.077, 0.06, 0.228], { scale: [1.65, 0.58, 0.45], rot: [0, 0, side * 0.26], ink: false });
-      RB(head, 0.095, 0.028, 0.035, 0.014, goldDark, [side * 0.077, 0.115, 0.205], { rot: [0, 0, side * 0.3], ink: 1.08 });
-    }
-    RING(head, 0.225, 0.235, 0.1, gold, [0, 0.175, 0.0], { seg: 22, open: false, ink: 1.055 });
-    RING(head, 0.212, 0.212, 0.035, dark, [0, 0.135, 0.0], { seg: 22, open: false, ink: 1.075 });
-    RB(head, 0.265, 0.04, 0.045, 0.016, gold, [0, 0.12, 0.195], { rot: [-0.2, 0, 0], ink: 1.07 });
-    RB(head, 0.038, 0.13, 0.06, 0.018, gold, [0, 0.02, 0.205], { ink: 1.07 });
-    RB(head, 0.15, 0.12, 0.065, 0.03, dark, [0, -0.1, 0.18], { ink: 1.07 });
-    for (let i = 0; i < 4; i++) RB(head, 0.023, 0.09, 0.035, 0.01, bone, [-0.048 + i * 0.032, -0.095, 0.212], { ink: 1.1 });
-    for (const side of [-1, 1]) {
-      RB(head, 0.03, 0.1, 0.04, 0.012, gold, [side * 0.075, -0.1, 0.2], { rot: [0, 0, -side * 0.12], ink: 1.09 });
-      // Antlers with two branches.
-      CLAW(head, [[side * 0.17, 0.24, 0.0], [side * 0.3, 0.4, -0.03], [side * 0.4, 0.6, -0.06], [side * 0.385, 0.82, -0.1], [side * 0.32, 0.99, -0.14]], 0.052, bone, { tip: 0.16, segments: 16, radialSegments: 8 });
-      CLAW(head, [[side * 0.34, 0.48, -0.02], [side * 0.49, 0.55, 0.02], [side * 0.585, 0.68, 0.07]], 0.036, bone, { tip: 0.11, segments: 10 });
-      CLAW(head, [[side * 0.4, 0.71, -0.06], [side * 0.51, 0.8, -0.02], [side * 0.56, 0.93, 0.03]], 0.031, bone, { tip: 0.1, segments: 10 });
-      TOR(head, 0.066, 0.017, goldDark, [side * 0.205, 0.29, -0.005], { rot: [0.2, 0, -side * 0.85], ink: 1.085, tubularSegments: 16 });
-    }
-    // Curved crown rays.
-    for (let i = -3; i <= 3; i++) {
-      const h = 0.34 + (3 - Math.abs(i)) * 0.08;
-      CLAW(head, [[i * 0.061, 0.255, 0.015], [i * 0.078, 0.255 + h * 0.55, -0.005], [i * 0.095, 0.255 + h, -0.025]], 0.038, gold, { tip: 0.12, segments: 8, radialSegments: 6 });
-      SPH(head, 0.042, goldGlow, [i * 0.061, 0.245, 0.035], { scale: [1, 1, 0.6], ink: false });
-    }
-    // Halo: twin rings, radial rays and a soft ember glow.
-    const halo = new THREE.Group();
-    halo.position.set(0, 0.54, -0.31);
-    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 8, 34), goldGlow);
-    halo.add(haloRing);
-    const haloInner = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.014, 6, 30), goldGlow);
-    halo.add(haloInner);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.24, 6), goldGlow);
-      ray.position.set(Math.cos(a) * 0.83, Math.sin(a) * 0.83, 0);
-      ray.rotation.z = a + Math.PI / 2;
-      halo.add(ray);
-      const bead = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), goldGlow);
-      bead.position.set(Math.cos(a + Math.PI / 8) * 0.62, Math.sin(a + Math.PI / 8) * 0.62, 0);
-      halo.add(bead);
-    }
-    const haloGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff8a3a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    haloGlow.scale.setScalar(2.1);
-    haloGlow.position.z = -0.02;
-    halo.add(haloGlow);
-    head.add(halo);
-    parts.halo = halo;
-
-    // Sword arm with a gold-banded vambrace and a clawed gauntlet.
-    const armR = pivot(body, 0.63, 0.84, 0.0);
-    SPH(armR, 0.17, armor, [0, -0.02, 0]);
-    LATHE(armR, [[0.12, -0.37], [0.15, -0.31], [0.16, -0.16], [0.15, -0.03]], armor, [0, 0, 0], { scale: [1, 1, 0.96], segments: 18, ink: 1.05 });
-    SPH(armR, 0.135, plate, [0, -0.39, 0.025], { scale: [1, 0.96, 1.02], ink: 1.05 });
-    CONE(armR, 0.06, 0.14, gold, [0, -0.39, 0.15], { rot: [1.3, 0, 0], seg: 9, ink: 1.08 });
-    LATHE(armR, [[0.102, -0.68], [0.13, -0.61], [0.145, -0.48], [0.128, -0.38]], plate, [0, 0, 0.005], { scale: [1, 1, 0.96], segments: 18, ink: 1.045 });
-    RING(armR, 0.138, 0.158, 0.22, gold, [0, -0.53, 0.008], { seg: 18, open: false, scale: [1, 1, 1.02], ink: 1.06 });
-    RING(armR, 0.148, 0.15, 0.035, goldDark, [0, -0.63, 0.012], { seg: 18, open: false, ink: 1.08 });
-    SPH(armR, 0.15, dark, [0, -0.77, 0.055], { scale: [0.96, 0.9, 1.05], ink: 1.05 });
-    RB(armR, 0.2, 0.055, 0.17, 0.028, gold, [0, -0.72, 0.075], { rot: [0.2, 0, 0], ink: 1.065 });
-    for (let i = 0; i < 4; i++) SPH(armR, 0.025, goldLight, [-0.07 + i * 0.047, -0.695, 0.16], { ink: 1.1, widthSegments: 8, heightSegments: 6 });
-    armR.rotation.x = -0.5;
-    armR.rotation.z = -0.16;
-    parts.armR = armR;
-    parts.armBase.R = -0.5;
-    parts.armZ.R = -0.16;
-
-    const sword = pivot(armR, 0, -0.84, 0.07);
-    // White-wrapped grip, fingers, gemmed pommel and sweeping quillons.
-    RING(sword, 0.05, 0.058, 0.82, dark, [0, 0, 0.28], { rot: [Math.PI / 2, 0, 0], seg: 14, open: false, ink: 1.055 });
-    for (let i = 0; i < 6; i++) TOR(sword, 0.056, 0.014, i % 2 ? goldDark : bone, [0, 0, -0.02 + i * 0.085], { ink: 1.09, radialSegments: 6, tubularSegments: 14 });
-    for (let i = 0; i < 3; i++) TOR(sword, 0.064, 0.026, dark, [0, 0, 0.105 + i * 0.052], { arc: 4.8, rot: [0, 0, 0.65], ink: 1.09, radialSegments: 6, tubularSegments: 10 });
-    RB(sword, 0.17, 0.05, 0.15, 0.025, gold, [0, -0.02, 0.045], { rot: [0.1, 0, 0], ink: 1.065 });
-    SPH(sword, 0.09, gold, [0, 0, -0.16], { scale: [1, 0.86, 1.1], ink: 1.06 });
-    GEM(sword, 0.06, emberGlow, [0, 0, -0.235], { scale: [1, 0.85, 0.7], ink: 1.08 });
-    RB(sword, 0.24, 0.14, 0.2, 0.055, gold, [0, 0, 0.73], { ink: 1.05 });
-    for (const side of [-1, 1]) {
-      CLAW(sword, [[side * 0.1, 0, 0.73], [side * 0.32, 0.0, 0.72], [side * 0.5, -0.01, 0.78], [side * 0.6, 0.04, 0.92]], 0.055, gold, { tip: 0.15, segments: 12 });
-      SPH(sword, 0.07, goldLight, [side * 0.6, 0.04, 0.92], { ink: 1.075 });
-      GEM(sword, 0.045, emberGlow, [side * 0.12, 0, 0.845], { scale: [1, 1, 0.5], ink: false });
-    }
-    GEM(sword, 0.085, emberGlow, [0, 0.075, 0.73], { scale: [1, 0.55, 0.7], ink: 1.08 });
-    GEM(sword, 0.085, emberGlow, [0, -0.075, 0.73], { scale: [1, 0.55, 0.7], ink: 1.08 });
-    // Ember edge, steel body, dark fuller and gold runes.
-    BLADE(sword, 2.12, 0.375, 0.02, emberGlow, [0, 0, 0.83], { taper: 0.5, ink: false, castShadow: false });
-    BLADE(sword, 0.58, 0.235, 0.018, emberGlow, [0, 0, 2.95], { taper: 0.03, ink: false, castShadow: false });
-    BLADE(sword, 2.12, 0.29, 0.08, blade, [0, 0, 0.835], { taper: 0.5, ink: 1.045 });
-    BLADE(sword, 0.59, 0.175, 0.055, blade, [0, 0, 2.955], { taper: 0.03, ink: 1.05 });
-    BLADE(sword, 1.78, 0.07, 0.09, bladeDark, [0, 0, 0.98], { taper: 0.42, ink: 1.09 });
-    for (let i = 0; i < 5; i++) {
-      const z = 1.25 + i * 0.32;
-      for (const y of [0.048, -0.048]) GEM(sword, 0.036, gold, [0, y, z], { scale: [1.35, 0.3, 0.6], rot: [0, 0, Math.PI / 4], ink: 1.09 });
-    }
-    for (let i = 0; i < 4; i++) CONE(sword, 0.05, 0.2, gold, [0.155, 0, 1.36 + i * 0.42], { rot: [0, 0, -Math.PI / 2], seg: 8, ink: 1.075 });
-    for (let i = 0; i < 3; i++) GEM(sword, 0.038, goldLight, [-0.148, 0, 1.58 + i * 0.42], { scale: [0.7, 1, 0.7], ink: 1.09 });
-
-    // Claw arm: gold knuckle plate and four long gilded talons.
-    const armL = pivot(body, -0.63, 0.84, 0.0);
-    SPH(armL, 0.17, armor, [0, -0.02, 0]);
-    LATHE(armL, [[0.12, -0.37], [0.15, -0.31], [0.16, -0.16], [0.15, -0.03]], armor, [0, 0, 0], { scale: [1, 1, 0.96], segments: 18, ink: 1.05 });
-    SPH(armL, 0.135, plate, [0, -0.39, 0.025], { scale: [1, 0.96, 1.02], ink: 1.05 });
-    CONE(armL, 0.06, 0.14, gold, [0, -0.39, 0.15], { rot: [1.3, 0, 0], seg: 9, ink: 1.08 });
-    LATHE(armL, [[0.102, -0.68], [0.13, -0.61], [0.145, -0.48], [0.128, -0.38]], plate, [0, 0, 0.005], { scale: [1, 1, 0.96], segments: 18, ink: 1.045 });
-    RING(armL, 0.138, 0.158, 0.22, gold, [0, -0.53, 0.008], { seg: 18, open: false, scale: [1, 1, 1.02], ink: 1.06 });
-    SPH(armL, 0.15, dark, [0, -0.77, 0.055], { scale: [0.96, 0.9, 1.05], ink: 1.05 });
-    RB(armL, 0.22, 0.06, 0.19, 0.03, gold, [0, -0.71, 0.08], { rot: [0.2, 0, 0], ink: 1.065 });
-    for (let i = 0; i < 4; i++) SPH(armL, 0.028, goldLight, [-0.078 + i * 0.052, -0.685, 0.175], { ink: 1.1, widthSegments: 8, heightSegments: 6 });
-    for (let i = 0; i < 4; i++) {
-      const x = -0.11 + i * 0.073;
-      CLAW(armL, [[x, -0.82, 0.12], [x * 1.12, -0.9, 0.34], [x * 1.28, -0.86, 0.62], [x * 1.2, -0.74, 0.84]], 0.038, gold, { tip: 0.15, segments: 12 });
-    }
-    CLAW(armL, [[-0.13, -0.75, 0.1], [-0.23, -0.8, 0.26], [-0.28, -0.76, 0.46]], 0.034, gold, { tip: 0.13, segments: 10 });
-    for (const side of [-1, 1]) SPH(armL, 0.04, emberGlow, [side * 0.05, -0.8, 0.13], { scale: [1, 1, 0.6], ink: false });
-    armL.rotation.x = -0.25;
-    armL.rotation.z = 0.2;
-    parts.armL = armL;
-    parts.armBase.L = -0.25;
-    parts.armZ.L = 0.2;
-
-    group.scale.setScalar(1.3);
+  } else if (ENEMY_INFO[kind].boss) {
+    const kit = { toon, cloth, ember, RB, CAP, SPH, TOR, LATHE, TUBE, CONE, pivot };
+    (kind === 'tyrant' ? buildTyrant : buildPulpit)(kit, group, parts);
   }
 
   if (kind === 'bomber') {
@@ -992,7 +730,7 @@ function buildModel(kind) {
 }
 
 // Parts that animateEnemy moves. Everything else is merged into its nearest one of these.
-const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'halo'];
+const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core'];
 const templates = new Map();
 
 // Sculpting and merging is slow, so each kind is built once and then cloned.
@@ -1117,17 +855,18 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const kind = model.kind;
   const move = clamp(opts.move || 0, 0, 1.4);
   const phase = opts.phase || 0;
-  const strideFreq = kind === 'husk' ? 6.5 : kind === 'herald' ? 6.0 : 9.5;
-  const swingAmt = kind === 'herald' ? 0.4 : kind === 'husk' ? 0.5 : 0.72;
+  const boss = !!ENEMY_INFO[kind].boss;
+  const strideFreq = kind === 'husk' ? 6.5 : boss ? 5.2 : 9.5;
+  const swingAmt = boss ? 0.34 : kind === 'husk' ? 0.5 : 0.72;
   const sw = Math.sin(time * strideFreq + phase) * swingAmt * move;
   if (p.legL) p.legL.rotation.x = sw;
   if (p.legR) p.legR.rotation.x = -sw;
 
   const bob = Math.abs(Math.sin(time * strideFreq + phase)) * (kind === 'husk' ? 0.06 : 0.04) * move;
-  const float = kind === 'herald' ? Math.sin(time * 1.9 + phase) * 0.035 : 0;
+  const float = boss ? Math.sin(time * 1.6 + phase) * 0.025 : 0; // heavy breathing
   p.body.position.y = p.bodyBaseY + bob + float;
 
-  let lean = kind === 'bomber' ? 0.14 + move * 0.16 : kind === 'stalker' ? 0.08 + move * 0.14 : kind === 'choirman' ? 0.04 + move * 0.06 : kind === 'herald' ? 0.03 : 0.06 + move * 0.08;
+  let lean = kind === 'bomber' ? 0.14 + move * 0.16 : kind === 'stalker' ? 0.08 + move * 0.14 : kind === 'choirman' ? 0.04 + move * 0.06 : boss ? 0.04 + move * 0.05 : 0.06 + move * 0.08;
   const t = opts.attackT;
   let armLTarget = p.armBase.L ?? 0;
   let armRTarget = p.armBase.R ?? 0;
@@ -1159,25 +898,20 @@ export function animateEnemy(model, dt, time, opts = {}) {
     armRTarget += Math.sin(time * strideFreq + phase) * 0.07 * move;
     if (p.gun) p.gun.position.z = p.gunBaseZ - (opts.recoil || 0) * 0.1;
     lean -= (opts.recoil || 0) * 0.025;
-  } else if (kind === 'herald') {
-    armLTarget += Math.sin(time * 1.8 + phase) * 0.08;
+  } else if (boss) {
+    // The Pulpit walks on its knuckles, so its arms stride; the Tyrant's only sway.
+    const step = Math.sin(time * strideFreq + phase) * move * (kind === 'pulpit' ? 0.3 : 0.1);
+    armLTarget -= step;
+    armRTarget += step;
     if (t !== undefined && t !== null) {
       const c = attackCurve(t, 0.5, 0.18, 0.32);
-      if (c < 0) {
-        armRTarget += c * 1.55;
-        armLTarget += c * 0.7;
-        lean += c * 0.18;
-      } else {
-        armRTarget = p.armBase.R - 1.55 + c * 1.95;
-        armLTarget = p.armBase.L - 0.7 + c * 0.9;
-        lean += c * 0.3;
-      }
+      // Both wind up and come down: the Pulpit with both fists, the Tyrant with the bell leading.
+      const lift = c < 0 ? c * 1.5 : -1.5 + c * 1.75;
+      armRTarget += lift;
+      armLTarget += lift * (kind === 'pulpit' ? 1 : 0.45);
+      lean += c * (c < 0 ? 0.16 : 0.26);
     }
-    if (p.halo) p.halo.rotation.z += dt * 0.9;
-    if (p.core) {
-      const s = 1 + Math.sin(time * 6 + phase) * 0.13;
-      p.core.scale.setScalar(s);
-    }
+    if (p.core) p.core.scale.setScalar(1 + Math.sin(time * 6 + phase) * 0.14);
   }
 
   if (p.armL) p.armL.rotation.x = damp(p.armL.rotation.x, armLTarget, 15, dt);
@@ -1185,5 +919,5 @@ export function animateEnemy(model, dt, time, opts = {}) {
   p.body.rotation.x = damp(p.body.rotation.x, lean, 10, dt);
   const stagger = opts.stagger || 0;
   p.body.rotation.z = Math.sin(time * 48 + phase) * 0.13 * stagger;
-  if (p.head) p.head.rotation.x = damp(p.head.rotation.x, kind === 'herald' ? -0.05 : 0.02, 5, dt);
+  if (p.head) p.head.rotation.x = damp(p.head.rotation.x, boss ? -0.05 : 0.02, 5, dt);
 }

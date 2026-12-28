@@ -48,20 +48,23 @@ export const CLOCK_CARRY_CAP = 15;      // most time a fast clear can carry forw
 
 // Champion variants. `clock` scales the floor's Ash Clock limit to match the longer fight.
 export const CHAMPIONS = {
-  herald: { name: 'HERALD OF ASH', rule: 'The pit is sealed. Only one of you walks out.', clock: 1 },
-  quick: { name: 'THE QUICK HERALD', rule: 'It strikes and moves faster, but breaks sooner.', clock: 1 },
-  caller: { name: 'THE HERALD CALLER', rule: 'It calls Ash Stalkers as it weakens.', clock: 1.2 },
-  warded: { name: 'THE WARDED HERALD', rule: 'Break its ward first. Shock breaks it twice as fast.', clock: 1.2 },
+  plain: { name: '', rule: 'The pit is sealed. Only one of you walks out.', clock: 1 },
+  quick: { name: 'QUICK', rule: 'It strikes and moves faster, but breaks sooner.', clock: 1 },
+  caller: { name: 'CALLING', rule: 'It calls Ash Stalkers as it weakens.', clock: 1.2 },
+  warded: { name: 'WARDED', rule: 'Break its ward first. Shock breaks it twice as fast.', clock: 1.2 },
 };
 
-// Depths 5 and 10 keep the original Herald. Endless champions change with depth and seed.
+// The two bosses take turns: the Bell Tyrant at 5, The Pulpit at 10, and so on down.
+export const bossFor = (depth) => (depth % 10 === 0 ? 'pulpit' : 'tyrant');
+
+// Depths 5 and 10 fight them plain. Endless champions change with depth and seed.
 export function championFor(depth, seed = 0) {
-  if (depth <= 10) return 'herald';
+  if (depth <= 10) return 'plain';
   const list = ['quick', 'caller', 'warded'];
   return list[((seed >>> 0) + Math.floor(depth / 5)) % list.length];
 }
 
-export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount, champion = 'herald') {
+export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount, champion = 'plain') {
   if (kind === 'boss') return Math.round((28 + 10 * depth) * (CHAMPIONS[champion]?.clock || 1));
   if (kind === 'arena') return Math.round(12 + 4 * depth + 2.9 * enemyCount + 1.6 * waveCount);
   return Math.round(30 + 3 * depth + 2.2 * enemyCount + 1.5 * roomCount);
@@ -251,7 +254,7 @@ export function generateLayout(opts = {}) {
   }
 
   // Doorway points: where a corridor cell touches a room cell. Props stay clear of these
-  // so big enemies (the Herald) can always walk through a door.
+  // so big enemies (the bosses) can always walk through a door.
   rooms.forEach(() => roomDoors.push([]));
   for (let z = 0; z < GRID; z++) {
     for (let x = 0; x < GRID; x++) {
@@ -667,9 +670,9 @@ export function generateLayout(opts = {}) {
       spawns.push(s);
     };
     if (isBoss) {
-      // Champion arena: the Herald holds the centre. Adds fill the pit around him.
+      // Champion arena: the boss holds the centre. Adds fill the pit around him.
       const wave = [];
-      put(wave, 0, 'herald', { x: AC.cx, z: AC.cz - 2.0 }, true);
+      put(wave, 0, bossFor(depth), { x: AC.cx, z: AC.cz - 2.0 }, true);
       const addCount = Math.min(4 + Math.floor(depth / 5) * 2, 10);
       for (let n = 0; n < addCount; n++) {
         const spot = takeSpot(wave, 7.0, false);
@@ -693,7 +696,7 @@ export function generateLayout(opts = {}) {
       }
     }
   } else if (!isPrep) {
-    if (isBoss) spawns.push({ kind: 'herald', boss: true, x: rooms[exitIdx].cx, z: rooms[exitIdx].cz, room: exitIdx });
+    if (isBoss) spawns.push({ kind: bossFor(depth), boss: true, x: rooms[exitIdx].cx, z: rooms[exitIdx].cz, room: exitIdx });
     const normalCount = isBoss
       ? Math.min(4 + Math.floor(depth / 5) * 2, 10)
       : Math.min(6 + depth * 2, 24);
@@ -848,7 +851,7 @@ export function generateLayout(opts = {}) {
 
   // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
   const champion = isBoss ? championFor(depth, seed) : null;
-  const clockLimit = opts.menu || isPrep ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'herald');
+  const clockLimit = opts.menu || isPrep ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'plain');
 
   return {
     depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,

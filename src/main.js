@@ -11,7 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
-import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
+import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
@@ -487,7 +487,7 @@ function spawnEnemy(kind, x, z) {
     id: nextEnemyId++, kind, info, model, group, x, z, y: 0,
     hp: maxHp, maxHp, radius: info.radius, height: info.height,
     speed: info.speed * sc.speed, dmgMul: sc.dmg, xpValue: Math.round(info.xp * (1 + 0.05 * (Math.max(1, state.wave) - 1))),
-    state: 'spawn', spawning: true, spawnT: 0, baseScale: kind === 'herald' ? 1.3 : 1,
+    state: 'spawn', spawning: true, spawnT: 0, baseScale: info.scale,
     phase: Math.random() * 10, flash: 0, staggerT: 0, attackCooldown: randRange(0.8, 2.0),
     attacking: false, attack: null, burstLeft: 0, burstTimer: 0, recoil: 0,
     slowTimer: 0, status: { burn: { time: 0, dps: 0, tick: 0 }, corrode: { time: 0, dps: 0, tick: 0 } },
@@ -503,9 +503,9 @@ function spawnEnemy(kind, x, z) {
   enemies.push(enemy);
   createEnemyBar(enemy);
   if (info.boss) {
-    applyChampion(enemy, state.layout?.champion || 'herald');
+    applyChampion(enemy, state.layout?.champion || 'plain');
     state.boss = enemy;
-    els.bossName.textContent = CHAMPIONS[enemy.champion].name;
+    els.bossName.textContent = championName(enemy.champion, enemy.kind);
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
     els.bossFill.style.width = '100%';
     els.bossFill.classList.remove('enraged');
@@ -518,6 +518,11 @@ function spawnEnemy(kind, x, z) {
   dust.burst(new THREE.Vector3(x, 0.3, z), '#3d2b38', 18, { speedMin: 1, speedMax: 3.4, lifeMin: 0.5, lifeMax: 1.0, gravity: -0.4, up: 0.8 });
   rebuildRayTargets();
   return enemy;
+}
+
+// "BELL TYRANT", or "QUICK BELL TYRANT" for an endless variant.
+function championName(key, kind) {
+  return `${CHAMPIONS[key].name} ${ENEMY_INFO[kind].label.toUpperCase()}`.trim();
 }
 
 // --- Champion variants -----------------------------------------------------
@@ -546,7 +551,7 @@ function summonAdds(e) {
     if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
     spawnEnemy('stalker', x, z);
   }
-  showBanner('THE HERALD CALLS', 'STALKERS', 'Cut them down or keep moving.', 1600, true);
+  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, 'STALKERS', 'Cut them down or keep moving.', 1600, true);
   audio.bossRoar();
 }
 
@@ -708,7 +713,7 @@ function applyCorrode(e, w) {
   refreshDot(e.status.corrode, w.stats.damage * 0.3, w, 4.2);
 }
 function applySlow(e, seconds = 2.8) {
-  e.slowTimer = Math.max(e.slowTimer, e.kind === 'herald' ? seconds * 0.55 : seconds);
+  e.slowTimer = Math.max(e.slowTimer, e.info.boss ? seconds * 0.55 : seconds);
 }
 function nearestOtherEnemy(target, maxDist) {
   let best = null, bestD = maxDist;
@@ -811,12 +816,12 @@ function applyDamage(enemy, amount, opts = {}) {
   enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
   if (!enemy.dummy) state.run.damageDealt += dmg;
 
-  if (enemy.kind === 'herald' && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.35) {
+  if (enemy.info.boss && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.35) {
     enemy.enraged = true;
     enemy.speed *= 1.22;
     els.bossFill.classList.add('enraged');
     els.bossSub.textContent = 'ENRAGED · KILL IT QUICKLY';
-    showBanner('THE HERALD BURNS BRIGHTER', 'ENRAGED', 'Its attacks are faster. Keep moving.', 2200, true);
+    showBanner(`${ENEMY_INFO[enemy.kind].label.toUpperCase()} BURNS BRIGHTER`, 'ENRAGED', 'Its attacks are faster. Keep moving.', 2200, true);
     audio.bossRoar();
     shake = Math.max(shake, 0.5);
     sparks.burst(new THREE.Vector3(enemy.x, 2.2, enemy.z), '#ff6a2a', 46, { speedMin: 3, speedMax: 10, lifeMin: 0.4, lifeMax: 0.9, gravity: 1 });
@@ -971,7 +976,7 @@ function spawnDrops(enemy) {
     p.vy += 0.8;
     return g;
   };
-  if (enemy.kind === 'herald') {
+  if (enemy.info.boss) {
     const forceLeg = Math.random() < 0.6;
     dropWeapon({ forceLegendary: forceLeg, minRarity: forceLeg ? 'common' : 'epic', luck: 5, level: lvl + 1 }, randRange(-1.0, -0.4), randRange(-0.7, 0.7));
     dropWeapon({ minRarity: 'rare', luck: 1.5, level: lvl }, randRange(0.4, 1.0), randRange(-0.7, 0.7));
@@ -1040,7 +1045,7 @@ function startEnemyAttack(e, type, duration, strikeAt, radius, cooldown) {
 }
 
 function checkLOS(e) {
-  const ox = e.x, oy = e.kind === 'herald' ? 2.0 : 1.35, oz = e.z;
+  const ox = e.x, oy = e.info.boss ? 2.4 : 1.35, oz = e.z;
   const tx = player.pos.x, ty = player.pos.y + 1.35, tz = player.pos.z;
   const dx = tx - ox, dy = ty - oy, dz = tz - oz;
   const dist = Math.hypot(dx, dy, dz);
@@ -1160,7 +1165,7 @@ function updateEnemies(dt, t) {
       const fd = state.layout.flowDir(e.x, e.z, player.pos.x, player.pos.z);
       if (fd) { gx = fd[0]; gz = fd[1]; }
     }
-    const slowMul = e.slowTimer > 0 ? (e.kind === 'herald' ? 0.62 : 0.45) : 1;
+    const slowMul = e.slowTimer > 0 ? (e.info.boss ? 0.62 : 0.45) : 1;
     let moveX = 0, moveZ = 0, moveSpeed = 0;
     let attackT = null;
 
@@ -1188,7 +1193,7 @@ function updateEnemies(dt, t) {
           }
         } else if (a.type === 'slam') {
           audio.slam();
-          shake = Math.max(shake, e.kind === 'herald' ? 0.65 : 0.45);
+          shake = Math.max(shake, e.info.boss ? 0.65 : 0.45);
           const gp = new THREE.Vector3(e.x, 0.25, e.z);
           dust.burst(gp, '#7a5846', 26, { speedMin: 2.5, speedMax: 7, lifeMin: 0.4, lifeMax: 0.85, gravity: 0, up: 0.8 });
           sparks.burst(gp, '#ff8a3a', 22, { speedMin: 3, speedMax: 9, lifeMin: 0.22, lifeMax: 0.55, gravity: -4 });
@@ -1233,7 +1238,7 @@ function updateEnemies(dt, t) {
       } else if (dist > 2.9) {
         moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
       }
-    } else if (e.kind === 'herald') {
+    } else if (e.info.boss) {
       e.strafeTimer -= dt;
       if (e.strafeTimer <= 0) { e.strafeTimer = randRange(1.5, 2.8); e.strafeDir = Math.random() < 0.5 ? -1 : 1; }
       if (e.attackCooldown <= 0 && dist <= 4.9) {
@@ -2290,7 +2295,7 @@ function closeManual() {
 // ---------------------------------------------------------------------------
 // Floors: random dungeons, room ambushes and the rune gate
 // ---------------------------------------------------------------------------
-const FLOOR_TITLES = ['FIRST BLOOD', 'THE CHOIR WAKES', 'DUST AND SCREAMING', 'NO GODS LEFT', 'SOMETHING BIGGER', 'ASH AND IRON', 'THEY KEEP COMING', 'THE PIT HUNGERS', 'NO WAY OUT', 'THE HERALD'];
+const FLOOR_TITLES = ['FIRST BLOOD', 'THE CHOIR WAKES', 'DUST AND SCREAMING', 'NO GODS LEFT', 'SOMETHING BIGGER', 'ASH AND IRON', 'THEY KEEP COMING', 'THE PIT HUNGERS', 'NO WAY OUT', 'THE PULPIT'];
 const MENU_SEED = 20261227;
 
 function setGateNote(show, label, sub) {
@@ -2555,8 +2560,8 @@ function beginFloor(n, seed) {
   els.hudWave.textContent = n;
   els.hudWaveTotal.textContent = '∞';
   if (layout.kind === 'boss') {
-    if (n === 10) showBanner('DEPTH 10 · FINAL CHAMPION', 'HERALD OF ASH', 'Kill the champion. Break the Choir.', 3200, true);
-    else showBanner(`DEPTH ${n} · CHAMPION`, CHAMPIONS[layout.champion].name, CHAMPIONS[layout.champion].rule, 3000, true);
+    if (n === 10) showBanner('DEPTH 10 · FINAL CHAMPION', 'THE PULPIT', 'Kill the champion. Break the Choir.', 3200, true);
+    else showBanner(`DEPTH ${n} · CHAMPION`, championName(layout.champion, bossFor(n)), CHAMPIONS[layout.champion].rule, 3000, true);
   } else if (layout.kind === 'arena') {
     showBanner(`DEPTH ${n} · THE PIT`, 'ARENA · HOLD THE PIT', `Survive ${layout.waves.length} waves. The gate opens when the pit is empty.`, 2800, false);
   } else {
@@ -2763,7 +2768,7 @@ function wakeRoom(roomId) {
   }
 }
 
-// Champion check: the Herald is sleeping in a pack, waiting in a wave queue, or alive.
+// Champion check: the boss is sleeping in a pack, waiting in a wave queue, or alive.
 function bossStanding() {
   const layout = state.layout;
   if (!layout || !layout.isBoss) return false;
@@ -2775,7 +2780,7 @@ function bossStanding() {
       if (layout.waves[i].some((s) => s.boss)) return true;
     }
   }
-  return enemies.some((e) => !e.dead && e.kind === 'herald');
+  return enemies.some((e) => !e.dead && e.info.boss);
 }
 
 // Enemies still to come on the current arena floor (queued plus later waves).
@@ -2891,7 +2896,7 @@ function endFloor() {
   showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Walk into the gold gate to go down.', 2300, false);
 }
 
-// Breaking the Herald ends the floor. Any enemy still awake falls with it, without
+// Breaking the boss ends the floor. Any enemy still awake falls with it, without
 // loot or kill credit, and shots in the air are wiped so the cleared floor is safe.
 function clearBossLeftovers() {
   for (const e of enemies) {
@@ -2912,7 +2917,7 @@ function clearBossLeftovers() {
 function maybeEndFloor() {
   if (state.mode !== 'playing' || !state.waveInProgress) return;
   const layout = state.layout;
-  // Champion floors: breaking the Herald ends the floor. Leftover enemies fall with it.
+  // Champion floors: breaking the boss ends the floor. Leftover enemies fall with it.
   if (layout && layout.isBoss) {
     if (bossStanding()) return;
     state.floorSpawns = [];
@@ -3215,8 +3220,8 @@ function updateHudDynamic(dt) {
     let asleep = 0;
     for (const s of state.floorSpawns) if (!s.awake) asleep++;
     if (layoutHud && layoutHud.isBoss) {
-      const heraldStanding = bossStanding();
-      objective = heraldStanding ? `SLAY THE HERALD · ${alive + asleep + pitPending()} LEFT` : `CHOIR REMAINING · ${alive + pitPending()}`;
+      const championStanding = bossStanding();
+      objective = championStanding ? `SLAY THE CHAMPION · ${alive + asleep + pitPending()} LEFT` : `CHOIR REMAINING · ${alive + pitPending()}`;
     } else if (layoutHud && layoutHud.waves) {
       const pit = state.pit;
       if (pit.waveIndex < 0) objective = 'THE PIT OPENS · GET READY';
