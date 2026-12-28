@@ -1,0 +1,20 @@
+// Player settings: defaults and limits. Shared by the game and the cloud save.
+export const SETTING_RANGES = {
+  volume: { def: 0.7, min: 0, max: 1 },
+  ambience: { def: 1, min: 0, max: 1 },
+  effects: { def: 1, min: 0, max: 1 },
+  sensitivity: { def: 1, min: 0.2, max: 3 },
+  fov: { def: 78, min: 65, max: 100 },
+};
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash'];
+
+// Turn any stored object into a complete, in-range set of settings.
+export function normalizeSettings(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const [key, { def, min, max }] of Object.entries(SETTING_RANGES)) {
+    out[key] = Number.isFinite(s[key]) ? Math.min(max, Math.max(min, s[key])) : def;
+  }
+  for (const key of SETTING_FLAGS) out[key] = !!s[key];
+  return out;
+}

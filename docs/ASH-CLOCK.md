@@ -2,6 +2,27 @@
 
 Design reference for the 1.1.0 mechanic. Numbers here match the code at the time of writing. If you tune the code, update this file and `CHANGELOG.md`.
 
+## Champion variants
+
+Depths 5 and 10 always use the original Herald. From depth 15 the floor seed picks one variant (`CHAMPIONS` in `src/dungeon.js`):
+
+| Variant | Rule | Clock limit |
+| --- | --- | --- |
+| Quick | 30% faster, attacks 35% more often, 15% less health | x1.0 |
+| Caller | Two Ash Stalkers at 66% and at 33% health | x1.2 |
+| Warded | A ward worth 35% of its health; Shock removes it twice as fast | x1.2 |
+
+## Sound cues
+
+| When | Sound |
+| --- | --- |
+| 10 seconds left | LAST BELL horn, then one tick each second |
+| 5 seconds left | Two higher ticks each second |
+| Floor cleared | A chime. SWIFT has four notes, STEADY three, SCRAPED two |
+| Time runs out | Stone grinding shut and a deep bell |
+
+All cues follow volume and mute. Check them by ear after changing them.
+
 ## Pitch
 
 You are a 100-health human with a scrap gun. Gear is your build. Every floor burns a fuse called the Ash Clock. Beat it and the gate opens with a bonus. Miss it and the gate turns to stone.

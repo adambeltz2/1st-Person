@@ -150,6 +150,12 @@
             </button>
             <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
           </div>
+          <div class="seed-row">
+            <input id="seed-input" type="text" maxlength="32" placeholder="SEED (OPTIONAL)" aria-label="Run seed" autocomplete="off" spellcheck="false" />
+            <button id="btn-seed-copy" class="chip-btn" type="button">COPY</button>
+            <button id="btn-daily" class="chip-btn" type="button">DAILY PIT</button>
+            <span id="daily-best" class="daily-best">NOT PLAYED TODAY</span>
+          </div>
           <div class="menu-record">
             <div class="record-cell"><span>BEST DEPTH</span><b id="menu-best-wave">—</b></div>
             <div class="record-cell"><span>TOTAL KILLS</span><b id="menu-best-kills">0</b></div>
@@ -203,6 +209,29 @@
               <label for="volume-slider">VOLUME</label>
               <input id="volume-slider" type="range" min="0" max="100" value="70" />
               <button id="btn-mute-toggle" class="chip-btn">SOUND ON</button>
+            </div>
+            <div class="comfort-grid">
+              <label for="set-effects">EFFECTS</label>
+              <input id="set-effects" type="range" min="0" max="100" />
+              <output></output>
+              <label for="set-ambience">AMBIENCE</label>
+              <input id="set-ambience" type="range" min="0" max="100" />
+              <output></output>
+              <label for="set-sensitivity">AIM SPEED</label>
+              <input id="set-sensitivity" type="range" min="20" max="300" />
+              <output></output>
+              <label for="set-fov">VIEW WIDTH</label>
+              <input id="set-fov" type="range" min="65" max="100" />
+              <output></output>
+              <span>INVERT Y</span>
+              <button id="set-invert" class="chip-btn" type="button">OFF</button>
+              <output></output>
+              <span>LESS SHAKE</span>
+              <button id="set-shake" class="chip-btn" type="button">OFF</button>
+              <output></output>
+              <span>LESS HURT FLASH</span>
+              <button id="set-flash" class="chip-btn" type="button">OFF</button>
+              <output></output>
             </div>
           </div>
           <div class="overlay-card controls-card">
@@ -331,6 +360,8 @@
                 <span class="r-chip r-legendary">LEGENDARY</span>
               </div>
               <p><b class="gold-text">Legendary</b> guns are orange. They have red text and a real special effect: chain lightning, explosions, lifesteal, infinite ammo and more.</p>
+              <h3>SEEDS AND THE DAILY PIT</h3>
+              <p>Every run has a seed. Type the same seed to play the same floors, enemies and champions. Loot still differs. The <b>Daily Pit</b> gives everyone one seed per day (UTC) and keeps your best depth on this device.</p>
               <h3>THE ASH CLOCK</h3>
               <p>You are only human: 100 health, no shield, the same legs. Your gear is your power. Every floor burns an Ash Clock. Clear the floor before it runs out, or the gate turns to stone and the run ends. Clear it fast to earn a grade: <b>SWIFT</b>, <b>STEADY</b> or <b>SCRAPED</b>. Fast clears pay more credits and drop a time cache of gear by the gate. Half of your spare time, up to 15 seconds, carries to the next floor.</p>
               <h3>GEAR</h3>
@@ -349,7 +380,7 @@
                 <li><b>Ash Stalker</b> — fast melee dual-blade fighter. Keep moving.</li>
                 <li><b>Choir Gunner</b> — keeps distance and fires bursts. Use pillars for cover.</li>
                 <li><b>Bone Husk</b> — slow armored brute with a ground slam. Aim for the head.</li>
-                <li><b>Herald of Ash</b> — champion boss. Watch for the sword fan and the slam.</li>
+                <li><b>Herald of Ash</b> — champion boss. Watch for the sword fan and the slam. Past depth 10 it returns Quick, as a Caller of Stalkers, or behind a ward that Shock breaks fast.</li>
               </ul>
             </article>
             <article class="manual-card">

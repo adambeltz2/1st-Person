@@ -46,8 +46,23 @@ export const CLOCK_SWIFT_RATIO = 0.4;   // this share of the limit left = SWIFT
 export const CLOCK_STEADY_RATIO = 0.15; // this share left = STEADY; less = SCRAPED
 export const CLOCK_CARRY_CAP = 15;      // most time a fast clear can carry forward (seconds)
 
-export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount) {
-  if (kind === 'boss') return Math.round(28 + 10 * depth);
+// Champion variants. `clock` scales the floor's Ash Clock limit to match the longer fight.
+export const CHAMPIONS = {
+  herald: { name: 'HERALD OF ASH', rule: 'The pit is sealed. Only one of you walks out.', clock: 1 },
+  quick: { name: 'THE QUICK HERALD', rule: 'It strikes and moves faster, but breaks sooner.', clock: 1 },
+  caller: { name: 'THE HERALD CALLER', rule: 'It calls Ash Stalkers as it weakens.', clock: 1.2 },
+  warded: { name: 'THE WARDED HERALD', rule: 'Break its ward first. Shock breaks it twice as fast.', clock: 1.2 },
+};
+
+// Depths 5 and 10 keep the original Herald. Endless champions change with depth and seed.
+export function championFor(depth, seed = 0) {
+  if (depth <= 10) return 'herald';
+  const list = ['quick', 'caller', 'warded'];
+  return list[((seed >>> 0) + Math.floor(depth / 5)) % list.length];
+}
+
+export function ashClockLimit(kind, depth, enemyCount, waveCount, roomCount, champion = 'herald') {
+  if (kind === 'boss') return Math.round((28 + 10 * depth) * (CHAMPIONS[champion]?.clock || 1));
   if (kind === 'arena') return Math.round(12 + 4 * depth + 2.9 * enemyCount + 1.6 * waveCount);
   return Math.round(30 + 3 * depth + 2.2 * enemyCount + 1.5 * roomCount);
 }
@@ -778,14 +793,15 @@ export function generateLayout(opts = {}) {
   }
 
   // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
-  const clockLimit = opts.menu ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length);
+  const champion = isBoss ? championFor(depth, seed) : null;
+  const clockLimit = opts.menu ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'herald');
 
   return {
     depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,
     floor, roomAt, rooms, entryIdx: 0, exitIdx, bossIdx,
     entry, exit,
     portal, walls, obstacles, pillars, crates, barrels, braziers, bones,
-    spawns, waves, roomCount: rooms.length, connections, clockLimit,
+    spawns, waves, roomCount: rooms.length, connections, clockLimit, champion,
     floorAt, cellOf, updateFlow, flowDir, flow, index: idx,
   };
 }

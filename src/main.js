@@ -9,13 +9,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
-import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CELL, GRID, ORIGIN } from './dungeon.js';
+import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
+import { normalizeSettings } from './settings.js';
+import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
@@ -41,6 +43,7 @@ const els = {
   crosshair: $('crosshair'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
+  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'),
@@ -126,10 +129,12 @@ function writeStorage(key, value) {
 }
 
 let record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
-const savedSettings = Object.assign({ volume: 0.7, muted: false, updatedAt: 0 }, readStorage(SETTINGS_KEY, {}));
+const savedSettings = readStorage(SETTINGS_KEY, {});
+const settings = normalizeSettings(savedSettings);
 const audio = new AudioEngine();
-audio.volume = clamp(Number.isFinite(savedSettings.volume) ? savedSettings.volume : 0.7, 0, 1);
-audio.muted = !!savedSettings.muted;
+audio.volume = settings.volume;
+audio.muted = settings.muted;
+audio.setLevels(settings.ambience, settings.effects);
 
 // ---------------------------------------------------------------------------
 // Shared state
@@ -142,6 +147,7 @@ const state = {
   prevHadLock: false,
   lockedBeforePause: false,
   wave: 0,
+  seed: { seed: 0, label: '', kind: 'random' },
   waveInProgress: false,
   floorCleared: false,
   gateOpen: false,
@@ -220,6 +226,9 @@ function angleLerp(a, b, t) {
 function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
 function randInt(min, max) { return Math.floor(min + Math.random() * (max - min + 1)); }
 
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 function disposeMaterials(root) {
   root.traverse((obj) => {
     if (obj.isMesh && obj.material && obj.material !== outlineMaterial) {
@@ -1016,8 +1025,9 @@ function spawnEnemy(kind, x, z) {
   enemies.push(enemy);
   createEnemyBar(enemy);
   if (info.boss) {
+    applyChampion(enemy, state.layout?.champion || 'herald');
     state.boss = enemy;
-    els.bossName.textContent = info.label;
+    els.bossName.textContent = CHAMPIONS[enemy.champion].name;
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
     els.bossFill.style.width = '100%';
     els.bossFill.classList.remove('enraged');
@@ -1030,6 +1040,58 @@ function spawnEnemy(kind, x, z) {
   dust.burst(new THREE.Vector3(x, 0.3, z), '#3d2b38', 18, { speedMin: 1, speedMax: 3.4, lifeMin: 0.5, lifeMax: 1.0, gravity: -0.4, up: 0.8 });
   rebuildRayTargets();
   return enemy;
+}
+
+// --- Champion variants -----------------------------------------------------
+function applyChampion(e, key) {
+  e.champion = key;
+  e.cooldownMul = 1;
+  e.ward = 0;
+  e.maxWard = 0;
+  e.summonsAt = [];
+  if (key === 'quick') {
+    e.speed *= 1.3;
+    e.cooldownMul = 0.65;
+    e.hp = e.maxHp = Math.round(e.maxHp * 0.85);
+  } else if (key === 'caller') {
+    e.summonsAt = [0.66, 0.33];
+  } else if (key === 'warded') {
+    e.ward = e.maxWard = Math.round(e.maxHp * 0.35);
+  }
+}
+
+// Ash Stalkers step out on open floor near the champion.
+function summonAdds(e) {
+  for (const side of [-1, 1]) {
+    let x = e.x + side * 2.2, z = e.z;
+    const [gx, gz] = state.layout.cellOf(x, z);
+    if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
+    spawnEnemy('stalker', x, z);
+  }
+  showBanner('THE HERALD CALLS', 'STALKERS', 'Cut them down or keep moving.', 1600, true);
+  audio.bossRoar();
+}
+
+// Take damage off an enemy: ward first, then health. Returns the health actually lost.
+function damageHealth(e, amount, weapon, element) {
+  let dmg = amount;
+  if (e.ward > 0) {
+    const power = element === 'shock' ? 2 : 1;
+    const soaked = Math.min(e.ward, dmg * power);
+    e.ward -= soaked;
+    dmg = Math.round(dmg - soaked / power);
+    if (e.ward <= 0) {
+      showBanner('THE WARD BREAKS', 'HIT IT NOW', 'The champion is exposed.', 1500, true);
+      audio.shieldBreak();
+    }
+  }
+  applyLifesteal(weapon, Math.min(dmg, e.hp));
+  e.hp -= dmg;
+  if (e.summonsAt?.length && e.hp > 0 && e.hp <= e.maxHp * e.summonsAt[0]) {
+    e.summonsAt.shift();
+    summonAdds(e);
+  }
+  return dmg;
 }
 
 // --- Enemy projectiles -----------------------------------------------------
@@ -1253,8 +1315,7 @@ function applyLifesteal(w, dealt) {
 function applyDamage(enemy, amount, opts = {}) {
   if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
   const dmg = Math.max(1, Math.round(amount));
-  applyLifesteal(opts.weapon, Math.min(dmg, enemy.hp));
-  enemy.hp -= dmg;
+  damageHealth(enemy, dmg, opts.weapon, opts.element);
   enemy.flash = 1;
   enemy.barVisibleTimer = 4.5;
   enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
@@ -1297,8 +1358,7 @@ function tickStatuses(enemy, dt) {
     if (s.tick >= 0.5) {
       s.tick -= 0.5;
       const dmg = Math.max(1, Math.round(s.dps * 0.5));
-      applyLifesteal(s.weapon, Math.min(dmg, enemy.hp));
-      enemy.hp -= dmg;
+      damageHealth(enemy, dmg, s.weapon, key);
       enemy.flash = Math.max(enemy.flash, 0.35);
       state.run.damageDealt += dmg;
       if (state.mode === 'playing') {
@@ -1621,7 +1681,7 @@ function updateEnemies(dt, t) {
       if (a.t >= 1) {
         e.attacking = false;
         e.attack = null;
-        e.attackCooldown = a.cooldown * (e.enraged ? 0.65 : 1);
+        e.attackCooldown = a.cooldown * (e.enraged ? 0.65 : 1) * (e.cooldownMul || 1);
       }
     } else if (e.kind === 'stalker') {
       if (e.attackCooldown <= 0 && dist <= 2.5) {
@@ -1775,13 +1835,14 @@ function resolvePlayerObstacles() {
 function updateCamera(dt) {
   const moving = player.grounded ? Math.min(1.2, player.moving) : 0;
   const bobY = Math.abs(Math.sin(player.bobTime)) * 0.035 * moving * (player.sprinting ? 1.25 : 1);
-  const targetFov = 78 + (player.sprinting ? 5 : 0) + player.fovKick;
+  const targetFov = settings.fov + (player.sprinting ? 5 : 0) + (settings.reduceShake ? 0 : player.fovKick);
+  const shaking = settings.reduceShake ? shake * 0.15 : shake;
   camera.fov = damp(camera.fov, targetFov, 8, dt);
   camera.updateProjectionMatrix();
   camera.position.set(player.pos.x, player.pos.y + 1.68 + bobY, player.pos.z);
-  const shakePitch = (Math.random() - 0.5) * shake * 0.035;
-  const shakeYaw = (Math.random() - 0.5) * shake * 0.035;
-  const roll = -player.strafeAmt * 0.016 * Math.min(1, player.moving) + (Math.random() - 0.5) * shake * 0.05;
+  const shakePitch = (Math.random() - 0.5) * shaking * 0.035;
+  const shakeYaw = (Math.random() - 0.5) * shaking * 0.035;
+  const roll = -player.strafeAmt * 0.016 * Math.min(1, player.moving) + (Math.random() - 0.5) * shaking * 0.05;
   camera.rotation.set(
     clamp(player.pitch + player.recoilPitch + shakePitch, -1.52, 1.52),
     player.yaw + player.recoilYaw + shakeYaw,
@@ -1852,7 +1913,6 @@ function updatePlayer(dt, t) {
 
 function fireWeapon(w) {
   if (!w) return;
-  const dm = damageMultiplierFor(w);
   if (!w.infinite) w.mag = Math.max(0, w.mag - 1);
   camera.updateMatrixWorld(true);
   const muzzlePos = tmpV1;
@@ -1893,7 +1953,7 @@ function fireWeapon(w) {
     const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : dir.clone().negate();
     if (enemy && !enemy.dead) {
       anyHit = true;
-      let dmg = w.stats.damage * dm;
+      let dmg = w.stats.damage;
       if (w.stats.falloff > 0) dmg *= clamp(1.15 - hit.distance / 34, 0.32, 1);
       const isHead = !!hit.object.userData.head;
       const isCrit = isHead || Math.random() < 0.055;
@@ -1929,11 +1989,6 @@ function fireWeapon(w) {
   audio.shoot(w.type);
   if (!w.infinite && w.mag <= 0 && w.reserve > 0) startReload();
   updateHudWeapons();
-}
-
-// Legendary custom names keep their hand-tuned stats; this hook leaves room for future tuning.
-function damageMultiplierFor(w) {
-  return 1;
 }
 
 function tryJump() {
@@ -2076,13 +2131,17 @@ function refreshRecordUI() {
 }
 // When the settings last changed. Records merge by maximum, so only settings need it.
 let saveStamp = Number(savedSettings.updatedAt) || 0;
+// Volume and mute live in the audio engine; everything else lives in `settings`.
+function currentSettings() {
+  return { ...settings, volume: audio.volume, muted: audio.muted };
+}
 function writeSettings() {
-  writeStorage(SETTINGS_KEY, { volume: audio.volume, muted: audio.muted, updatedAt: saveStamp });
+  writeStorage(SETTINGS_KEY, { ...currentSettings(), updatedAt: saveStamp });
 }
 function localSaveData() {
   return {
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
-    settings: { volume: audio.volume, muted: audio.muted },
+    settings: currentSettings(),
     updatedAt: saveStamp,
   };
 }
@@ -2093,8 +2152,10 @@ function applyCloudSave(save) {
   record.totalKills = Math.max(record.totalKills, save.record.totalKills);
   record.legendaries = Math.max(record.legendaries, save.record.legendaries);
   saveStamp = Math.max(saveStamp, save.updatedAt || 0);
-  audio.setVolume(clamp(Number(save.settings.volume), 0, 1));
-  audio.setMuted(!!save.settings.muted);
+  Object.assign(settings, normalizeSettings(save.settings));
+  audio.setVolume(settings.volume);
+  audio.setMuted(settings.muted);
+  audio.setLevels(settings.ambience, settings.effects);
   writeStorage(RECORD_KEY, record);
   writeSettings();
   refreshRecordUI();
@@ -2104,16 +2165,49 @@ function saveRecord() {
   writeStorage(RECORD_KEY, record);
   pushCloudSave();
 }
+// Add whatever this run has not yet counted toward the lifetime totals.
+function bankRunTotals() {
+  const run = state.run;
+  record.totalKills += run.kills - (run.bankedKills || 0);
+  record.legendaries += run.legendaryFound - (run.bankedLegendaries || 0);
+  run.bankedKills = run.kills;
+  run.bankedLegendaries = run.legendaryFound;
+}
+
+// A closed tab must not lose the run. The run can still go on if the page comes back.
+function saveOnLeave() {
+  if (state.mode === 'menu' || state.runRecorded || !state.run.startedAt) return;
+  bankRunTotals();
+  record.bestWave = Math.max(record.bestWave, state.wave);
+  saveDailyResult();
+  saveRecord();
+}
+
+// The Daily Pit keeps its own best for the day, on this device.
+const DAILY_KEY = 'dust-and-bone-daily-v1';
+function saveDailyResult() {
+  const s = state.seed;
+  if (s.kind !== 'daily' || !state.run.startedAt) return;
+  const result = { date: s.date, depth: state.wave, kills: state.run.kills };
+  writeStorage(DAILY_KEY, betterDaily(readStorage(DAILY_KEY, null), result));
+}
+function refreshDailyUI() {
+  const best = readStorage(DAILY_KEY, null);
+  const today = dailySeed().date;
+  els.dailyBest.textContent = best && best.date === today ? `TODAY'S BEST: DEPTH ${best.depth} · ${best.kills} KILLS` : 'NOT PLAYED TODAY';
+}
+
 function commitRunRecord(final = true) {
   if (final) {
     if (state.runRecorded || !state.run.startedAt) return;
     state.runRecorded = true;
-    record.totalKills += state.run.kills;
-    record.legendaries += state.run.legendaryFound;
+    bankRunTotals();
   }
   record.bestWave = Math.max(record.bestWave, state.wave);
+  saveDailyResult();
   saveRecord();
   refreshRecordUI();
+  refreshDailyUI();
 }
 
 function saveSettings() {
@@ -2121,7 +2215,41 @@ function saveSettings() {
   writeSettings();
   pushCloudSave();
 }
+// Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
+const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100]];
+const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash']];
+
+function registerSettingControls() {
+  for (const [id, key, scale] of SETTING_SLIDERS) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      settings[key] = Number(el.value) / scale;
+      audio.setLevels(settings.ambience, settings.effects);
+      saveSettings();
+      syncSettingsUI(false);
+    });
+  }
+  for (const [id, key] of SETTING_TOGGLES) {
+    document.getElementById(id).addEventListener('click', () => {
+      settings[key] = !settings[key];
+      saveSettings();
+      syncSettingsUI(false);
+      audio.ui();
+    });
+  }
+}
+
 function syncSettingsUI(showIndicator = false) {
+  for (const [id, key, scale] of SETTING_SLIDERS) {
+    const el = document.getElementById(id);
+    el.value = String(Math.round(settings[key] * scale));
+    el.nextElementSibling.textContent = key === 'fov' ? `${el.value}°` : `${el.value}%`;
+  }
+  for (const [id, key] of SETTING_TOGGLES) {
+    const el = document.getElementById(id);
+    el.textContent = settings[key] ? 'ON' : 'OFF';
+    el.setAttribute('aria-pressed', String(settings[key]));
+  }
   els.volumeSlider.value = String(Math.round(audio.volume * 100));
   els.btnMuteToggle.textContent = audio.muted ? 'SOUND OFF' : 'SOUND ON';
   if (showIndicator) {
@@ -2184,7 +2312,8 @@ function renderPauseStats() {
     <div class="ps-cell"><span>DEPTH</span><b>${state.wave}</b></div>
     <div class="ps-cell"><span>KILLS</span><b>${state.run.kills}</b></div>
     <div class="ps-cell"><span>CREDITS</span><b>${state.credits}</b></div>
-    <div class="ps-cell"><span>LEVEL</span><b>${player.level}</b></div>`;
+    <div class="ps-cell"><span>LEVEL</span><b>${player.level}</b></div>
+    <div class="ps-cell seed"><span>SEED</span><b>${escapeHTML(state.seed.label)}</b></div>`;
 }
 
 function openPause() {
@@ -2409,6 +2538,7 @@ function renderEndStats(container) {
     ['TIME IN THE PIT', `${mins}:${String(secs).padStart(2, '0')}`, ''],
     ['DAMAGE DEALT', Math.round(state.run.damageDealt).toLocaleString('en-US'), ''],
     ['SWIFT / STEADY / SCRAPED', gradesText(state.run.grades), ''],
+    ['SEED', escapeHTML(state.seed.label), 'seed'],
   ];
   container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
 }
@@ -2592,7 +2722,13 @@ function updateClock(dt) {
   }
   if (!c.active || !state.waveInProgress) return;
   if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
+  const before = c.left;
   c.left = Math.max(0, c.left - dt);
+  // One tick a second for the last ten, two a second for the last five.
+  if (c.left > 0 && c.left <= 10) {
+    const step = c.left <= 5 ? 2 : 1;
+    if (Math.ceil(c.left * step) < Math.ceil(before * step)) audio.clockTick(c.left <= 5);
+  }
   if (!c.lastBell && c.left <= 10) {
     c.lastBell = true;
     showBanner('LAST BELL', '10 SECONDS', 'Clear the floor. The gate is about to seal.', 1700, true);
@@ -2706,7 +2842,7 @@ function sealFloor() {
   renderEndStats(els.sealedStats);
   els.sealed.classList.remove('hidden');
   ensurePadFocus();
-  audio.shieldBreak();
+  audio.gateSealed();
 }
 
 function clearFloorEntities() {
@@ -2747,7 +2883,7 @@ function clearFloorEntities() {
 
 // Build a fresh random floor, move the player to its entry pad and arm the ambushes.
 function beginFloor(n, seed) {
-  const layout = generateLayout({ depth: n, seed });
+  const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n) });
   state.layout = layout;
   state.wave = n;
   state.waveInProgress = true;
@@ -2778,7 +2914,7 @@ function beginFloor(n, seed) {
   els.hudWaveTotal.textContent = '∞';
   if (layout.kind === 'boss') {
     if (n === 10) showBanner('DEPTH 10 · FINAL CHAMPION', 'HERALD OF ASH', 'Kill the champion. Break the Choir.', 3200, true);
-    else showBanner(`DEPTH ${n} · CHAMPION`, 'HERALD OF ASH', 'The pit is sealed. Only one of you walks out.', 3000, true);
+    else showBanner(`DEPTH ${n} · CHAMPION`, CHAMPIONS[layout.champion].name, CHAMPIONS[layout.champion].rule, 3000, true);
   } else if (layout.kind === 'arena') {
     showBanner(`DEPTH ${n} · THE PIT`, 'ARENA · HOLD THE PIT', `Survive ${layout.waves.length} waves. The gate opens when the pit is empty.`, 2800, false);
   } else {
@@ -2938,6 +3074,7 @@ function endFloor() {
   addCredits(Math.round(creditPay * gradeMult));
   addXp(xpPay);
   if (res) {
+    audio.clockChime(res.grade);
     spawnTimeCache(res, layout);
     showToast(`ASH CLOCK · ${GRADE_LABEL[res.grade]} · cleared in ${formatDuration(res.used)}${res.carry > 0 ? ` · +${res.carry}s carried` : ''}`, 2800);
   }
@@ -2949,6 +3086,7 @@ function endFloor() {
   updateVitalsHud();
   updateClockHud();
   record.bestWave = Math.max(record.bestWave, cleared);
+  saveDailyResult();
   saveRecord();
   refreshRecordUI();
 
@@ -3102,7 +3240,7 @@ function resetRun() {
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
-  camera.fov = 78;
+  camera.fov = settings.fov;
   camera.updateProjectionMatrix();
   vmRoot.visible = true;
   equipWeapon(0, false);
@@ -3114,8 +3252,28 @@ function resetRun() {
   beginFloor(1);
 }
 
-function startGame() {
+// The seed for a new run: the Daily Pit, whatever is typed on the title screen, or random.
+function chooseSeed(daily = false) {
+  if (daily) return { ...dailySeed(), kind: 'daily' };
+  const typed = parseSeed(els.seedInput.value);
+  return typed ? { ...typed, kind: 'seeded' } : { ...randomSeed(), kind: 'random' };
+}
+
+function copySeed() {
+  const text = els.seedInput.value.trim() || state.seed.label;
+  if (!text) return;
+  const done = (ok) => {
+    els.btnSeedCopy.textContent = ok ? 'COPIED' : 'COPY FAILED';
+    setTimeout(() => { els.btnSeedCopy.textContent = 'COPY'; }, 1400);
+  };
+  if (!navigator.clipboard) { done(false); return; }
+  navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+}
+
+function startGame(opts = {}) {
   audio.init();
+  state.seed = chooseSeed(!!opts.daily);
+  document.activeElement?.blur();
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
   els.pause.classList.add('hidden');
@@ -3139,6 +3297,8 @@ function restartRun() {
   els.victory.classList.add('hidden');
   els.sealed.classList.add('hidden');
   els.hud.classList.remove('hidden');
+  // A chosen or daily seed replays the same floors; a random run rolls new ones.
+  if (state.seed.kind === 'random') state.seed = { ...randomSeed(), kind: 'random' };
   resetRun();
   requestLock();
 }
@@ -3175,6 +3335,8 @@ function quitToTitle() {
   camera.fov = 66;
   camera.updateProjectionMatrix();
   refreshRecordUI();
+  refreshDailyUI();
+  els.seedInput.placeholder = state.seed.label ? `LAST: ${state.seed.label}` : 'SEED (OPTIONAL)';
   ensurePadFocus();
 }
 
@@ -3202,7 +3364,8 @@ function updateHudDynamic(dt) {
     els.bossHp.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
     els.bossFill.style.width = `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`;
     els.bossFill.classList.toggle('enraged', !!boss.enraged);
-    els.bossSub.textContent = boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
+    els.bossSub.textContent = boss.ward > 0 ? `WARD ${Math.ceil(boss.ward)} · SHOCK BREAKS IT FASTER`
+      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
   } else {
     els.bossBar.classList.add('hidden');
   }
@@ -3251,7 +3414,7 @@ function updatePlaying(dt, t) {
   updatePickups(dt, t);
   shake = damp(shake, 0, 10, dt);
   hurtFlash = Math.max(0, hurtFlash - dt * 2.3);
-  els.hurtFlash.style.opacity = (hurtFlash * 0.9).toFixed(3);
+  els.hurtFlash.style.opacity = (hurtFlash * (settings.reduceFlash ? 0.25 : 0.9)).toFixed(3);
   els.lowHp.classList.toggle('active', player.hp > 0 && player.hp / player.maxHp < 0.3);
   updateHudDynamic(dt);
 }
@@ -3551,8 +3714,8 @@ function padModeOff() {
 
 function handlePadInput(dt, pad) {
   if (state.mode === 'playing') {
-    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * dt;
-    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * 1.9 * dt, -1.48, 1.48);
+    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * settings.sensitivity * dt;
+    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * settings.sensitivity * dt, -1.48, 1.48);
     if (pad.next) cycleWeapon(1);
     if (pad.prev) cycleWeapon(-1);
     if (pad.interact) tryInteract();
@@ -3688,9 +3851,9 @@ function onMouseMove(e) {
   if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
   if (state.mode !== 'playing') return;
   if (!state.locked && !state.pointerFallback) return;
-  const sens = 0.0021 * (state.locked ? 1 : 1.2);
+  const sens = 0.0021 * (state.locked ? 1 : 1.2) * settings.sensitivity;
   player.yaw -= (e.movementX || 0) * sens;
-  player.pitch = clamp(player.pitch - (e.movementY || 0) * sens, -1.48, 1.48);
+  player.pitch = clamp(player.pitch - (e.movementY || 0) * sens * (settings.invertY ? -1 : 1), -1.48, 1.48);
 }
 
 function onMouseDown(e) {
@@ -3813,7 +3976,7 @@ function onKeyDown(e) {
     if (code === 'Escape') { e.preventDefault(); closeManual(); }
     return;
   }
-  if (code === 'Enter' && state.mode === 'menu' && document.activeElement === document.body) {
+  if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
     startGame();
   }
 }
@@ -3833,6 +3996,8 @@ function refreshMenuLootCards() {
 
 function registerEvents() {
   els.btnStart.addEventListener('click', () => { audio.init(); startGame(); });
+  els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
+  els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
   els.btnManualClose.addEventListener('click', () => { closeManual(); });
   els.btnResume.addEventListener('click', () => { resumeGame(); });
@@ -3846,6 +4011,7 @@ function registerEvents() {
     syncSettingsUI(false);
   });
   els.btnMuteToggle.addEventListener('click', () => { toggleMute(); });
+  registerSettingControls();
   if (els.accountBtn) {
     els.accountBtn.addEventListener('click', () => {
       audio.init();
@@ -3889,6 +4055,7 @@ function registerEvents() {
     input.fireHeld = false;
     showPadIndicator('GAMEPAD DISCONNECTED');
   });
+  window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('pointerlockchange', handlePointerLockChange);
   document.addEventListener('pointerlockerror', lockUnavailable);
   document.addEventListener('mousemove', onMouseMove);
@@ -3903,7 +4070,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
-window.__game = {
+if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, localSaveData, getCloudStatus, mergeSave,
@@ -3963,6 +4130,7 @@ function boot() {
   els.hudWaveTotal.textContent = '∞';
   refreshMenuLootCards();
   refreshRecordUI();
+  refreshDailyUI();
   syncSettingsUI(false);
   registerEvents();
   initAccount();
