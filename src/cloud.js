@@ -4,6 +4,7 @@
 // so the game still runs on local saves without them.
 // ---------------------------------------------------------------------------
 import { normalizeSettings } from './settings.js';
+import { betterDaily } from './run.js';
 
 const env = import.meta.env || {};
 
@@ -22,6 +23,14 @@ const num = (v, fallback, min, max) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
+// The Daily Pit best for one day: date is YYYY-MM-DD, depth and kills are whole numbers.
+export function normalizeDaily(d) {
+  if (!d || typeof d !== 'object') return null;
+  const date = typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : '';
+  if (!date) return null;
+  return { date, depth: Math.floor(num(d.depth, 0, 0, 9999)), kills: Math.floor(num(d.kills, 0, 0, 1e9)) };
+}
+
 // Make any save object safe to store and use: plain numbers, known keys, sane limits.
 export function normalizeSave(save) {
   const s = save && typeof save === 'object' ? save : {};
@@ -33,6 +42,7 @@ export function normalizeSave(save) {
       totalKills: Math.floor(num(r.totalKills, 0, 0, 1e9)),
       legendaries: Math.floor(num(r.legendaries, 0, 0, 1e9)),
     },
+    daily: normalizeDaily(s.daily),
     settings: normalizeSettings(st),
     updatedAt: num(s.updatedAt, 0, 0, Number.MAX_SAFE_INTEGER),
   };
@@ -46,7 +56,15 @@ export function recordIsForeign(ownerUid, accountUid) {
 }
 export function localRecordForAccount(save, ownerUid, accountUid) {
   if (!recordIsForeign(ownerUid, accountUid)) return save;
-  return { ...save, record: { bestWave: 0, totalKills: 0, legendaries: 0 } };
+  return { ...save, record: { bestWave: 0, totalKills: 0, legendaries: 0 }, daily: null };
+}
+
+// Merge two Daily Pit bests. The later day wins; for the same day the better run wins.
+export function mergeDaily(localBest, cloudBest) {
+  if (!localBest) return cloudBest || null;
+  if (!cloudBest) return localBest;
+  if (localBest.date !== cloudBest.date) return localBest.date > cloudBest.date ? localBest : cloudBest;
+  return betterDaily(localBest, cloudBest);
 }
 
 // Merge a local save with a cloud save. Records keep the best of both, so
@@ -59,9 +77,11 @@ export function mergeSave(localSave, cloudSave) {
     totalKills: c ? Math.max(l.record.totalKills, c.record.totalKills) : l.record.totalKills,
     legendaries: c ? Math.max(l.record.legendaries, c.record.legendaries) : l.record.legendaries,
   };
+  const daily = c ? mergeDaily(l.daily, c.daily) : l.daily;
   const useCloudSettings = !!c && c.updatedAt > l.updatedAt;
   return {
     record,
+    daily,
     settings: useCloudSettings ? c.settings : l.settings,
     updatedAt: Math.max(l.updatedAt, c ? c.updatedAt : 0),
   };
@@ -140,6 +160,7 @@ export function mergeIntoCloud(store, ref, localSave, email = '') {
     const merged = mergeSave(localSave, snap.exists() ? snap.data() : null);
     tx.set(ref, {
       record: merged.record,
+      daily: merged.daily,
       settings: merged.settings,
       updatedAt: merged.updatedAt,
       email,

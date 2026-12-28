@@ -122,6 +122,7 @@ const tmpV2 = new THREE.Vector3();
 // ---------------------------------------------------------------------------
 const RECORD_KEY = 'dust-and-bone-record-v1';
 const SETTINGS_KEY = 'dust-and-bone-settings-v1';
+const DAILY_KEY = 'dust-and-bone-daily-v1';
 
 function readStorage(key, fallback) {
   try {
@@ -133,6 +134,9 @@ function readStorage(key, fallback) {
 }
 function writeStorage(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (err) { /* private mode */ }
+}
+function removeStorage(key) {
+  try { localStorage.removeItem(key); } catch (err) { /* private mode */ }
 }
 
 let record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
@@ -2562,6 +2566,7 @@ function localSaveData() {
   // signs in. Guest records on a fresh browser still merge into the first account.
   return localRecordForAccount({
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
+    daily: readStorage(DAILY_KEY, null),
     settings: currentSettings(),
     updatedAt: saveStamp,
   }, recordOwner, uid);
@@ -2585,8 +2590,10 @@ function applyCloudSave(save) {
   audio.setMuted(settings.muted);
   audio.setLevels(settings.ambience, settings.effects);
   writeStorage(RECORD_KEY, record);
+  if (save.daily) writeStorage(DAILY_KEY, save.daily); else removeStorage(DAILY_KEY);
   writeSettings();
   refreshRecordUI();
+  refreshDailyUI();
   syncSettingsUI(false);
 }
 function saveRecord() {
@@ -2611,8 +2618,7 @@ function saveOnLeave() {
   saveRecord();
 }
 
-// The Daily Pit keeps its own best for the day, on this device.
-const DAILY_KEY = 'dust-and-bone-daily-v1';
+// The Daily Pit keeps the best run for each day; it syncs with the cloud save too.
 function saveDailyResult() {
   const s = state.seed;
   if (s.kind !== 'daily' || !state.run.startedAt) return;
@@ -4777,7 +4783,7 @@ function registerEvents() {
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
-  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
+  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
