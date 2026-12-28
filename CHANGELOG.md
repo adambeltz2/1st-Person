@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The corner minimap now marks seen chests, the prep room bench, the Ash Market and uncollected guns and gear. Marks vanish when the item is taken, the chest opens or the stall sells out (#118).
+- Controller settings on the pause screen: stick deadzone, right-stick aim speed and vibration. Vibration is off by default and uses the gamepad when the browser supports it (#109).
 
 ## [1.8.0] - 2026-12-28
 

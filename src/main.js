@@ -18,7 +18,7 @@ import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
-import { readPad, touchOnlyDevice } from './gamepad.js';
+import { readPad, vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { BINDABLE_ACTIONS, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
 import { marketStock, MARKET_TIME } from './market.js';
@@ -920,6 +920,7 @@ function damagePlayer(amount, srcX, srcZ) {
   }
   player.lastHurt = state.time;
   player.shieldRecharging = false;
+  vibratePad(input.pad, settings, 'hurt');
   updateVitalsHud();
   if (shieldBroken && player.hp > 0 && player.gearMods.effects.thorns) thornBurst();
   if (player.hp <= 0) {
@@ -1542,6 +1543,7 @@ function fireWeapon(w) {
     }
   }
   if (anyHit) triggerHitmarker(anyKill, anyCrit);
+  vibratePad(input.pad, settings, anyKill ? 'kill' : anyHit ? 'hit' : 'shoot');
 
   // Recoil, feedback, sound.
   player.fireCooldown = 1 / w.stats.fireRate;
@@ -1817,8 +1819,8 @@ function saveSettings() {
   pushCloudSave();
 }
 // Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
-const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100]];
-const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality']];
+const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100], ['set-deadzone', 'deadzone', 100], ['set-controller-aim', 'controllerAim', 100]];
+const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality'], ['set-vibration', 'vibration']];
 
 function registerSettingControls() {
   for (const [id, key, scale] of SETTING_SLIDERS) {

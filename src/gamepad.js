@@ -34,9 +34,37 @@ function buttonValue(buttons, i) {
   return b.pressed ? 1 : 0;
 }
 
+// Haptic feedback for gamepad play. Browsers without a vibration actuator are ignored.
+const VIBRATION = {
+  shoot: { duration: 45, strong: 0.12, weak: 0.22 },
+  hit: { duration: 70, strong: 0.32, weak: 0.3 },
+  kill: { duration: 110, strong: 0.5, weak: 0.4 },
+  hurt: { duration: 180, strong: 0.8, weak: 0.5 },
+};
+const lastVibration = {};
+export function vibratePad(pad, settings, kind = 'hit') {
+  if (!settings || !settings.vibration || !pad) return false;
+  const actuator = pad.vibrationActuator;
+  if (!actuator || typeof actuator.playEffect !== 'function') return false;
+  const spec = VIBRATION[kind] || VIBRATION.hit;
+  const now = Date.now();
+  if (now - (lastVibration[kind] || 0) < 70) return false;
+  try {
+    const result = actuator.playEffect('dual-rumble', {
+      startDelay: 0, duration: spec.duration, strongMagnitude: spec.strong, weakMagnitude: spec.weak,
+    });
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+    lastVibration[kind] = now;
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
 // Read the first connected pad into game actions.
 // prevButtons is the button map from the last frame, used for "just pressed" edges.
-export function readPad(pads, prevButtons = []) {
+// options.deadzone sets the stick threshold; it defaults to 0.18.
+export function readPad(pads, prevButtons = [], options = {}) {
   let pad = null;
   if (pads) {
     for (const p of pads) {
@@ -51,10 +79,11 @@ export function readPad(pads, prevButtons = []) {
   const prevDown = (i) => !!prevButtons[i];
   const just = (i) => down(i) && !prevDown(i);
 
-  const lx = applyDeadzone(ax[0] ?? 0);
-  const ly = applyDeadzone(ax[1] ?? 0);
-  const rx = aimCurve(applyDeadzone(ax[2] ?? 0, 0.16));
-  const ry = aimCurve(applyDeadzone(ax[3] ?? 0, 0.16));
+  const deadzone = Number.isFinite(options.deadzone) ? options.deadzone : 0.18;
+  const lx = applyDeadzone(ax[0] ?? 0, deadzone);
+  const ly = applyDeadzone(ax[1] ?? 0, deadzone);
+  const rx = aimCurve(applyDeadzone(ax[2] ?? 0, deadzone));
+  const ry = aimCurve(applyDeadzone(ax[3] ?? 0, deadzone));
 
   const buttons = [];
   const n = Math.min(32, Math.max(16, btn.length));
@@ -71,6 +100,7 @@ export function readPad(pads, prevButtons = []) {
   return {
     id: pad.id || 'Gamepad',
     connected: true,
+    vibrationActuator: pad.vibrationActuator || null,
     buttons,
     moveX: lx,
     moveY: ly,
