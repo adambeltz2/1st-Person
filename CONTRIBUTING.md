@@ -33,7 +33,10 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 - Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check` and `npm run build`).
 - Link the issue or milestone the PR belongs to. Ask for a review when the PR is ready.
 - Keep `CHANGELOG.md` current under `## [Unreleased]` while you work. The release PR moves those lines under the version number.
-- **Every batch of merged changes ends with a full release.** Do not stop after merging fix PRs. A release has these steps:
+- **One release owner.** Only the release owner opens release PRs and tags versions. The release owner is **Freebuff**. The repository owner can change this by editing this line.
+  - Everyone else: merge your work with its `Unreleased` lines, then tell the release owner your batch is ready, in a comment on your last PR. Do not bump the version.
+  - Release owner: before you open a release PR, check that no release PR is already open.
+- **Every batch of merged changes ends with a full release.** Do not stop after merging fix PRs. The release owner runs these steps:
   1. Open a release PR (`chore/release-vX.Y.Z`) that bumps the version in `package.json` and the lockfile, moves the `Unreleased` lines under `## [X.Y.Z] - YYYY-MM-DD`, and updates the README version line.
   2. Merge the release PR after CI passes.
   3. Tag `vX.Y.Z` on `main`.
