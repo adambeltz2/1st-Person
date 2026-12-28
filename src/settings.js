@@ -6,7 +6,9 @@ export const SETTING_RANGES = {
   sensitivity: { def: 1, min: 0.2, max: 3 },
   fov: { def: 78, min: 65, max: 100 },
 };
-export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash'];
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality'];
+// Flags that start on for a new player. The rest start off.
+export const SETTING_FLAG_DEFAULTS = { grain: true };
 
 // Turn any stored object into a complete, in-range set of settings.
 export function normalizeSettings(raw) {
@@ -15,6 +17,6 @@ export function normalizeSettings(raw) {
   for (const [key, { def, min, max }] of Object.entries(SETTING_RANGES)) {
     out[key] = Number.isFinite(s[key]) ? Math.min(max, Math.max(min, s[key])) : def;
   }
-  for (const key of SETTING_FLAGS) out[key] = !!s[key];
+  for (const key of SETTING_FLAGS) out[key] = s[key] === undefined ? !!SETTING_FLAG_DEFAULTS[key] : !!s[key];
   return out;
 }

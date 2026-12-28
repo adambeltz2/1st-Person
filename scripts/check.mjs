@@ -165,6 +165,9 @@ check('a sync keeps the newer settings and their time', stored.settings.volume =
 const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
 check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
 check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settings.fov === 78);
+const freshSettings = normalizeSettings({});
+check('grain starts on and the low-quality preset starts off', freshSettings.grain === true && freshSettings.lowQuality === false);
+check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
 check('records from another account stay behind', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-b').record.bestWave === 0);
 check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
 check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
