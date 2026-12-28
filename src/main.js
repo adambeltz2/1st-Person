@@ -171,7 +171,7 @@ const state = {
   victoryShown: false,
   kills: 0,
   credits: 0,
-  run: { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
+  run: { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
   // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
   clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
@@ -210,6 +210,7 @@ const player = {
 const input = {
   keys: Object.create(null), fireHeld: false, fireJustPressed: false, mouseFireHeld: false,
   mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
+  wheelAcc: 0, wheelAt: 0, wheelSwitched: false,
 };
 const enemies = [];
 const pickups = [];
@@ -1999,9 +2000,17 @@ function equipGear(slot, g) {
   if (state.mode !== 'menu') updateVitalsHud();
 }
 
+// A legendary piece counts once per run, even when it is dropped and picked up again.
+function countLegendary(item) {
+  if (!state.run.legendarySeen) state.run.legendarySeen = new WeakSet();
+  if (state.run.legendarySeen.has(item)) return;
+  state.run.legendarySeen.add(item);
+  state.run.legendaryFound++;
+}
+
 function onGearPicked(g) {
   if (g.rarity === 'legendary') {
-    state.run.legendaryFound++;
+    countLegendary(g);
     audio.legendaryDrop();
     sparks.burst(new THREE.Vector3(player.pos.x, 1.15, player.pos.z - 0.8), RARITIES.legendary.color, 26, { speedMin: 1.5, speedMax: 5, lifeMin: 0.4, lifeMax: 0.9, gravity: 1.2 });
     showToast(`LEGENDARY GEAR — ${g.name}`, 2500);
@@ -2325,7 +2334,7 @@ function cycleWeapon(dir) {
 function onWeaponPicked(w) {
   const tier = RARITIES[w.rarity].tier;
   if (w.rarity === 'legendary') {
-    state.run.legendaryFound++;
+    countLegendary(w);
     audio.legendaryDrop();
     sparks.burst(new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * 1.2, 1.15, player.pos.z - Math.cos(player.yaw) * 1.2), RARITIES.legendary.color, 30, { speedMin: 1.5, speedMax: 5, lifeMin: 0.4, lifeMax: 0.9, gravity: 1.2 });
     showToast(`LEGENDARY ACQUIRED — ${w.name}`, 2500);
@@ -3585,7 +3594,7 @@ function resetRun() {
   state.discovered = new Set();
   state.kills = 0;
   state.credits = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
   state.runRecorded = false;
   state.boughtTime = 0;
   state.stall = null;
@@ -3688,7 +3697,7 @@ function quitToTitle() {
   els.menu.classList.remove('hidden');
   state.manualOpen = false;
   state.wave = 0;
-  state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
   state.kills = 0;
   state.credits = 0;
   input.fireHeld = false;
@@ -4281,8 +4290,25 @@ function onMouseUp(e) {
 function onWheel(e) {
   padModeOff();
   if (state.mode !== 'playing') return;
+  // Normalise to pixels (lines and pages become a pixel amount).
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+  const dy = e.deltaY * unit;
+  const dx = e.deltaX * unit;
+  // Trackpads also send sideways swipes, which must not change the gun.
+  if (Math.abs(dy) < 0.5 || Math.abs(dy) <= Math.abs(dx)) return;
   e.preventDefault();
-  cycleWeapon(e.deltaY > 0 ? 1 : -1);
+  const now = performance.now();
+  // One gesture (or one mouse notch) moves one gun: a short quiet gap starts a new gesture,
+  // and the rest of the same swipe, including its inertial tail, is ignored.
+  if (now - input.wheelAt > 180) { input.wheelAcc = 0; input.wheelSwitched = false; }
+  input.wheelAt = now;
+  if (input.wheelSwitched) return;
+  input.wheelAcc += dy;
+  if (Math.abs(input.wheelAcc) < 20) return;
+  const dir = input.wheelAcc > 0 ? 1 : -1;
+  input.wheelAcc = 0;
+  input.wheelSwitched = true;
+  cycleWeapon(dir);
 }
 
 function keyCodeOf(e) {
