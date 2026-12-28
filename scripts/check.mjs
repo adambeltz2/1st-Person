@@ -155,6 +155,7 @@ const fakeStore = {
 const synced = await mergeIntoCloud(fakeStore, {}, save(4, 0.9, 10));
 check('a sync never lowers a cloud record', stored.record.bestWave === 12 && synced.record.bestWave === 12);
 check('a sync keeps the newer settings and their time', stored.settings.volume === 0.4 && stored.updatedAt === 50);
+check('a sync stores only the game fields, never the email', Object.keys(stored).sort().join(',') === 'daily,record,settings,updatedAt');
 
 const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
 check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
