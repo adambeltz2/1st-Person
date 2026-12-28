@@ -580,6 +580,12 @@ export const GEAR_LEGENDARIES = [
 ];
 
 let nextGearId = 1;
+
+// A gun or gear piece loaded from a saved run takes a new id, so it cannot clash with later drops.
+export function claimItemId(item) {
+  item.id = item.kind === 'gear' ? `g${nextGearId++}` : nextId++;
+  return item;
+}
 const round1 = (v) => Math.round(v * 10) / 10;
 
 export function generateGear(options = {}) {

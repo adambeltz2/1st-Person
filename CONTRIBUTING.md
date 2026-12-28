@@ -98,6 +98,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | HUD messages and readouts | `src/hud.js` |
 | Particles and tracers | `src/effects.js` |
 | Minimap | `src/minimap.js` |
+| Continuing a saved run | `src/resume.js`. Add anything new that a run carries to `save` and `restore`. |
 | The "game broke" message | `src/crash.js`, `src/crash.css` |
 | Pickups on the floor | `src/pickups.js` |
 | Death and victory screens | `src/endings.js` |

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Continue a run after closing or reloading the page. It restarts from the floor you were on, or the prep room. The Daily Pit cannot be continued (#95).
+
 ## [1.5.2] - 2026-12-28
 
 ### Added
