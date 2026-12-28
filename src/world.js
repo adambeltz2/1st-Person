@@ -325,6 +325,16 @@ export function createWorld(scene, renderer) {
     }
   }
 
+  // Take an exploded barrel out of the floor: model, collision and bullet target.
+  function removeExplosive(barrel) {
+    if (!built) return;
+    built.group.remove(barrel.group);
+    barrel.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    const post = obstacles.findIndex((o) => o.x === barrel.x && o.z === barrel.z);
+    if (post >= 0) obstacles.splice(post, 1);
+    for (let i = hitMeshes.length - 1; i >= 0; i--) if (hitMeshes[i].userData.barrel === barrel) hitMeshes.splice(i, 1);
+  }
+
   function update(dt, time) {
     if (built) built.update(dt, time);
     const p = embers.geometry.attributes.position;
@@ -351,7 +361,8 @@ export function createWorld(scene, renderer) {
 
   return {
     colliders, obstacles, hitMeshes, update, glowTex, keyLight, sky, moon,
-    setFloor, clearFloor, resolve,
+    setFloor, clearFloor, resolve, removeExplosive,
+    get explosives() { return built ? built.explosives : []; },
     get layout() { return layout; },
     get built() { return built; },
     setPortalOpen(open) { if (built) built.setPortalOpen(open); },

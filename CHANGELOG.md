@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- **Explosive barrels.** Red barrels with yellow bands blow up when shot, or when caught in a blast. They hurt enemies and you, and walls stop the blast.
+
 ### Fixed
 
 - Local records now belong to the Google account that earned them. A fresh guest browser still brings its progress into the first account that signs in, but a second account on the same browser no longer inherits the first account's records.
