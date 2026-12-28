@@ -1,0 +1,222 @@
+// Browser smoke test: starts the dev server and a headless Chrome, plays a few
+// scripted moments and fails on any page error. Run with `npm run smoke`.
+// It talks to Chrome over the DevTools protocol, so it needs no extra packages.
+// Set CHROME_BIN if Chrome or Chromium is not found on its own.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'vite';
+
+const chromePath = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/opt/pw-browsers/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((p) => p && existsSync(p));
+if (!chromePath) { console.error('No Chrome found. Set CHROME_BIN to its path.'); process.exit(1); }
+
+const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+await server.listen();
+const url = server.resolvedUrls.local[0];
+
+const profile = mkdtempSync(join(tmpdir(), 'smoke-'));
+const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=480,270', 'about:blank'],
+{ stdio: ['ignore', 'ignore', 'pipe'] });
+
+async function stop() {
+  const exited = new Promise((r) => chrome.once('exit', r));
+  if (chrome.exitCode === null) { chrome.kill(); await exited; }
+  await server.close();
+  // Chrome's helper processes can still be writing for a moment. A leftover
+  // temporary folder must not fail a run that passed.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (err) { /* ignore */ }
+}
+
+const endpoint = await new Promise((resolve, reject) => {
+  let log = '';
+  const timer = setTimeout(() => reject(new Error(`Chrome did not start:\n${log}`)), 30000);
+  chrome.stderr.on('data', (d) => {
+    log += d;
+    const m = log.match(/DevTools listening on (ws:\S+)/);
+    if (m) { clearTimeout(timer); resolve(m[1]); }
+  });
+});
+
+const socket = new WebSocket(endpoint);
+await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const pending = new Map();
+const errors = [];
+let nextId = 1;
+socket.onmessage = ({ data }) => {
+  const msg = JSON.parse(data);
+  if (msg.id) {
+    const { resolve, reject } = pending.get(msg.id);
+    pending.delete(msg.id);
+    if (msg.error) reject(new Error(msg.error.message)); else resolve(msg.result);
+  } else if (msg.method === 'Runtime.exceptionThrown') {
+    const d = msg.params.exceptionDetails;
+    errors.push(d.exception?.description || d.text);
+  } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+    errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+  }
+};
+const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+  const id = nextId++;
+  pending.set(id, { resolve, reject });
+  socket.send(JSON.stringify({ id, method, params, sessionId }));
+});
+
+const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+await send('Runtime.enable', {}, sessionId);
+await send('Page.enable', {}, sessionId);
+await send('Page.navigate', { url }, sessionId);
+
+// Run a function in the page and return its value.
+async function page(fn, arg) {
+  const res = await send('Runtime.evaluate', { expression: `(${fn})(${JSON.stringify(arg ?? null)})`, returnByValue: true, awaitPromise: true, userGesture: true }, sessionId);
+  if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
+  return res.result.value;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Game time runs slower than real time here, so wait on state, never on a fixed delay.
+async function until(fn, what, seconds = 120) {
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    if (await page(fn).catch(() => false)) return;
+    await sleep(200);
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+const gameSeconds = async (s) => {
+  const t = await page(() => window.__game.state.time);
+  await page((goal) => { window.__goal = goal; }, t + s);
+  await until(() => window.__game.state.time >= window.__goal || window.__game.state.mode !== 'playing', `${s}s of game time`);
+};
+const key = async (code, k) => {
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k }, sessionId);
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k }, sessionId);
+};
+
+let failures = 0;
+function check(name, ok, detail = '') {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : ` — ${detail}`}`);
+  if (!ok) failures++;
+}
+
+// Put a still, harmless enemy somewhere.
+const helpers = () => {
+  window.__still = (kind, x, z) => {
+    const e = window.__game.spawnEnemy(kind, x, z);
+    Object.assign(e, { spawning: false, state: 'active', speed: 0, attackCooldown: 999 });
+    e.group.scale.setScalar(1);
+    return e;
+  };
+  window.__quiet = () => {
+    const g = window.__game;
+    g.state.floorSpawns = [];
+    g.state.layout.waves = null;
+    g.player.hp = g.player.maxHp = 100;
+    g.player.shield = 0;
+  };
+};
+
+try {
+  await until(() => !!window.__game, 'the game to load');
+  await page(helpers);
+  await page(() => document.querySelector('#btn-start').click());
+  await until(() => window.__game.state.mode === 'playing', 'a run to start');
+  check('a run starts', true);
+
+  // Melee: hits what is in front, not what is behind.
+  await page(() => {
+    const g = window.__game; window.__quiet();
+    const fx = -Math.sin(g.player.yaw), fz = -Math.cos(g.player.yaw), p = g.player.pos;
+    window.__front = window.__still('stalker', p.x + fx * 1.8, p.z + fz * 1.8);
+    window.__back = window.__still('stalker', p.x - fx * 1.8, p.z - fz * 1.8);
+  });
+  await key('KeyV', 'v');
+  const melee = await page(() => [window.__front.hp < window.__front.maxHp, window.__back.hp === window.__back.maxHp]);
+  check('a strike hits in front only', melee[0] && melee[1], JSON.stringify(melee));
+
+  // A bomb thrown at a pillar stays on this side of it, and its blast does not reach past.
+  const found = await page(() => {
+    const g = window.__game;
+    for (let seed = 1; seed < 200; seed++) {
+      g.beginFloor(2, seed);
+      const L = g.state.layout;
+      for (const pl of L.pillars) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ok = [3, -2.4].every((d) => L.floorAt(...L.cellOf(pl.x + dx * d, pl.z + dz * d)));
+        if (!ok) continue;
+        window.__quiet();
+        g.player.pos.set(pl.x + dx * 3, 0, pl.z + dz * 3);
+        g.player.yaw = Math.atan2(dx, dz);
+        g.player.pitch = 0;
+        window.__behind = window.__still('husk', pl.x - dx * 2.4, pl.z - dz * 2.4);
+        window.__side = () => g.bombs.every((b) => (b.mesh.position.x - pl.x) * dx + (b.mesh.position.z - pl.z) * dz > 0);
+        return true;
+      }
+    }
+    return false;
+  });
+  check('a floor with a pillar exists', found);
+  await gameSeconds(0.3);
+  await page(() => {
+    window.__passed = false;
+    window.__game.throwBomb();
+    window.__thrown = window.__game.bombs.length;
+    (function watch() { if (!window.__side()) window.__passed = true; if (window.__game.bombs.length) requestAnimationFrame(watch); })();
+  });
+  await until(() => window.__game.bombs.length === 0, 'the bomb to go off');
+  const pillar = await page(() => ({ thrown: window.__thrown, passed: window.__passed, hp: window.__behind.hp, max: window.__behind.maxHp }));
+  check('a bomb does not pass through a pillar', pillar.thrown === 1 && !pillar.passed, JSON.stringify(pillar));
+  check('a blast does not reach behind a pillar', pillar.hp === pillar.max, JSON.stringify(pillar));
+
+  // A lit Powder Penitent goes off.
+  await page(() => {
+    const g = window.__game; g.beginFloor(1, 1); window.__quiet();
+    const fx = -Math.sin(g.player.yaw), fz = -Math.cos(g.player.yaw), p = g.player.pos;
+    window.__keg = window.__still('bomber', p.x + fx * 2.2, p.z + fz * 2.2);
+    window.__still('husk', p.x + 30, p.z + 30);
+  });
+  await until(() => window.__keg.dead, 'the keg to blow');
+  check('a Powder Penitent explodes and hurts', await page(() => window.__game.player.hp < 100));
+
+  // Run several floors, including champion floors, with enemies awake.
+  for (const [depth, seed] of [[3, 3], [4, 2], [5, 12], [8, 5], [10, 4]]) {
+    await page(([d, s]) => {
+      const g = window.__game;
+      g.beginFloor(d, s);
+      g.player.hp = g.player.maxHp = 100000;
+      g.wakeRoom(1);
+      g.wakeRoom(2);
+    }, [depth, seed]);
+    await gameSeconds(0.5);
+    await page(() => window.__game.killAll());
+    await gameSeconds(0.2);
+    check(`floor ${depth} seed ${seed} runs`, errors.length === 0, errors[0]);
+  }
+
+  // Nothing in the prep room can hurt you.
+  await page(() => {
+    const g = window.__game;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.player.hp = 1;
+    g.player.shield = 0;
+    g.player.pitch = -1.45;
+  });
+  await gameSeconds(0.3); // the camera has to look down before the throw
+  await page(() => window.__game.throwBomb());
+  await gameSeconds(2);
+  const prep = await page(() => ({ mode: window.__game.state.mode, hp: window.__game.player.hp, bombs: window.__game.bombs.length }));
+  check('no bomb in the prep room', prep.mode === 'playing' && prep.hp === 1 && prep.bombs === 0, JSON.stringify(prep));
+
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+} catch (err) {
+  check('the script finishes', false, `${err.message}${errors.length ? ` | page: ${errors[0]}` : ''}`);
+} finally {
+  socket.close();
+  await stop();
+}
+console.log(failures ? `smoke test failed: ${failures} problem(s)` : 'smoke test passed');
+process.exit(failures ? 1 : 0);
