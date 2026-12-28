@@ -113,6 +113,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/world.js` | Floor meshes, lights, collision helpers. |
 | `src/viewmodel.js` | First-person weapon models. |
 | `src/render.js` | Shared toon materials and mesh helpers. |
+| `src/settings.js` | Player setting defaults and limits. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |
 | `src/audio.js` | WebAudio sound engine. |
 | `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |

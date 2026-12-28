@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Comfort settings** on the pause screen: aim speed, invert Y, view width, less shake, less hurt flash, and separate effects and ambience volume. They save locally and to the cloud.
 - **Ash Clock sounds.** A tick each second for the last ten, a faster pulse for the last five, a chime on a clear and a gate-sealed sound.
 
 ### Fixed

@@ -3,6 +3,7 @@
 import { generateLayout, floorKind, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
+import { normalizeSettings } from '../src/settings.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -138,6 +139,10 @@ const fakeStore = {
 const synced = await mergeIntoCloud(fakeStore, {}, save(4, 0.9, 10));
 check('a sync never lowers a cloud record', stored.record.bestWave === 12 && synced.record.bestWave === 12);
 check('a sync keeps the newer settings and their time', stored.settings.volume === 0.4 && stored.updatedAt === 50);
+
+const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
+check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
+check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settings.fov === 78);
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);

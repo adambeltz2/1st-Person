@@ -16,6 +16,7 @@ import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEM
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
+import { normalizeSettings } from './settings.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
@@ -126,10 +127,12 @@ function writeStorage(key, value) {
 }
 
 let record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
-const savedSettings = Object.assign({ volume: 0.7, muted: false, updatedAt: 0 }, readStorage(SETTINGS_KEY, {}));
+const savedSettings = readStorage(SETTINGS_KEY, {});
+const settings = normalizeSettings(savedSettings);
 const audio = new AudioEngine();
-audio.volume = clamp(Number.isFinite(savedSettings.volume) ? savedSettings.volume : 0.7, 0, 1);
-audio.muted = !!savedSettings.muted;
+audio.volume = settings.volume;
+audio.muted = settings.muted;
+audio.setLevels(settings.ambience, settings.effects);
 
 // ---------------------------------------------------------------------------
 // Shared state
@@ -1775,13 +1778,14 @@ function resolvePlayerObstacles() {
 function updateCamera(dt) {
   const moving = player.grounded ? Math.min(1.2, player.moving) : 0;
   const bobY = Math.abs(Math.sin(player.bobTime)) * 0.035 * moving * (player.sprinting ? 1.25 : 1);
-  const targetFov = 78 + (player.sprinting ? 5 : 0) + player.fovKick;
+  const targetFov = settings.fov + (player.sprinting ? 5 : 0) + (settings.reduceShake ? 0 : player.fovKick);
+  const shaking = settings.reduceShake ? shake * 0.15 : shake;
   camera.fov = damp(camera.fov, targetFov, 8, dt);
   camera.updateProjectionMatrix();
   camera.position.set(player.pos.x, player.pos.y + 1.68 + bobY, player.pos.z);
-  const shakePitch = (Math.random() - 0.5) * shake * 0.035;
-  const shakeYaw = (Math.random() - 0.5) * shake * 0.035;
-  const roll = -player.strafeAmt * 0.016 * Math.min(1, player.moving) + (Math.random() - 0.5) * shake * 0.05;
+  const shakePitch = (Math.random() - 0.5) * shaking * 0.035;
+  const shakeYaw = (Math.random() - 0.5) * shaking * 0.035;
+  const roll = -player.strafeAmt * 0.016 * Math.min(1, player.moving) + (Math.random() - 0.5) * shaking * 0.05;
   camera.rotation.set(
     clamp(player.pitch + player.recoilPitch + shakePitch, -1.52, 1.52),
     player.yaw + player.recoilYaw + shakeYaw,
@@ -2070,13 +2074,17 @@ function refreshRecordUI() {
 }
 // When the settings last changed. Records merge by maximum, so only settings need it.
 let saveStamp = Number(savedSettings.updatedAt) || 0;
+// Volume and mute live in the audio engine; everything else lives in `settings`.
+function currentSettings() {
+  return { ...settings, volume: audio.volume, muted: audio.muted };
+}
 function writeSettings() {
-  writeStorage(SETTINGS_KEY, { volume: audio.volume, muted: audio.muted, updatedAt: saveStamp });
+  writeStorage(SETTINGS_KEY, { ...currentSettings(), updatedAt: saveStamp });
 }
 function localSaveData() {
   return {
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
-    settings: { volume: audio.volume, muted: audio.muted },
+    settings: currentSettings(),
     updatedAt: saveStamp,
   };
 }
@@ -2087,8 +2095,10 @@ function applyCloudSave(save) {
   record.totalKills = Math.max(record.totalKills, save.record.totalKills);
   record.legendaries = Math.max(record.legendaries, save.record.legendaries);
   saveStamp = Math.max(saveStamp, save.updatedAt || 0);
-  audio.setVolume(clamp(Number(save.settings.volume), 0, 1));
-  audio.setMuted(!!save.settings.muted);
+  Object.assign(settings, normalizeSettings(save.settings));
+  audio.setVolume(settings.volume);
+  audio.setMuted(settings.muted);
+  audio.setLevels(settings.ambience, settings.effects);
   writeStorage(RECORD_KEY, record);
   writeSettings();
   refreshRecordUI();
@@ -2131,7 +2141,41 @@ function saveSettings() {
   writeSettings();
   pushCloudSave();
 }
+// Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
+const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100]];
+const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash']];
+
+function registerSettingControls() {
+  for (const [id, key, scale] of SETTING_SLIDERS) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      settings[key] = Number(el.value) / scale;
+      audio.setLevels(settings.ambience, settings.effects);
+      saveSettings();
+      syncSettingsUI(false);
+    });
+  }
+  for (const [id, key] of SETTING_TOGGLES) {
+    document.getElementById(id).addEventListener('click', () => {
+      settings[key] = !settings[key];
+      saveSettings();
+      syncSettingsUI(false);
+      audio.ui();
+    });
+  }
+}
+
 function syncSettingsUI(showIndicator = false) {
+  for (const [id, key, scale] of SETTING_SLIDERS) {
+    const el = document.getElementById(id);
+    el.value = String(Math.round(settings[key] * scale));
+    el.nextElementSibling.textContent = key === 'fov' ? `${el.value}°` : `${el.value}%`;
+  }
+  for (const [id, key] of SETTING_TOGGLES) {
+    const el = document.getElementById(id);
+    el.textContent = settings[key] ? 'ON' : 'OFF';
+    el.setAttribute('aria-pressed', String(settings[key]));
+  }
   els.volumeSlider.value = String(Math.round(audio.volume * 100));
   els.btnMuteToggle.textContent = audio.muted ? 'SOUND OFF' : 'SOUND ON';
   if (showIndicator) {
@@ -3119,7 +3163,7 @@ function resetRun() {
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
-  camera.fov = 78;
+  camera.fov = settings.fov;
   camera.updateProjectionMatrix();
   vmRoot.visible = true;
   equipWeapon(0, false);
@@ -3268,7 +3312,7 @@ function updatePlaying(dt, t) {
   updatePickups(dt, t);
   shake = damp(shake, 0, 10, dt);
   hurtFlash = Math.max(0, hurtFlash - dt * 2.3);
-  els.hurtFlash.style.opacity = (hurtFlash * 0.9).toFixed(3);
+  els.hurtFlash.style.opacity = (hurtFlash * (settings.reduceFlash ? 0.25 : 0.9)).toFixed(3);
   els.lowHp.classList.toggle('active', player.hp > 0 && player.hp / player.maxHp < 0.3);
   updateHudDynamic(dt);
 }
@@ -3568,8 +3612,8 @@ function padModeOff() {
 
 function handlePadInput(dt, pad) {
   if (state.mode === 'playing') {
-    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * dt;
-    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * 1.9 * dt, -1.48, 1.48);
+    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * settings.sensitivity * dt;
+    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * settings.sensitivity * dt, -1.48, 1.48);
     if (pad.next) cycleWeapon(1);
     if (pad.prev) cycleWeapon(-1);
     if (pad.interact) tryInteract();
@@ -3705,9 +3749,9 @@ function onMouseMove(e) {
   if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
   if (state.mode !== 'playing') return;
   if (!state.locked && !state.pointerFallback) return;
-  const sens = 0.0021 * (state.locked ? 1 : 1.2);
+  const sens = 0.0021 * (state.locked ? 1 : 1.2) * settings.sensitivity;
   player.yaw -= (e.movementX || 0) * sens;
-  player.pitch = clamp(player.pitch - (e.movementY || 0) * sens, -1.48, 1.48);
+  player.pitch = clamp(player.pitch - (e.movementY || 0) * sens * (settings.invertY ? -1 : 1), -1.48, 1.48);
 }
 
 function onMouseDown(e) {
@@ -3863,6 +3907,7 @@ function registerEvents() {
     syncSettingsUI(false);
   });
   els.btnMuteToggle.addEventListener('click', () => { toggleMute(); });
+  registerSettingControls();
   if (els.accountBtn) {
     els.accountBtn.addEventListener('click', () => {
       audio.init();

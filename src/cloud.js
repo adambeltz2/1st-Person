@@ -3,6 +3,8 @@
 // The Firebase SDK loads only when the VITE_FIREBASE_* settings are present,
 // so the game still runs on local saves without them.
 // ---------------------------------------------------------------------------
+import { normalizeSettings } from './settings.js';
+
 const env = import.meta.env || {};
 
 export const cloudConfig = {
@@ -31,7 +33,7 @@ export function normalizeSave(save) {
       totalKills: Math.floor(num(r.totalKills, 0, 0, 1e9)),
       legendaries: Math.floor(num(r.legendaries, 0, 0, 1e9)),
     },
-    settings: { volume: num(st.volume, 0.7, 0, 1), muted: !!st.muted },
+    settings: normalizeSettings(st),
     updatedAt: num(s.updatedAt, 0, 0, Number.MAX_SAFE_INTEGER),
   };
 }

@@ -12,6 +12,7 @@ One Firestore document per player: `players/{uid}`.
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
 | `settings.volume`, `settings.muted` | Sound settings. |
+| `settings` also holds | `ambience`, `effects`, `sensitivity`, `fov`, `invertY`, `reduceShake`, `reduceFlash`. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 | `email` | The signed-in account's email address. |
 

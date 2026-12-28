@@ -5,6 +5,9 @@ export class AudioEngine {
     this.master = null;
     this.muted = false;
     this.volume = 0.7;
+    this.ambienceLevel = 1;
+    this.effectsLevel = 1;
+    this.sfx = null;
     this.noiseBuffer = null;
     this.ambient = null;
     this._lastStep = 0;
@@ -30,6 +33,14 @@ export class AudioEngine {
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
 
+    // Effects and ambience have their own levels under the master volume.
+    this.sfx = this.ctx.createGain();
+    this.sfx.gain.value = this.effectsLevel;
+    this.sfx.connect(this.master);
+    this.ambienceGain = this.ctx.createGain();
+    this.ambienceGain.gain.value = this.ambienceLevel;
+    this.ambienceGain.connect(this.master);
+
     // One second of white noise, reused for every percussive sound.
     const len = Math.floor(this.ctx.sampleRate * 1.2);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -50,13 +61,21 @@ export class AudioEngine {
     if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03);
   }
 
+  setLevels(ambience, effects) {
+    this.ambienceLevel = ambience;
+    this.effectsLevel = effects;
+    if (!this.sfx) return;
+    this.ambienceGain.gain.setTargetAtTime(ambience, this.ctx.currentTime, 0.03);
+    this.sfx.gain.setTargetAtTime(effects, this.ctx.currentTime, 0.03);
+  }
+
   startAmbient() {
     if (!this.ctx || this.ambient) return;
     const ctx = this.ctx;
     const bus = ctx.createGain();
     bus.gain.value = 0.0001;
     bus.gain.setTargetAtTime(1, ctx.currentTime, 2.2);
-    bus.connect(this.master);
+    bus.connect(this.ambienceGain);
 
     // Low, uneasy drone.
     const droneFilter = ctx.createBiquadFilter();
@@ -144,7 +163,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     osc.connect(g);
-    g.connect(bus || this.master);
+    g.connect(bus || this.sfx);
     osc.start(t0);
     osc.stop(t0 + dur + 0.03);
   }
@@ -167,7 +186,7 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.master);
+    g.connect(this.sfx);
     src.start(t0, Math.random() * 0.4);
     src.stop(t0 + dur + 0.03);
   }
