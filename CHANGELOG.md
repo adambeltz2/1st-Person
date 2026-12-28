@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-28
+
 ### Changed
 
 - Code moved out of `src/main.js` into smaller files. The game plays the same.
