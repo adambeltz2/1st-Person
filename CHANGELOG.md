@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-28
+
 ### Added
 
 - The corner minimap now marks seen chests, the prep room bench, the Ash Market and uncollected guns and gear. Marks vanish when the item is taken, the chest opens or the stall sells out (#118).
