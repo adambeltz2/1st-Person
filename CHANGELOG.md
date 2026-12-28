@@ -19,6 +19,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - **First-person hands and guns.** Every gun is built from rounded, chamfered parts with rails, vents, sights, scopes, grips, shell carriers and wrapped fore-ends. Gloved hands grip each weapon with a wrapped cuff, folded sleeve and rarity-colored bracer. The viewmodel sits lower and farther forward so it blocks less of the view.
 - **Field Manual and pause controls** now list the keyboard and mouse controls and the controller controls side by side.
 
+### Fixed
+
+- **Exit is clearer.** The HUD objective and the gate note now say to walk into the gold gate to go down, and the clear banner points at the gate.
+- **Entry room is safe.** On dungeon floors the Ash Clock stays in standby while you are in the entry room and starts (with the 0.9 s grace) when you step out. Picking up the starting gear no longer costs time.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added

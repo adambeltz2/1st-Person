@@ -15,7 +15,7 @@ Three pillars:
 ## Rules
 
 - Every non-menu floor gets `clockLimit` when it is generated (`generateLayout` in `src/dungeon.js`). The title-screen backdrop has no clock.
-- `beginFloor()` in `src/main.js` arms the clock: `limit = floor limit + carried seconds + sigil seconds`. There is a 0.9 s grace period after entry.
+- `beginFloor()` in `src/main.js` arms the clock: `limit = floor limit + carried seconds + sigil seconds`. On dungeon floors the clock stays in standby while you are in the entry room and starts (with a 0.9 s grace) the first time you step out of it. Arena and champion floors start the clock right away. Looting in the entry room is free.
 - The clock runs only while a run is active on the floor (`state.mode === 'playing'` and the floor is not cleared). Pausing and the Field Arsenal stop the game, so they stop the clock.
 - **Clearing the floor stops the clock.** Time used is `limit - left`. The grade uses the share of the limit that is left. Looting after the clear is free.
 - **At 10 seconds left** the Last Bell banner shows once.

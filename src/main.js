@@ -2531,7 +2531,7 @@ function formatDuration(sec) {
 }
 
 function resetClock() {
-  state.clock = { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 };
+  state.clock = { active: false, started: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 };
 }
 
 // Build the timer for a fresh floor: floor limit + carried time + sigil seconds.
@@ -2541,15 +2541,40 @@ function startFloorClock(layout) {
   const carry = Math.min(CLOCK_CARRY_CAP, carryNext);
   const bonus = Math.round(player.gearMods.clock || 0);
   const limit = base + carry + bonus;
+  // Dungeon floors give the entry room as a safe starting space: the clock does
+  // not start until the player steps out of it.
+  const dungeon = !!(layout && layout.kind === 'dungeon');
+  const started = base > 0 && !dungeon;
   state.clock = {
-    active: base > 0, limit, left: limit, base, carry, bonus, grace: 0.9,
+    active: started, started, limit, left: limit, base, carry, bonus, grace: started ? 0.9 : 0,
     grade: null, lastBell: false, sealed: false, carryNext: 0,
   };
 }
 
+function playerLeftEntryRoom() {
+  const layout = state.layout;
+  if (!layout || layout.kind !== 'dungeon') return true;
+  const r = layout.rooms && layout.rooms[0];
+  if (!r) return true;
+  const x = player.pos.x, z = player.pos.z;
+  if (x < r.minX - 0.6 || x > r.maxX + 0.6 || z < r.minZ - 0.6 || z > r.maxZ + 0.6) return true;
+  return Math.hypot(x - layout.entry.x, z - layout.entry.z) > 4.5;
+}
+
 function updateClock(dt) {
   const c = state.clock;
-  if (!c.active || state.mode !== 'playing' || !state.waveInProgress) return;
+  if (!c || !c.limit || c.sealed) return;
+  if (state.mode !== 'playing') return;
+  if (!c.started) {
+    if (state.waveInProgress && playerLeftEntryRoom()) {
+      c.started = true;
+      c.active = true;
+      c.grace = 0.9;
+    } else {
+      return;
+    }
+  }
+  if (!c.active || !state.waveInProgress) return;
   if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
   c.left = Math.max(0, c.left - dt);
   if (!c.lastBell && c.left <= 10) {
@@ -2609,6 +2634,10 @@ function updateClockHud() {
     el.dataset.grade = 'sealed';
     els.ashClockLabel.textContent = 'ASH CLOCK · SEALED';
     els.ashClockTime.textContent = '0:00';
+  } else if (!c.started) {
+    el.dataset.grade = '';
+    els.ashClockLabel.textContent = 'ASH CLOCK · STANDBY';
+    els.ashClockTime.textContent = formatDuration(c.left);
   } else if (!c.active) {
     el.dataset.grade = c.grade || '';
     els.ashClockLabel.textContent = `ASH CLOCK · ${GRADE_LABEL[c.grade] || 'CLEARED'}`;
@@ -2917,10 +2946,10 @@ function endFloor() {
     sub = `Cleared in ${formatDuration(res.used)} — ${GRADE_LABEL[res.grade]}.`;
     if (res.carry > 0) sub += ` +${res.carry}s carried to the next floor.`;
     if (res.cache) sub += ' A time cache waits by the gate.';
-  } else if (flat) sub = 'The rune gate is open. Grab the tribute in the centre, then go down.';
-  else sub = 'The rune gate is open. Take the loot, then go down.';
+  } else if (flat) sub = 'The rune gate is open. Grab the tribute, then walk into the gold gate to go down.';
+  else sub = 'The rune gate is open. Take the loot, then walk into the gold gate to go down.';
   setGateNote(true, flat ? 'PIT CLEARED' : 'DEPTH CLEARED', sub);
-  showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Take what you can carry. The way down glows gold.', 2300, false);
+  showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Walk into the gold gate to go down.', 2300, false);
 }
 
 function maybeEndFloor() {
@@ -3164,7 +3193,7 @@ function updateHudDynamic(dt) {
   let objective = '';
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
-  else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · GO DOWN' : 'THE GATE IS OPEN · GO DOWN';
+  else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
     for (const e of enemies) if (!e.dead) alive++;
