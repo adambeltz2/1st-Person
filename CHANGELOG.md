@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Documentation
+
+- `CONTRIBUTING.md` names one release owner, so two developers do not release the same version at once.
+
 ## [1.5.0] - 2026-12-28
 
 ### Added

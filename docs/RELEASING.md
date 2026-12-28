@@ -27,6 +27,8 @@ Recommended repository settings for the maintainer (not stored in the repo):
 
 ## Release checklist
 
+Only the release owner named in [CONTRIBUTING.md](../CONTRIBUTING.md) runs this checklist.
+
 1. **Check the milestone.** Every issue and PR in the release milestone is closed or moved to the next milestone. `main` is green.
 2. **Open a release-prep PR** (`chore/release-vX.Y.Z`):
    - Bump the version: `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and the lockfile), or edit both files.
