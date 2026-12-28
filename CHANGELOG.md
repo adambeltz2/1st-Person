@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Buffered clicks.** A click on a semi-automatic gun that lands just before the gun is ready waits a moment and fires as soon as it can, instead of being lost.
 - **Aim down sights.** Hold the right mouse button, or click the right stick, to zoom in and shoot straighter. Snipers get a scope. You walk slower while aiming.
 - **Melee strike.** Press `V` or the left bumper to hit and knock back what is in front of you. **Controller change:** `LB` no longer picks the previous gun; use the D-pad.
 - **Explosive barrels.** Red barrels with yellow bands blow up when shot, or when caught in a blast. They hurt enemies and you, and walls stop the blast.

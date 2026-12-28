@@ -4,7 +4,7 @@ import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clock
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
-import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
+import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
@@ -164,6 +164,11 @@ const cleanMat = toonMaterial(0xffffff, { soot: false });
 check('level materials keep ground soot', levelMat.soot === true);
 check('creature, viewmodel and loot materials turn soot off', cleanMat.soot === false);
 check('cloning a material keeps its soot setting', levelMat.clone().soot === true && cleanMat.clone().soot === false);
+
+check('a click just before the gun is ready fires within the buffer', bufferedClick(1050, 1000, false) && bufferedClick(1000 + FIRE_BUFFER_MS, 1000, false));
+check('an old click is not buffered', !bufferedClick(1000 + FIRE_BUFFER_MS + 1, 1000, false));
+check('a fresh click always fires', bufferedClick(5000, 1000, true));
+check('no click at all does not fire', !bufferedClick(5000, -1e9, false));
 
 check('seeds ignore case and spaces', parseSeed('  Ash  Pit ').seed === parseSeed('ash pit').seed && parseSeed('  ') === null);
 check('number seeds are kept', parseSeed('12345').seed === 12345);
