@@ -34,6 +34,7 @@ import { createInput } from './input.js';
 import { createResume } from './resume.js';
 import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
+import { poseReload } from './reload.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
 import { createTutorial } from './tutorial.js';
@@ -57,7 +58,7 @@ const els = {
   ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
-  crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
+  crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
@@ -207,6 +208,7 @@ const audio = new AudioEngine();
 audio.volume = settings.volume;
 audio.muted = settings.muted;
 audio.setLevels(settings.ambience, settings.effects);
+audio.setMusicLevel(settings.music);
 
 // ---------------------------------------------------------------------------
 // Shared state
@@ -396,24 +398,27 @@ function updateViewmodel(dt, t) {
   vm.sprintBlend = damp(vm.sprintBlend, player.sprinting ? 1 : 0, 9, dt);
   const reloading = player.reloading;
   const rp = reloading ? clamp(player.reloadTimer / Math.max(0.01, player.reloadTotal), 0, 1) : 0;
-  const reloadArc = reloading ? Math.sin(Math.PI * rp) : 0;
+  const rl = poseReload(vm.model, w?.type, rp);
   const moving = player.grounded ? clamp(player.moving, 0, 1.3) : 0;
   const bobT = player.bobTime;
   const bobX = Math.sin(bobT) * 0.011 * moving * (player.sprinting ? 1.5 : 1);
   const bobY = Math.abs(Math.cos(bobT)) * 0.012 * moving * (player.sprinting ? 1.6 : 1);
   const px = vm.basePos.x + bobX + vm.sprintBlend * 0.05;
-  const py = vm.basePos.y + bobY - vm.swap * 0.3 - vm.sprintBlend * 0.075 - reloadArc * 0.24;
+  const py = vm.basePos.y + bobY - vm.swap * 0.3 - vm.sprintBlend * 0.075;
   const pz = vm.basePos.z + vm.kick * 0.075;
-  const rx = vm.kick * 0.1 - vm.sprintBlend * 0.24 + reloadArc * 0.18;
-  const ry = 0.03 + vm.sprintBlend * 0.42 + reloadArc * 0.26;
-  const rz = reloadArc * 0.42 + vm.sprintBlend * 0.18 + Math.sin(bobT * 0.5) * 0.012 * moving;
+  const rx = vm.kick * 0.1 - vm.sprintBlend * 0.24;
+  const ry = 0.03 + vm.sprintBlend * 0.42;
+  const rz = vm.sprintBlend * 0.18 + Math.sin(bobT * 0.5) * 0.012 * moving;
   const a = player.aim;
   const still = 1 - a * 0.8;
   vm.model.position.set(
     THREE.MathUtils.lerp(px, bobX * 0.2, a),
-    THREE.MathUtils.lerp(py, vm.basePos.y - 0.015 + bobY * 0.2 - vm.swap * 0.3 - reloadArc * 0.24, a),
+    THREE.MathUtils.lerp(py, vm.basePos.y - 0.015 + bobY * 0.2 - vm.swap * 0.3, a),
     pz);
-  vm.model.rotation.set(rx, ry * still, rz * still);
+  vm.model.rotation.set(rx + rl.rx, ry * still + rl.ry, rz * still + rl.rz);
+  vm.model.position.x += rl.x;
+  vm.model.position.y += rl.y;
+  vm.model.position.z += rl.z;
   // A strike throws the gun forward and across, then pulls it back.
   vm.strike = Math.max(0, vm.strike - dt);
   if (vm.strike > 0) {
@@ -429,7 +434,6 @@ function updateViewmodel(dt, t) {
   const scoped = !!w && w.type === 'sniper' && a > 0.7;
   vm.model.visible = !scoped;
   els.scope.classList.toggle('show', scoped);
-  if (w && w.type === 'sniper' && reloadArc > 0) vm.model.position.z -= reloadArc * 0.04;
 }
 
 
@@ -1582,7 +1586,7 @@ function startReload() {
   player.reloading = true;
   player.reloadTimer = 0;
   player.reloadTotal = w.stats.reload / (1 + (player.gearMods.reload || 0) / 100);
-  audio.reloadStart(w.type);
+  audio.reloadStart(w.type, player.reloadTotal);
 }
 function finishReload() {
   if (!player.reloading) return;
@@ -1601,6 +1605,7 @@ function finishReload() {
   updateHudWeapons();
 }
 function cancelReload() {
+  audio.reloadCancel();
   player.reloading = false;
   player.reloadTimer = 0;
 }
@@ -1749,6 +1754,7 @@ function applyCloudSave(save) {
   audio.setVolume(settings.volume);
   audio.setMuted(settings.muted);
   audio.setLevels(settings.ambience, settings.effects);
+  audio.setMusicLevel(settings.music);
   writeStorage(RECORD_KEY, record);
   if (save.daily) writeStorage(DAILY_KEY, save.daily); else removeStorage(DAILY_KEY);
   writeSettings();
@@ -1817,7 +1823,7 @@ function saveSettings() {
   pushCloudSave();
 }
 // Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
-const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100]];
+const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100], ['set-music', 'music', 100]];
 const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality']];
 
 function registerSettingControls() {
@@ -1826,6 +1832,7 @@ function registerSettingControls() {
     el.addEventListener('input', () => {
       settings[key] = Number(el.value) / scale;
       audio.setLevels(settings.ambience, settings.effects);
+      audio.setMusicLevel(settings.music);
       saveSettings();
       syncSettingsUI(false);
     });
@@ -2041,7 +2048,6 @@ function releaseControls() {
   state.locked = false;
   document.body.classList.remove('playing-cursor');
   els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
   state.promptKey = '';
 }
@@ -2062,7 +2068,7 @@ function openPause() {
   state.locked = false;
   document.body.classList.remove('playing-cursor');
   els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
+  audio.reloadCancel();
   els.ammoWarning.classList.add('hidden');
   renderPauseStats();
   keyCapture = null;
@@ -2122,7 +2128,6 @@ function openInventory(mode = 'manage', pickup = null) {
     els.pause.classList.add('hidden');
   }
   els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
   els.inventory.classList.remove('hidden');
   els.inventory.scrollTop = 0;
@@ -2451,7 +2456,6 @@ function sealFloor() {
   state.locked = false;
   document.body.classList.remove('playing-cursor');
   els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
   els.bossBar.classList.add('hidden');
   els.gateNote.classList.add('hidden');
@@ -2504,7 +2508,6 @@ function clearFloorEntities() {
   state.victoryTimer = 0;
   els.gateNote.classList.add('hidden');
   els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
   state.rayTargets = [];
 }
@@ -3171,12 +3174,6 @@ function updateHudDynamic(dt) {
     els.bomb.textContent = bombText;
     els.bomb.classList.toggle('ready', player.bombCooldown <= 0);
   }
-  if (player.reloading) {
-    els.reloadIndicator.classList.remove('hidden');
-    els.reloadFill.style.width = `${clamp((player.reloadTimer / Math.max(0.01, player.reloadTotal)) * 100, 0, 100)}%`;
-  } else {
-    els.reloadIndicator.classList.add('hidden');
-  }
   const noAmmo = !!w && !w.infinite && w.mag <= 0 && w.reserve <= 0;
   els.ammoWarning.classList.toggle('hidden', !(noAmmo && !player.reloading));
 
@@ -3307,6 +3304,15 @@ function adaptResolution(raw) {
   }
 }
 
+// The soundtrack's mood: quiet between floors, harder while something is after you.
+let fightUntil = 0;
+function musicMood() {
+  if (state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
+  if (enemies.some((e) => !e.dead && !e.dummy)) fightUntil = sceneTime + 3;
+  if (state.boss) return 'boss';
+  return sceneTime < fightUntil ? 'fight' : 'explore';
+}
+
 const animate = guardLoop((now) => {
   const raw = (now - lastTime) / 1000;
   lastTime = now;
@@ -3325,6 +3331,7 @@ const animate = guardLoop((now) => {
     updateMenuCamera(sceneTime, dt);
   }
   tutorial.update(dt);
+  audio.setMood(musicMood());
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
   sparks.update(dt);
@@ -3558,6 +3565,19 @@ if (import.meta.env.DEV) window.__game = {
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
   restartRun, quitToTitle, openPause, resumeGame, fireWeapon, updateFloor, updateEnemies, drawMinimap,
+  // How far a gun's reload moves it, halfway through and once finished.
+  reloadMotion(type) {
+    const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });
+    const measure = (t) => {
+      const body = poseReload(model, type, t);
+      let total = Object.values(body).reduce((sum, v) => sum + Math.abs(v), 0);
+      model.traverse((o) => { if (o.userData.home) total += o.position.distanceTo(o.userData.home); });
+      return total;
+    };
+    const result = { mid: measure(0.4), end: measure(1) };
+    disposeModel(model);
+    return result;
+  },
   get activeWeapon() { return activeWeapon(); },
   spawnAt(kind, dist = 9) {
     const x = player.pos.x - Math.sin(player.yaw) * dist;

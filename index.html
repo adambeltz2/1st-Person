@@ -95,11 +95,6 @@
           </span>
         </div>
 
-        <div id="reload-indicator" class="reload-indicator hidden">
-          <span>RELOADING</span>
-          <div class="reload-track"><div id="reload-fill"></div></div>
-        </div>
-
         <div id="interact-prompt" class="interact-prompt hidden"></div>
         <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
         <div id="toast" class="toast" aria-live="polite"></div>
@@ -239,6 +234,9 @@
               <button id="btn-mute-toggle" class="chip-btn">SOUND ON</button>
             </div>
             <div class="comfort-grid">
+              <label for="set-music">MUSIC</label>
+              <input id="set-music" type="range" min="0" max="100" />
+              <output></output>
               <label for="set-effects">EFFECTS</label>
               <input id="set-effects" type="range" min="0" max="100" />
               <output></output>

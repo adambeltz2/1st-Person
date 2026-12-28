@@ -1,4 +1,7 @@
 // Fully synthesized sound. No samples or network requests.
+import { Music } from './music.js';
+import { CUES } from './reload.js';
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -7,6 +10,9 @@ export class AudioEngine {
     this.volume = 0.7;
     this.ambienceLevel = 1;
     this.effectsLevel = 1;
+    this.musicLevel = 0.6;
+    this.music = null;
+    this.mood = 'calm';
     this.sfx = null;
     this.noiseBuffer = null;
     this.ambient = null;
@@ -20,7 +26,15 @@ export class AudioEngine {
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    this.ctx = new AC();
+    this.build(new AC());
+    // The music is queued a little ahead, on a timer.
+    this.musicTimer = setInterval(() => {
+      if (this.ctx.state === 'running' && this.musicLevel > 0 && !this.muted) this.music.schedule(this.ctx.currentTime + 0.3);
+    }, 100);
+  }
+
+  build(ctx) {
+    this.ctx = ctx;
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : this.volume;
 
@@ -41,14 +55,52 @@ export class AudioEngine {
     this.ambienceGain.gain.value = this.ambienceLevel;
     this.ambienceGain.connect(this.master);
 
-    // One second of white noise, reused for every percussive sound.
+    // White noise, reused for every percussive sound.
     const len = Math.floor(this.ctx.sampleRate * 1.2);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     this.noiseBuffer = buf;
 
+    // A stone pit's echo, made from decaying noise.
+    const tail = Math.floor(this.ctx.sampleRate * 2.2);
+    const ir = this.ctx.createBuffer(2, tail, this.ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < tail; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / tail, 3.2);
+    }
+    this.reverb = this.ctx.createConvolver();
+    this.reverb.buffer = ir;
+    const wet = this.ctx.createGain();
+    wet.gain.value = 0.5;
+    this.reverb.connect(wet);
+    wet.connect(this.sfx);
+
+    // Gunfire is pushed into soft clipping so it has weight instead of beeping.
+    this.drive = this.ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 2.6) * 0.72;
+    this.drive.curve = curve;
+    this.drive.oversample = '2x';
+    this.drive.connect(this.sfx);
+
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = this.musicLevel;
+    this.musicGain.connect(this.master);
+    this.music = new Music(this.ctx, this.musicGain, this.reverb, buf);
+    this.music.setMood(this.mood);
+
     this.startAmbient();
+  }
+
+  setMood(mood) {
+    this.mood = mood;
+    this.music?.setMood(mood);
+  }
+
+  setMusicLevel(level) {
+    this.musicLevel = level;
+    if (this.musicGain) this.musicGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.05);
   }
 
   // Hidden tabs keep audio nodes running in most browsers, so the drone would play on
@@ -124,11 +176,11 @@ export class AudioEngine {
     wind.buffer = this.noiseBuffer;
     wind.loop = true;
     const windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 420;
-    windFilter.Q.value = 0.7;
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 260;
+    windFilter.Q.value = 0.4;
     const windGain = ctx.createGain();
-    windGain.gain.value = 0.055;
+    windGain.gain.value = 0.022;
     wind.connect(windFilter);
     windFilter.connect(windGain);
     windGain.connect(bus);
@@ -136,7 +188,7 @@ export class AudioEngine {
     const windLfo = ctx.createOscillator();
     windLfo.frequency.value = 0.11;
     const windLfoGain = ctx.createGain();
-    windLfoGain.gain.value = 190;
+    windLfoGain.gain.value = 90;
     windLfo.connect(windLfoGain);
     windLfoGain.connect(windFilter.frequency);
     windLfo.start();
@@ -160,6 +212,28 @@ export class AudioEngine {
     pulseLfo.start();
 
     this.ambient = bus;
+    this.farTimer = setInterval(() => this.farSound(), 3500);
+  }
+
+  // Something heavy moving, a long way off in the pit.
+  farSound() {
+    if (!this.ctx || this.muted || this.ambienceLevel <= 0 || this.ctx.state !== 'running' || Math.random() > 0.55) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime + 0.05;
+    const out = ctx.createGain();
+    out.gain.value = 0.5 * this.ambienceLevel;
+    out.connect(this.reverb);
+    const kind = Math.floor(Math.random() * 3);
+    if (kind === 0) {
+      // A struck pipe or bell.
+      const f = 140 + Math.random() * 200;
+      for (const [ratio, g] of [[1, 0.09], [2.76, 0.04], [5.4, 0.02]]) this.tone({ freq: f * ratio, type: 'sine', dur: 2.2, gain: g, bus: out });
+    } else if (kind === 1) {
+      this.noise({ dur: 1.4, gain: 0.16, type: 'lowpass', freq: 260, endFreq: 60, attack: 0.02, bus: out });
+    } else {
+      // A distant howl.
+      this.tone({ freq: 220 + Math.random() * 90, endFreq: 130, type: 'triangle', dur: 2.4, gain: 0.05, attack: 0.6, delay: t - ctx.currentTime, bus: out });
+    }
   }
 
   tone({ freq = 440, endFreq = null, type = 'sine', dur = 0.15, gain = 0.15, delay = 0, attack = 0.004, bus = null }) {
@@ -180,12 +254,13 @@ export class AudioEngine {
     osc.stop(t0 + dur + 0.03);
   }
 
-  noise({ dur = 0.15, gain = 0.2, type = 'bandpass', freq = 1000, endFreq = null, q = 0.8, delay = 0, attack = 0.003 }) {
+  noise({ dur = 0.15, gain = 0.2, type = 'bandpass', freq = 1000, endFreq = null, q = 0.8, delay = 0, attack = 0.003, bus = null }) {
     if (!this.ctx || this.muted || document.hidden) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
+    src.loop = true;
     src.playbackRate.value = 0.8 + Math.random() * 0.4;
     const filter = ctx.createBiquadFilter();
     filter.type = type;
@@ -198,37 +273,51 @@ export class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(filter);
     filter.connect(g);
-    g.connect(this.sfx);
+    g.connect(bus || this.sfx);
     src.start(t0, Math.random() * 0.4);
     src.stop(t0 + dur + 0.03);
   }
 
+  // A metal part hitting another: a tick of noise and two ringing partials.
+  clack(delay = 0, pitch = 1, gain = 1, bus = null) {
+    this.noise({ dur: 0.028, gain: 0.2 * gain, type: 'highpass', freq: 2600 * pitch, delay, attack: 0.001, bus });
+    this.tone({ freq: 1870 * pitch, endFreq: 1500 * pitch, type: 'triangle', dur: 0.05, gain: 0.06 * gain, delay, attack: 0.001, bus });
+    this.tone({ freq: 640 * pitch, endFreq: 420 * pitch, type: 'square', dur: 0.04, gain: 0.05 * gain, delay, attack: 0.001, bus });
+    this.noise({ dur: 0.06, gain: 0.14 * gain, type: 'bandpass', freq: 750 * pitch, q: 2, delay, bus });
+  }
+
+  // Each gun: a sharp crack, a driven body, a chest thump and the pit's echo.
   shoot(type = 'pistol') {
     if (!this.ctx) return;
-    const detune = 0.94 + Math.random() * 0.12;
-    switch (type) {
-      case 'smg':
-        this.noise({ dur: 0.065, gain: 0.17, type: 'bandpass', freq: 1900 * detune, endFreq: 700, q: 0.7 });
-        this.tone({ freq: 240 * detune, endFreq: 85, type: 'square', dur: 0.07, gain: 0.1 });
-        break;
-      case 'shotgun':
-        this.noise({ dur: 0.3, gain: 0.42, type: 'lowpass', freq: 1900 * detune, endFreq: 280, q: 0.6 });
-        this.tone({ freq: 120 * detune, endFreq: 34, type: 'sawtooth', dur: 0.24, gain: 0.34 });
-        this.tone({ freq: 58, endFreq: 28, type: 'sine', dur: 0.3, gain: 0.3 });
-        break;
-      case 'rifle':
-        this.noise({ dur: 0.11, gain: 0.25, type: 'bandpass', freq: 1300 * detune, endFreq: 380, q: 0.6 });
-        this.tone({ freq: 185 * detune, endFreq: 55, type: 'sawtooth', dur: 0.1, gain: 0.2 });
-        break;
-      case 'sniper':
-        this.noise({ dur: 0.46, gain: 0.46, type: 'lowpass', freq: 3600, endFreq: 220, q: 0.5 });
-        this.tone({ freq: 105 * detune, endFreq: 27, type: 'sawtooth', dur: 0.42, gain: 0.36 });
-        this.tone({ freq: 1900, endFreq: 240, type: 'triangle', dur: 0.12, gain: 0.09 });
-        break;
-      default:
-        this.noise({ dur: 0.14, gain: 0.27, type: 'highpass', freq: 520, endFreq: 1900, q: 0.5 });
-        this.tone({ freq: 190 * detune, endFreq: 48, type: 'square', dur: 0.11, gain: 0.2 });
-        this.tone({ freq: 72, endFreq: 34, type: 'sine', dur: 0.16, gain: 0.25 });
+    const v = 0.95 + Math.random() * 0.1;
+    const { drive, reverb } = this;
+    const gun = {
+      //        crack            body                         thump              echo
+      pistol: { crack: 0.55, body: [0.75, 2600, 320, 0.17], thump: [0.8, 170, 46, 0.16], echo: [0.22, 1800, 0.12] },
+      smg: { crack: 0.42, body: [0.55, 3400, 600, 0.085], thump: [0.45, 210, 75, 0.08], echo: [0.09, 2400, 0.07] },
+      rifle: { crack: 0.62, body: [0.8, 2900, 280, 0.15], thump: [0.7, 160, 52, 0.13], echo: [0.18, 1600, 0.11] },
+      shotgun: { crack: 0.5, body: [1.2, 1800, 110, 0.42], thump: [1.2, 130, 28, 0.42], echo: [0.5, 900, 0.3] },
+      sniper: { crack: 0.9, body: [1.1, 3800, 130, 0.55], thump: [1.1, 140, 24, 0.6], echo: [0.75, 1300, 0.45] },
+    }[type] || null;
+    if (!gun) return;
+    const [bodyGain, from, to, bodyDur] = gun.body;
+    const [thumpGain, hi, lo, thumpDur] = gun.thump;
+    const [echoGain, echoFreq, echoDur] = gun.echo;
+    this.noise({ dur: 0.022, gain: gun.crack, type: 'highpass', freq: 3200 * v, attack: 0.0008, bus: drive });
+    this.noise({ dur: bodyDur, gain: bodyGain, type: 'lowpass', freq: from * v, endFreq: to, q: 0.9, attack: 0.001, bus: drive });
+    this.tone({ freq: hi * v, endFreq: lo, type: 'sine', dur: thumpDur, gain: thumpGain * 0.75, attack: 0.001, bus: drive });
+    this.tone({ freq: hi * 2.1 * v, endFreq: lo, type: 'sawtooth', dur: bodyDur * 0.55, gain: bodyGain * 0.16, attack: 0.001, bus: drive });
+    this.noise({ dur: echoDur, gain: echoGain, type: 'bandpass', freq: echoFreq * v, q: 0.6, bus: reverb });
+    // The action working, after the blast.
+    if (type === 'pistol') this.clack(0.085, 1.15, 0.6);
+    else if (type === 'smg') this.clack(0.04, 1.35, 0.45);
+    else if (type === 'rifle') this.clack(0.065, 0.95, 0.55);
+    else if (type === 'shotgun') { this.clack(0.34, 0.6, 1.1); this.clack(0.47, 0.8, 1.1); }
+    else {
+      // Slap-back off the far wall, then the bolt.
+      this.noise({ dur: 0.3, gain: 0.14, type: 'lowpass', freq: 900, endFreq: 200, delay: 0.24 });
+      this.clack(0.42, 0.75, 0.9);
+      this.clack(0.6, 0.95, 0.9);
     }
   }
 
@@ -248,17 +337,46 @@ export class AudioEngine {
     this.noise({ dur: 0.18, gain: 0.22, type: 'bandpass', freq: 500, endFreq: 2400, q: 1.1 });
   }
 
-  reloadStart(type = 'pistol') {
-    this.tone({ freq: 1350, endFreq: 760, type: 'square', dur: 0.045, gain: 0.06 });
-    this.tone({ freq: 900, endFreq: 480, type: 'square', dur: 0.06, gain: 0.06, delay: 0.16 });
-    if (type === 'shotgun' || type === 'sniper') {
-      for (let i = 0; i < 3; i++) this.tone({ freq: 520 + i * 90, endFreq: 310, type: 'square', dur: 0.05, gain: 0.055, delay: 0.3 + i * 0.17 });
+  // The whole reload is queued at once, on the same cues the animation follows.
+  reloadStart(type = 'pistol', seconds = 1.5) {
+    if (!this.ctx) return;
+    this.reloadCancel();
+    const bus = this.ctx.createGain();
+    bus.connect(this.sfx);
+    this.reloadBus = bus;
+    const cue = CUES[type] || CUES.pistol;
+    const at = (f) => f * seconds;
+    this.noise({ dur: 0.12, gain: 0.08, type: 'bandpass', freq: 700, endFreq: 1500, bus });
+    if (type === 'shotgun') {
+      cue.shells.forEach((f, i) => {
+        this.clack(at(f), 0.72 + i * 0.09, 0.9, bus);
+        this.tone({ freq: 210 + i * 30, endFreq: 90, type: 'sine', dur: 0.09, gain: 0.22, delay: at(f), bus });
+      });
+    } else {
+      this.clack(at(cue.out), 0.8, 0.8, bus);
+      this.noise({ dur: 0.12, gain: 0.07, type: 'lowpass', freq: 500, delay: at(cue.out + 0.13), bus }); // the empty hits the floor
+      this.clack(at(cue.in), 0.62, 1.3, bus);
+      this.tone({ freq: 150, endFreq: 60, type: 'sine', dur: 0.12, gain: 0.36, delay: at(cue.in), bus });
+      if (type === 'sniper') this.clack(at(cue.open + 0.05), 0.7, 1, bus);
     }
+    if (cue.spin) {
+      // A rising whirl while the gun spins.
+      this.noise({ dur: at(0.2), gain: 0.1, type: 'bandpass', freq: 400, endFreq: 2600, q: 2.5, delay: at(cue.spin), attack: at(0.08), bus });
+      for (let i = 0; i < 4; i++) this.tone({ freq: 320 + i * 120, type: 'triangle', dur: 0.05, gain: 0.04, delay: at(cue.spin + i * 0.05), bus });
+    }
+    this.clack(at(cue.rack), 0.7, 1.15, bus);
+    this.clack(at(cue.rack + 0.05), 1.05, 1.2, bus);
+  }
+
+  // A swap or a restart cuts the reload short, and its remaining sounds with it.
+  reloadCancel() {
+    this.reloadBus?.disconnect();
+    this.reloadBus = null;
   }
 
   reloadDone() {
-    this.tone({ freq: 480, endFreq: 950, type: 'square', dur: 0.05, gain: 0.075 });
-    this.noise({ dur: 0.08, gain: 0.12, type: 'bandpass', freq: 1500, q: 1.2, delay: 0.04 });
+    // A bright "ready" blip; the parts have already made their own noise.
+    this.tone({ freq: 880, endFreq: 1320, type: 'triangle', dur: 0.08, gain: 0.07 });
   }
 
   empty() {

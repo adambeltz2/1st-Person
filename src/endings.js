@@ -90,7 +90,6 @@ export function createEndings({
     state.locked = false;
     document.body.classList.remove('playing-cursor');
     els.interactPrompt.classList.add('hidden');
-    els.reloadIndicator.classList.add('hidden');
     els.ammoWarning.classList.add('hidden');
     els.bossBar.classList.add('hidden');
     els.gateNote.classList.add('hidden');
@@ -127,7 +126,6 @@ export function createEndings({
     state.locked = false;
     document.body.classList.remove('playing-cursor');
     els.interactPrompt.classList.add('hidden');
-    els.reloadIndicator.classList.add('hidden');
     els.ammoWarning.classList.add('hidden');
     els.gateNote.classList.add('hidden');
     els.bossBar.classList.add('hidden');

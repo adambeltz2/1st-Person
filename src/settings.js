@@ -3,6 +3,7 @@ import { normalizeBindings } from './keys.js';
 
 export const SETTING_RANGES = {
   volume: { def: 0.7, min: 0, max: 1 },
+  music: { def: 0.6, min: 0, max: 1 },
   ambience: { def: 1, min: 0, max: 1 },
   effects: { def: 1, min: 0, max: 1 },
   sensitivity: { def: 1, min: 0.2, max: 3 },

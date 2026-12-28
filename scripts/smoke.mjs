@@ -369,6 +369,13 @@ try {
   await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
   check('Enter starts again', true);
 
+  // Reloading moves the gun's own parts and puts them back when it ends.
+  await page(() => { window.__game.killAll(); window.__game.beginFloor(1, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; });
+  for (const type of ['pistol', 'shotgun', 'sniper']) {
+    const moved = await page((kind) => window.__game.reloadMotion(kind), type);
+    check(`the ${type} reload animates and comes to rest`, moved.mid > 0.05 && moved.end < 0.001, JSON.stringify(moved));
+  }
+
   // Both champions turn up on their floors and can be beaten.
   for (const [depth, kind, name] of [[5, 'tyrant', 'BELL TYRANT'], [10, 'pulpit', 'THE PULPIT']]) {
     await page((d) => { window.__game.killAll(); window.__game.beginFloor(d, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; }, depth);

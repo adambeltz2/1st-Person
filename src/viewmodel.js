@@ -47,11 +47,13 @@ function addFirstPersonArms(group, weapon, accentMat, outline) {
   const glove = cleanMaterial(0x34272c);
   const gloveLight = cleanMaterial(0x5f434a);
   const strap = cleanMaterial(0x241a20);
+  let into = group;
+  const hands = [];
   const place = (mesh, pos, rot) => {
     mesh.position.set(pos[0], pos[1], pos[2]);
     if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
     mesh.castShadow = false;
-    group.add(mesh);
+    into.add(mesh);
     return mesh;
   };
   const aim = (mesh, dir) => { mesh.quaternion.setFromUnitVectors(FWD_VEC, dir); return mesh; };
@@ -66,6 +68,9 @@ function addFirstPersonArms(group, weapon, accentMat, outline) {
   for (const spec of (HAND_SPECS[weapon.type] || HAND_SPECS.pistol)) {
     const { side, axis, r } = spec;
     const [ax, ay, az] = spec.pos;
+    into = new THREE.Group();
+    group.add(into);
+    hands.push({ side, group: into });
     const fingerR = 0.0165;
     const ringR = r + fingerR * 0.55;
     const count = spec.fingers || 4;
@@ -115,6 +120,7 @@ function addFirstPersonArms(group, weapon, accentMat, outline) {
     // Small wrist plate catches the key light.
     place(roundedBoxMesh(0.07, 0.018, 0.075, 0.008, accentMat, { ink: outline }), [wrist[0] + dir.x * 0.035, wrist[1] + dir.y * 0.035 + 0.028, wrist[2] + dir.z * 0.035], [0.2, 0, 0]);
   }
+  return hands;
 }
 
 // Builds an original first-person gun from rounded, tapered and banded parts.
@@ -143,13 +149,20 @@ export function buildWeaponModel(weapon, options = {}) {
   const mElement = cleanMaterial(new THREE.Color(ec), { emissive: new THREE.Color(ec), emissiveIntensity: 0.7 });
   const mGlow = glowMaterial(new THREE.Color(weapon.element === 'none' ? rc : ec));
 
+  // Parts that move during a reload go in their own groups; `inside` picks where parts land.
+  const body = new THREE.Group();
+  const mag = new THREE.Group();
+  const action = new THREE.Group();
+  let into = body;
+  const inside = (g, build) => { const was = into; into = g; build(); into = was; };
+
   function part(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, doInk = true) {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
     if (doInk) ink(mesh, outline);
     if (hi) mesh.castShadow = false;
-    group.add(mesh);
+    into.add(mesh);
     return mesh;
   }
   // Rounded box. Radius defaults to a soft chamfer (8% of the smallest side).
@@ -175,8 +188,10 @@ export function buildWeaponModel(weapon, options = {}) {
 
   if (weapon.type === 'pistol') {
     // Slide, frame, barrel and grip.
-    rbox(0.092, 0.084, 0.34, mBody, 0, 0.056, -0.14, 0, 0, 0, 0.028);
-    rbox(0.036, 0.02, 0.3, mDark, 0, 0.105, -0.145, 0, 0, 0, 0.008);
+    inside(action, () => {
+      rbox(0.092, 0.084, 0.34, mBody, 0, 0.056, -0.14, 0, 0, 0, 0.028);
+      rbox(0.036, 0.02, 0.3, mDark, 0, 0.105, -0.145, 0, 0, 0, 0.008);
+    });
     rbox(0.08, 0.052, 0.24, mLight, 0, -0.008, -0.1, 0, 0, 0, 0.02);
     rbox(0.084, 0.03, 0.13, mDark, 0, -0.022, -0.315, 0, 0, 0, 0.012);
     cyl(0.026, 0.23, mDark, 0, 0.054, -0.33, Math.PI / 2, 14);
@@ -185,13 +200,17 @@ export function buildWeaponModel(weapon, options = {}) {
     torus(0.042, 0.009, mDark, 0, 0.054, -0.475, Math.PI / 2, 0, 0);
     cyl(0.013, 0.16, mSteel, 0, 0.016, -0.37, Math.PI / 2, 10);
     // Sights.
-    rbox(0.016, 0.026, 0.04, mDark, 0, 0.128, -0.3, 0, 0, 0, 0.004);
-    rbox(0.022, 0.018, 0.022, mAccent, 0.012, 0.132, -0.3, 0, 0, 0, 0.004, false);
-    for (const x of [-0.024, 0.024]) rbox(0.016, 0.022, 0.03, mDark, x, 0.125, -0.015, 0, 0, 0, 0.004);
+    inside(action, () => {
+      rbox(0.016, 0.026, 0.04, mDark, 0, 0.128, -0.3, 0, 0, 0, 0.004);
+      rbox(0.022, 0.018, 0.022, mAccent, 0.012, 0.132, -0.3, 0, 0, 0, 0.004, false);
+      for (const x of [-0.024, 0.024]) rbox(0.016, 0.022, 0.03, mDark, x, 0.125, -0.015, 0, 0, 0, 0.004);
+    });
     // Grip with panels, backstrap and magazine base.
     rbox(0.074, 0.2, 0.1, mDark, 0, -0.135, 0.03, -0.24, 0, 0, 0.03);
     rbox(0.082, 0.105, 0.086, mLight, 0, -0.125, 0.036, -0.24, 0, 0, 0.022);
-    rbox(0.086, 0.036, 0.12, mSteel, 0, -0.24, 0.058, -0.24, 0, 0, 0.014);
+    inside(mag, () => {
+      rbox(0.086, 0.036, 0.12, mSteel, 0, -0.24, 0.058, -0.24, 0, 0, 0.014);
+    });
     if (hi) {
       rowZ(5, -0.012, 0.022, (z) => {
         rbox(0.014, 0.058, 0.012, mDark, 0.048, 0.056, z, 0, 0, 0, 0.004, false);
@@ -199,6 +218,7 @@ export function buildWeaponModel(weapon, options = {}) {
       });
       rowZ(4, -0.17, -0.022, (z) => rbox(0.09, 0.05, 0.01, mDark, 0, -0.115, z + 0.035, -0.24, 0, 0, 0.004, false));
     }
+    inside(mag, () => rbox(0.056, 0.2, 0.074, mSteel, 0, -0.14, 0.033, -0.24, 0, 0, 0.012));
     // Trigger guard and trigger.
     torus(0.05, 0.011, mDark, 0, -0.078, -0.025, 0, Math.PI / 2, 0, true, Math.PI * 1.35);
     rbox(0.013, 0.042, 0.016, mSteel, 0, -0.062, -0.03, -0.3, 0, 0, 0.004);
@@ -222,8 +242,10 @@ export function buildWeaponModel(weapon, options = {}) {
     // Receiver, handguard, skeleton stock.
     rbox(0.105, 0.15, 0.44, mBody, 0, 0, -0.13, 0, 0, 0, 0.045);
     rbox(0.072, 0.046, 0.34, mLight, 0, 0.086, -0.13, 0, 0, 0, 0.022);
-    rbox(0.014, 0.055, 0.13, mDark, 0.053, 0.015, -0.05, 0, 0, 0, 0.006);
-    cyl(0.018, 0.085, mSteel, 0.07, 0.03, -0.05, 0, 8);
+    inside(action, () => {
+      rbox(0.014, 0.055, 0.13, mDark, 0.053, 0.015, -0.05, 0, 0, 0, 0.006);
+      cyl(0.018, 0.085, mSteel, 0.07, 0.03, -0.05, 0, 8);
+    });
     // Top rail teeth and rear sight.
     if (hi) rowZ(7, -0.3, 0.045, (z) => rbox(0.052, 0.014, 0.026, mDark, 0, 0.115, z, 0, 0, 0, 0.005, false));
     for (const x of [-0.023, 0.023]) rbox(0.014, 0.03, 0.03, mDark, x, 0.128, -0.005, 0, 0, 0, 0.004);
@@ -254,9 +276,11 @@ export function buildWeaponModel(weapon, options = {}) {
     rbox(0.076, 0.085, 0.082, mLight, 0, -0.125, 0.036, -0.26, 0, 0, 0.02);
     torus(0.05, 0.011, mDark, 0, -0.085, 0.035, 0, Math.PI / 2, 0, true, Math.PI * 1.35);
     rbox(0.013, 0.044, 0.016, mSteel, 0, -0.068, 0.032, -0.3, 0, 0, 0.004);
-    rbox(0.062, 0.25, 0.1, mDark, 0, -0.17, -0.075, 0.15, 0, 0, 0.026);
-    rbox(0.068, 0.032, 0.115, mSteel, 0, -0.3, -0.055, 0.15, 0, 0, 0.014);
-    if (hi) rowZ(4, -0.235, 0.04, (z) => rbox(0.064, 0.014, 0.014, mSteel, 0, -0.18, z - 0.01, 0.15, 0, 0, 0.005, false));
+    inside(mag, () => {
+      rbox(0.062, 0.25, 0.1, mDark, 0, -0.17, -0.075, 0.15, 0, 0, 0.026);
+      rbox(0.068, 0.032, 0.115, mSteel, 0, -0.3, -0.055, 0.15, 0, 0, 0.014);
+      if (hi) rowZ(4, -0.235, 0.04, (z) => rbox(0.064, 0.014, 0.014, mSteel, 0, -0.18, z - 0.01, 0.15, 0, 0, 0.005, false));
+    });
     // Angled fore-grip with wraps.
     cyl(0.031, 0.14, mGrip, 0, -0.095, -0.345, 0, 12);
     for (const y of [-0.06, -0.12]) torus(0.033, 0.011, mWrap, 0, y, -0.345, Math.PI / 2, 0, 0, true);
@@ -291,13 +315,15 @@ export function buildWeaponModel(weapon, options = {}) {
     });
     rbox(0.018, 0.03, 0.04, mSteel, 0, 0.12, -0.79, 0, 0, 0, 0.006);
     sph(0.016, mAccent, 0, 0.13, -0.79, 1, 1, 1, false);
-    // Pump fore-end with grooves and rails.
-    rbox(0.148, 0.096, 0.3, mLight, 0, -0.07, -0.36, 0, 0, 0, 0.046);
-    rbox(0.158, 0.02, 0.26, mDark, 0, -0.118, -0.36, 0, 0, 0, 0.009);
-    if (hi) rowZ(6, -0.48, 0.05, (z) => {
-      rbox(0.154, 0.072, 0.014, mDark, 0, -0.07, z, 0, 0, 0, 0.006, false);
-      rbox(0.012, 0.026, 0.05, mDark, 0.075, -0.07, z + 0.025, 0, 0, 0, 0.005, false);
-      rbox(0.012, 0.026, 0.05, mDark, -0.075, -0.07, z + 0.025, 0, 0, 0, 0.005, false);
+    inside(action, () => {
+      // Pump fore-end with grooves and rails.
+      rbox(0.148, 0.096, 0.3, mLight, 0, -0.07, -0.36, 0, 0, 0, 0.046);
+      rbox(0.158, 0.02, 0.26, mDark, 0, -0.118, -0.36, 0, 0, 0, 0.009);
+      if (hi) rowZ(6, -0.48, 0.05, (z) => {
+        rbox(0.154, 0.072, 0.014, mDark, 0, -0.07, z, 0, 0, 0, 0.006, false);
+        rbox(0.012, 0.026, 0.05, mDark, 0.075, -0.07, z + 0.025, 0, 0, 0, 0.005, false);
+        rbox(0.012, 0.026, 0.05, mDark, -0.075, -0.07, z + 0.025, 0, 0, 0, 0.005, false);
+      });
     });
     // Stock, cheek comb, recoil pad, grip.
     rbox(0.115, 0.15, 0.38, mWood, 0, -0.055, 0.27, 0.12, 0, 0, 0.05);
@@ -329,8 +355,10 @@ export function buildWeaponModel(weapon, options = {}) {
     // Receiver, handguard, gas system and barrel.
     rbox(0.096, 0.146, 0.46, mBody, 0, 0, -0.1, 0, 0, 0, 0.04);
     rbox(0.076, 0.062, 0.37, mLight, 0, 0.084, -0.1, 0, 0, 0, 0.026);
-    rbox(0.014, 0.056, 0.12, mDark, 0.054, 0.018, -0.03, 0, 0, 0, 0.006);
-    cyl(0.018, 0.085, mSteel, 0.073, 0.032, -0.03, 0, 8);
+    inside(action, () => {
+      rbox(0.014, 0.056, 0.12, mDark, 0.054, 0.018, -0.03, 0, 0, 0, 0.006);
+      cyl(0.018, 0.085, mSteel, 0.073, 0.032, -0.03, 0, 8);
+    });
     rbox(0.012, 0.03, 0.14, mDark, -0.055, 0.03, -0.08, 0, 0, 0, 0.006);
     // Handguard with side vents and a top rail.
     rbox(0.084, 0.086, 0.31, mLight, 0, 0.03, -0.42, 0, 0, 0, 0.034);
@@ -362,9 +390,11 @@ export function buildWeaponModel(weapon, options = {}) {
     rbox(0.074, 0.09, 0.082, mLight, 0, -0.125, 0.066, -0.26, 0, 0, 0.02);
     torus(0.052, 0.011, mDark, 0, -0.083, 0.05, 0, Math.PI / 2, 0, true, Math.PI * 1.35);
     rbox(0.014, 0.046, 0.017, mSteel, 0, -0.065, 0.042, -0.3, 0, 0, 0.004);
-    rbox(0.066, 0.26, 0.115, mDark, 0, -0.16, -0.045, 0.2, 0, 0, 0.03);
-    rbox(0.073, 0.034, 0.13, mSteel, 0, -0.302, 0.004, 0.2, 0, 0, 0.014);
-    if (hi) rowZ(4, -0.24, 0.05, (z) => rbox(0.068, 0.016, 0.016, mSteel, 0, -0.16, z - 0.013, 0.2, 0, 0, 0.005, false));
+    inside(mag, () => {
+      rbox(0.066, 0.26, 0.115, mDark, 0, -0.16, -0.045, 0.2, 0, 0, 0.03);
+      rbox(0.073, 0.034, 0.13, mSteel, 0, -0.302, 0.004, 0.2, 0, 0, 0.014);
+      if (hi) rowZ(4, -0.24, 0.05, (z) => rbox(0.068, 0.016, 0.016, mSteel, 0, -0.16, z - 0.013, 0.2, 0, 0, 0.005, false));
+    });
     // Scope with mounts, bells, turrets and a glowing lens.
     rbox(0.054, 0.03, 0.34, mDark, 0, 0.123, -0.08, 0, 0, 0, 0.01);
     cyl(0.052, 0.22, mDark, 0, 0.18, -0.08, Math.PI / 2, 16);
@@ -392,8 +422,11 @@ export function buildWeaponModel(weapon, options = {}) {
     // Sniper rifle: long fluted barrel, large scope and folding bipod.
     rbox(0.088, 0.136, 0.4, mBody, 0, 0, -0.08, 0, 0, 0, 0.04);
     rbox(0.07, 0.06, 0.3, mLight, 0, 0.08, -0.12, 0, 0, 0, 0.024);
-    rbox(0.012, 0.052, 0.12, mDark, 0.049, 0.02, 0.0, 0, 0, 0, 0.006);
-    cyl(0.017, 0.08, mSteel, 0.068, 0.032, 0.0, 0, 8);
+    inside(action, () => {
+      rbox(0.012, 0.052, 0.12, mDark, 0.049, 0.02, 0.0, 0, 0, 0, 0.006);
+      cyl(0.017, 0.08, mSteel, 0.068, 0.032, 0.0, 0, 8);
+      sph(0.028, mDark, 0.11, 0.032, 0.0);
+    });
     rbox(0.086, 0.09, 0.25, mLight, 0, 0.03, -0.34, 0, 0, 0, 0.034);
     if (hi) rowZ(3, -0.26, -0.07, (z) => {
       rbox(0.014, 0.03, 0.044, mDark, 0.045, 0.032, z, 0, 0, 0, 0.006, false);
@@ -434,8 +467,10 @@ export function buildWeaponModel(weapon, options = {}) {
     rbox(0.075, 0.085, 0.082, mLight, 0, -0.12, 0.076, -0.25, 0, 0, 0.02);
     torus(0.052, 0.011, mDark, 0, -0.083, 0.06, 0, Math.PI / 2, 0, true, Math.PI * 1.35);
     rbox(0.014, 0.046, 0.017, mSteel, 0, -0.065, 0.052, -0.3, 0, 0, 0.004);
-    rbox(0.07, 0.11, 0.15, mDark, 0, -0.1, -0.145, 0.06, 0, 0, 0.03);
-    rbox(0.076, 0.028, 0.13, mSteel, 0, -0.155, -0.14, 0.06, 0, 0, 0.012);
+    inside(mag, () => {
+      rbox(0.07, 0.11, 0.15, mDark, 0, -0.1, -0.145, 0.06, 0, 0, 0.03);
+      rbox(0.076, 0.028, 0.13, mSteel, 0, -0.155, -0.14, 0.06, 0, 0, 0.012);
+    });
     // Folding bipod under the barrel.
     rbox(0.09, 0.038, 0.055, mSteel, 0, 0.03, -0.56, 0, 0, 0, 0.014);
     for (const side of [-1, 1]) {
@@ -459,7 +494,35 @@ export function buildWeaponModel(weapon, options = {}) {
     muzzlePos.set(0, 0.03, -1.23);
   }
 
-  if (options.arms) addFirstPersonArms(group, { ...weapon, detail }, mAccent, outline);
+  // The gun spins about its grip on some reloads, apart from the hands.
+  const spin = new THREE.Group();
+  const gunParts = new THREE.Group();
+  spin.position.set(0, -0.08, 0.03);
+  gunParts.position.set(0, 0.08, -0.03);
+  gunParts.add(body, mag, action);
+  spin.add(gunParts);
+  group.add(spin);
+  if (options.arms) {
+    const hands = addFirstPersonArms(group, { ...weapon, detail }, mAccent, outline);
+    // A shell for the shotgun's loading hand to thumb in.
+    let shell = null;
+    if (weapon.type === 'shotgun') {
+      shell = new THREE.Group();
+      shell.position.set(0.02, -0.075, -0.06);
+      for (const [r, len, z, mat] of [[0.022, 0.075, 0, mElement], [0.024, 0.02, 0.045, mBrass]]) {
+        const piece = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
+        piece.rotation.x = Math.PI / 2;
+        piece.position.z = z;
+        ink(piece, outline);
+        shell.add(piece);
+      }
+      shell.visible = false;
+      group.add(shell);
+    }
+    const off = hands.find((h) => h.side < 0)?.group || null;
+    group.userData.rig = { gun: { spin }, mag: weapon.type === 'shotgun' ? null : mag, action, off, shell };
+    for (const piece of [spin, mag, action, off, shell]) if (piece) piece.userData.home = piece.position.clone();
+  }
 
   const muzzle = new THREE.Object3D();
   muzzle.position.copy(muzzlePos);

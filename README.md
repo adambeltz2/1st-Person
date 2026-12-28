@@ -145,6 +145,8 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/status.js` | Damage-over-time refresh helper for burn and corrode. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |
 | `src/audio.js` | WebAudio sound engine. |
+| `src/music.js` | Generated soundtrack. |
+| `src/reload.js` | Reload animations. |
 | `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |
 | `src/style.css` | All UI styling, including the Ash Clock and gear cards. |
 | `scripts/check.mjs` | Headless sanity checks used by `npm run check` and CI. |
