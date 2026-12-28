@@ -19,7 +19,7 @@ import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { marketStock, MARKET_TIME } from './market.js';
-import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.js';
+import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick } from './run.js';
 import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -212,6 +212,7 @@ const input = {
   keys: Object.create(null), fireHeld: false, fireJustPressed: false, mouseFireHeld: false,
   mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
   wheelAcc: 0, wheelAt: 0, wheelSwitched: false,
+  fireBufferedAt: -1e9,
   mouseAim: false, padAim: false,
 };
 const enemies = [];
@@ -2310,6 +2311,7 @@ function updateWeapon(dt, t) {
   if (player.swapTimer > 0) player.swapTimer -= dt;
   // A click that captures the mouse or leaves a menu must not fire a round.
   if (state.time < (state.fireGuardUntil || 0)) { input.fireJustPressed = false; return; }
+  if (input.fireJustPressed) input.fireBufferedAt = performance.now();
   if (player.reloading) {
     player.reloadTimer += dt;
     if (player.reloadTimer >= player.reloadTotal) finishReload();
@@ -2318,8 +2320,10 @@ function updateWeapon(dt, t) {
   }
   const w = activeWeapon();
   if (!w) { input.fireJustPressed = false; return; }
-  const want = w.auto ? input.fireHeld : input.fireJustPressed;
+  // A semi-automatic gun keeps a click for a moment if the gun is not ready yet.
+  const want = w.auto ? input.fireHeld : bufferedClick(performance.now(), input.fireBufferedAt, input.fireJustPressed);
   if (want && player.fireCooldown <= 0 && player.swapTimer <= 0) {
+    input.fireBufferedAt = -1e9;
     if (!w.infinite && w.mag <= 0) {
       if (w.reserve > 0) startReload();
       else {
