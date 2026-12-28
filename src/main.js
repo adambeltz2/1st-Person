@@ -60,7 +60,7 @@ const els = {
   death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
-  manual: $('manual'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
+  manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
 };
 
 // ---------------------------------------------------------------------------
@@ -2837,7 +2837,7 @@ function openManual() {
   state.manualOpen = true;
   els.menu.classList.add('hidden');
   els.manual.classList.remove('hidden');
-  els.manual.scrollTop = 0;
+  if (els.manualScroll) els.manualScroll.scrollTop = 0;
   ensurePadFocus();
 }
 function closeManual() {
@@ -4039,10 +4039,17 @@ function handlePadInput(dt, pad) {
     if (pad.arsenal) { openInventory('manage'); return; }
     return;
   }
+  // Field manual: the stick or D-pad scrolls the text. A presses the Close button, B or START goes back.
+  if (state.mode === 'menu' && state.manualOpen) {
+    if (pad && (pad.back || pad.pause)) { closeManual(); return; }
+    if (pad && pad.navY && els.manualScroll) els.manualScroll.scrollTop += pad.navY * 640 * dt;
+    if (pad && pad.confirm) padActivate();
+    input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
+    return;
+  }
   if (pad && (pad.navX || pad.navY)) padMenuNav(dt, pad);
   else { input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0; }
   if (state.mode === 'menu') {
-    if (state.manualOpen) { if (pad && (pad.back || pad.pause)) closeManual(); return; }
     if (pad && pad.confirm) padActivate();
     return;
   }
@@ -4289,7 +4296,24 @@ function onKeyDown(e) {
   }
   // Title screen and field manual.
   if (state.manualOpen) {
-    if (code === 'Escape') { e.preventDefault(); closeManual(); }
+    if (code === 'Escape') { e.preventDefault(); closeManual(); return; }
+    // Let readers scroll the manual. Space would otherwise click the focused Close button.
+    if (els.manualScroll) {
+      const page = els.manualScroll.clientHeight * 0.85;
+      let delta = 0;
+      if (code === 'ArrowDown') delta = 70;
+      else if (code === 'ArrowUp') delta = -70;
+      else if (code === 'PageDown' || code === 'Space') delta = e.shiftKey ? -page : page;
+      else if (code === 'PageUp') delta = -page;
+      else if (code === 'Home') delta = -Infinity;
+      else if (code === 'End') delta = Infinity;
+      if (delta !== 0) {
+        e.preventDefault();
+        if (delta === -Infinity) els.manualScroll.scrollTop = 0;
+        else if (delta === Infinity) els.manualScroll.scrollTop = els.manualScroll.scrollHeight;
+        else els.manualScroll.scrollTop += delta;
+      }
+    }
     return;
   }
   if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
