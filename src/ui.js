@@ -70,7 +70,7 @@ export function emptyCardHTML(slot) {
   return `<article class="loot-card empty" style="--rc:#463a41">
     <div class="empty-num">0${slot + 1}</div>
     <div class="empty-text">EMPTY HOLSTER</div>
-    <div class="empty-sub">Find a gun in the Pit. Walk up to it and press E.</div>
+    <div class="empty-sub">Find a gun in the Pit. Walk over it to pick it up.</div>
   </article>`;
 }
 

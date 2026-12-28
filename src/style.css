@@ -2257,6 +2257,56 @@ body.no-grain .fx-grain {
   text-align: center;
 }
 
+.keybind-grid {
+  grid-template-columns: 1fr 1fr;
+}
+
+.keybind-btn {
+  min-width: 66px;
+  padding: 3px 6px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffe3ab;
+  background: rgba(15, 11, 17, 0.85);
+  border: 2px solid #ffd27a;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.keybind-btn:hover,
+.keybind-btn.capturing {
+  color: #120b0b;
+  background: #ffd27a;
+}
+
+.keybind-btn:focus-visible,
+.pad-active .keybind-btn:focus {
+  outline: 3px solid #fff3d6;
+  outline-offset: 2px;
+}
+
+.keybind-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.keybind-hint {
+  flex: 1;
+  min-width: 180px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #b09d8b;
+}
+
 .tip-box {
   margin-top: 18px;
   padding: 10px 12px;

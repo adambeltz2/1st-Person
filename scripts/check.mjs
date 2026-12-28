@@ -4,6 +4,7 @@ import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clock
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
+import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -169,6 +170,23 @@ check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settin
 const freshSettings = normalizeSettings({});
 check('grain starts on and the low-quality preset starts off', freshSettings.grain === true && freshSettings.lowQuality === false);
 check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
+
+// --- Key bindings ------------------------------------------------------------
+check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
+check('key labels use short player text', keyLabel('KeyW') === 'W' && keyLabel('ShiftRight') === 'SHIFT' && keyLabel('Space') === 'SPACE' && keyLabel('ArrowUp') === 'UP' && keyLabel('Digit5') === '5');
+check('old saves gain the default keys', JSON.stringify(freshSettings.bindings) === JSON.stringify(DEFAULT_BINDINGS));
+const savedKeys = normalizeSettings({ bindings: { forward: 'KeyI', sprint: 'ShiftRight', jump: 'Escape', interact: 'Digit1', melee: 'not-a-key' } }).bindings;
+check('saved keys keep good values and reject bad ones', savedKeys.forward === 'KeyI' && savedKeys.sprint === 'ShiftLeft' && savedKeys.jump === 'Space' && savedKeys.interact === 'KeyE' && savedKeys.melee === 'KeyV');
+const swapKeys = setBinding(DEFAULT_BINDINGS, 'forward', 'KeyS');
+check('giving a used key swaps the two actions', swapKeys.forward === 'KeyS' && swapKeys.back === 'KeyW' && new Set(Object.values(swapKeys)).size === BINDABLE_ACTIONS.length);
+check('reserved keys are rejected', setBinding(DEFAULT_BINDINGS, 'jump', 'Escape').jump === 'Space' && !isBindableCode('Digit2') && !isBindableCode('Escape'));
+const dupKeys = normalizeBindings({ forward: 'KeyS', back: 'KeyS', jump: 'not-a-key' });
+check('duplicate saved keys still leave one key per action', new Set(Object.values(dupKeys)).size === BINDABLE_ACTIONS.length && isBindableCode(dupKeys.jump) && isBindableCode(dupKeys.forward) && isBindableCode(dupKeys.back));
+check('key codes map back to actions', actionForCode(DEFAULT_BINDINGS, 'KeyW') === 'forward' && actionForCode(DEFAULT_BINDINGS, 'ShiftRight') === 'sprint' && actionForCode(DEFAULT_BINDINGS, 'Escape') === null && actionForCode(swapKeys, 'KeyS') === 'forward' && actionForCode(swapKeys, 'KeyW') === 'back');
+check('held keys follow the chosen keys', isActionDown({ ShiftRight: true }, DEFAULT_BINDINGS, 'sprint') && !isActionDown({ ArrowUp: true }, DEFAULT_BINDINGS, 'forward') && isActionDown({ KeyS: true }, swapKeys, 'forward'));
+check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W A S D' && bindingHint(DEFAULT_BINDINGS, 'pause') === 'P / ESC' && bindingHint(DEFAULT_BINDINGS, 'pause-key') === 'P' && bindingHint({ ...DEFAULT_BINDINGS, interact: 'KeyF' }, 'interact') === 'F' && actionKeyLabel(swapKeys, 'back') === 'W');
+const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
+check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
 check('records from another account stay behind', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-b').record.bestWave === 0);
 check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
 check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
