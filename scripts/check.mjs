@@ -1,7 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
-import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
+import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
@@ -95,6 +95,13 @@ for (const def of GEAR_LEGENDARIES) {
 let legendaryRolls = 0;
 for (let i = 0; i < 3000; i++) if (generateGear({ level: 10, luck: 5 }).rarity === 'legendary') legendaryRolls++;
 check('legendary gear drops from normal rolls', legendaryRolls > 0, `0 in 3000`);
+
+// Salvage refunds: 30% of value rounded to whole credits, 50% for legendary.
+check('salvage rates are 30% and 50%', SALVAGE_RATE === 0.3 && SALVAGE_LEGENDARY_RATE === 0.5);
+check('salvage refund rounds to whole credits', salvageRefund({ value: 10, rarity: 'common' }) === 3 && salvageRefund({ value: 15, rarity: 'common' }) === 5 && salvageRefund({ value: 11, rarity: 'rare' }) === 3 && salvageRefund({ value: 22, rarity: 'epic' }) === 7);
+check('legendary salvage pays 50% rounded', salvageRefund({ value: 15, rarity: 'legendary' }) === 8 && salvageRefund({ value: 10, rarity: 'legendary' }) === 5 && salvageRefund({ value: 1, rarity: 'legendary' }) === 1);
+check('junk items have no salvage value', salvageRefund(null) === 0 && salvageRefund({ value: 'x' }) === 0 && salvageRefund({ value: -5 }) === 0);
+check('rare and better salvage asks first', !salvageNeedsConfirm({ rarity: 'common' }) && !salvageNeedsConfirm({ rarity: 'uncommon' }) && salvageNeedsConfirm({ rarity: 'rare' }) && salvageNeedsConfirm({ rarity: 'epic' }) && salvageNeedsConfirm({ rarity: 'legendary' }));
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
