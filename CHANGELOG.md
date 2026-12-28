@@ -6,21 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
-### Fixed
-
-- Cloud sync merges inside a transaction, so one device can no longer overwrite another's higher records, and changes made during a sync are not dropped.
-- Cloud settings now apply at sign-in when they are newer, and a saved volume of 0 stays 0.
-- The shut rune gate's invisible beam no longer blocks shots or sight.
-- Pausing now stops game time, so arena waves and the shield recharge delay wait.
-- Results screens ignore keys and pad buttons for a moment, so a late reload or jump does not skip them.
-- Health and ammo stay on the floor when you are already full.
-- Lifesteal counts damage over time and small hits.
-
-### Performance
-
-- Enemies draw with about a quarter to an eighth of the draw calls, and are built once per kind.
-- Weapon pickups draw with fewer calls.
-- Fixed GPU memory leaks from picked-up loot and swapped weapons.
+## [1.2.0] - 2026-12-28
 
 ### Added
 
@@ -37,8 +23,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- Cloud sync merges inside a transaction, so one device can no longer overwrite another's higher records, and changes made during a sync are not dropped.
+- Cloud settings now apply at sign-in when they are newer, and a saved volume of 0 stays 0.
+- The shut rune gate's invisible beam no longer blocks shots or sight.
+- Pausing now stops game time, so arena waves and the shield recharge delay wait.
+- Results screens ignore keys and pad buttons for a moment, so a late reload or jump does not skip them.
+- Health and ammo stay on the floor when you are already full.
+- Lifesteal counts damage over time and small hits.
 - **Exit is clearer.** The HUD objective and the gate note now say to walk into the gold gate to go down, and the clear banner points at the gate.
 - **Entry room is safe.** On dungeon floors the Ash Clock stays in standby while you are in the entry room and starts (with the 0.9 s grace) when you step out. Picking up the starting gear no longer costs time.
+
+### Performance
+
+- Enemies draw with about a quarter to an eighth of the draw calls, and are built once per kind.
+- Weapon pickups draw with fewer calls.
+- Fixed GPU memory leaks from picked-up loot and swapped weapons.
 
 ## [1.1.0] - 2026-12-27
 
