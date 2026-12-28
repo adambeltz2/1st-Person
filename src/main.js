@@ -1496,10 +1496,22 @@ function wallBetween(x0, z0, x1, z1) {
   return false;
 }
 
-// Full damage up close, half at the rim, nothing behind a wall.
+const PILLAR_COVER = 1.15; // how much of a pillar's footprint stops blasts and bombs
+
+// Walls and pillars both count as cover.
+function coverBetween(x0, z0, x1, z1) {
+  if (wallBetween(x0, z0, x1, z1)) return true;
+  const dx = x1 - x0, dz = z1 - z0, len2 = dx * dx + dz * dz || 1;
+  return (state.layout?.pillars || []).some((p) => {
+    const t = clamp(((p.x - x0) * dx + (p.z - z0) * dz) / len2, 0, 1);
+    return Math.hypot(x0 + dx * t - p.x, z0 + dz * t - p.z) < PILLAR_COVER;
+  });
+}
+
+// Full damage up close, half at the rim, nothing behind cover.
 function blastShare(barrel, x, z, reach) {
   const d = Math.hypot(x - barrel.x, z - barrel.z);
-  if (d >= reach || wallBetween(barrel.x, barrel.z, x, z)) return 0;
+  if (d >= reach || coverBetween(barrel.x, barrel.z, x, z)) return 0;
   return clamp(1 - (d / reach) * 0.5, 0.5, 1);
 }
 
@@ -1507,7 +1519,7 @@ function blastShare(barrel, x, z, reach) {
 function igniteBarrels(x, z, radius) {
   for (const barrel of world.explosives) {
     if (barrel.exploded || barrel.fuse !== undefined) continue;
-    if (Math.hypot(barrel.x - x, barrel.z - z) < radius && !wallBetween(x, z, barrel.x, barrel.z)) barrel.fuse = state.time + 0.14;
+    if (Math.hypot(barrel.x - x, barrel.z - z) < radius && !coverBetween(x, z, barrel.x, barrel.z)) barrel.fuse = state.time + 0.14;
   }
 }
 
@@ -1552,6 +1564,8 @@ const bombBandMat = new THREE.MeshBasicMaterial({ color: 0xff7a2a });
 
 function throwBomb() {
   if (state.mode !== 'playing' || player.bombCooldown > 0) return;
+  // The prep room is safe: nothing in it may hurt you.
+  if (state.prep) { showToast('No bombs in the prep room.', 1500); return; }
   player.bombCooldown = BOMB_COOLDOWN;
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
@@ -1575,6 +1589,14 @@ function updateBombs(dt) {
     const nx = p.x + v.x * dt, nz = p.z + v.z * dt;
     if (wallBetween(p.x, p.z, nx, p.z)) v.x *= -0.4; else p.x = nx;
     if (wallBetween(p.x, p.z, p.x, nz)) v.z *= -0.4; else p.z = nz;
+    for (const pillar of state.layout?.pillars || []) {
+      const ox = p.x - pillar.x, oz = p.z - pillar.z, d = Math.hypot(ox, oz);
+      if (d >= PILLAR_COVER + 0.17 || d < 0.001) continue;
+      const ux = ox / d, uz = oz / d, into = v.x * ux + v.z * uz;
+      if (into < 0) { v.x -= 1.4 * into * ux; v.z -= 1.4 * into * uz; }
+      p.x = pillar.x + ux * (PILLAR_COVER + 0.17);
+      p.z = pillar.z + uz * (PILLAR_COVER + 0.17);
+    }
     p.y += v.y * dt;
     if (p.y < 0.17) { p.y = 0.17; v.y *= -0.35; v.x *= 0.7; v.z *= 0.7; }
     bomb.mesh.rotation.x += dt * 9;

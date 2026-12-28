@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- A bomb can no longer be thrown in the prep room, where its blast could end your run.
+- Pillars now stop thrown bombs and explosions, as walls do.
+
 ### Documentation
 
 - `CONTRIBUTING.md` names one release owner, so two developers do not release the same version at once.
