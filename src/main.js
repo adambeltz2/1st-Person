@@ -36,6 +36,7 @@ import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
+import { createTutorial } from './tutorial.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -59,6 +60,7 @@ const els = {
   crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
+  tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
@@ -1474,6 +1476,7 @@ function updatePlayer(dt, t) {
 
 function fireWeapon(w) {
   if (!w) return;
+  tutorial.note('shoot');
   if (!w.infinite) w.mag = Math.max(0, w.mag - 1);
   camera.updateMatrixWorld(true);
   const muzzlePos = tmpV1;
@@ -1575,6 +1578,7 @@ function startReload() {
     if (w.mag <= 0) showToast('No reserve ammo for this gun. Switch weapons.', 1500);
     return;
   }
+  tutorial.note('reload');
   player.reloading = true;
   player.reloadTimer = 0;
   player.reloadTotal = w.stats.reload / (1 + (player.gearMods.reload || 0) / 100);
@@ -2064,6 +2068,7 @@ function openPause() {
   keyCapture = null;
   renderKeybinds();
   if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
+  tutorial.refreshSkipButton();
   els.pause.classList.remove('hidden');
   ensurePadFocus();
   audio.ui();
@@ -2092,6 +2097,7 @@ function openInventory(mode = 'manage', pickup = null) {
   } else if (mode === 'swap') {
     if (state.mode !== 'playing' || !pickup) return;
   }
+  tutorial.note('arsenal');
   state.inventoryMode = mode;
   state.pendingDrop = pickup;
   state.selectedSlot = player.slot;
@@ -3028,6 +3034,7 @@ function resetRun() {
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
+  tutorial.resetRun();
   camera.fov = settings.fov;
   camera.updateProjectionMatrix();
   vmRoot.visible = true;
@@ -3317,6 +3324,7 @@ const animate = guardLoop((now) => {
   } else if (state.mode === 'menu' || state.mode === 'manual') {
     updateMenuCamera(sceneTime, dt);
   }
+  tutorial.update(dt);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
   sparks.update(dt);
@@ -3385,6 +3393,7 @@ function registerEvents() {
   els.btnPauseInventory.addEventListener('click', () => { openInventory('manage'); });
   els.btnPauseRestart.addEventListener('click', () => { restartRun(); });
   els.btnPauseQuit.addEventListener('click', () => { quitToTitle(); });
+  if (els.btnTutorialSkip) els.btnTutorialSkip.addEventListener('click', () => { tutorial.skip(); audio.ui(); });
   els.volumeSlider.addEventListener('input', () => {
     audio.init();
     audio.setVolume(Number(els.volumeSlider.value) / 100);
@@ -3533,11 +3542,15 @@ const {
   els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame: enterFromTitle,
 });
 
+const tutorial = createTutorial({
+  els, settings, state, player, pickups, enemies, activeWeapon, saveSettings: () => saveSettings(),
+});
+
 // ---------------------------------------------------------------------------
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget,
+  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending,
@@ -3607,6 +3620,7 @@ function boot() {
   resume.refreshButton();
   syncSettingsUI(false);
   renderKeybinds();
+  tutorial.refreshSkipButton();
   showTouchNote();
   registerEvents();
   applySeedLink();

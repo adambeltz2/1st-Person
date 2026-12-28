@@ -131,6 +131,28 @@ try {
   await until(() => window.__game.state.mode === 'playing', 'a run to start');
   check('a run starts', true);
 
+  // First-run tips: the first tip shows, and Skip tutorial turns tips off for good.
+  await until(() => !document.querySelector('#tutorial-card').classList.contains('hidden'), 'the first tutorial tip', 10);
+  const firstTip = await page(() => ({
+    title: document.querySelector('#tut-title').textContent,
+    keys: [...document.querySelectorAll('#tut-keys kbd')].map((k) => k.textContent),
+  }));
+  check('a new player sees the first tutorial tip', firstTip.title === 'MOVE' && firstTip.keys.includes('W A S D'), JSON.stringify(firstTip));
+  await key('KeyP', 'p');
+  const skipOffered = await page(() => window.__game.state.mode === 'paused' && !document.querySelector('#btn-tutorial-skip').classList.contains('hidden'));
+  check('the pause screen offers to skip the tutorial', skipOffered);
+  await page(() => document.querySelector('#btn-tutorial-skip').click());
+  const skipped = await page(() => ({
+    hidden: document.querySelector('#tutorial-card').classList.contains('hidden'),
+    skipHidden: document.querySelector('#btn-tutorial-skip').classList.contains('hidden'),
+    cloud: window.__game.localSaveData().settings.tutorialDone,
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').tutorialDone,
+    mode: window.__game.state.mode,
+  }));
+  check('Skip tutorial turns tips off and saves the choice', skipped.hidden && skipped.skipHidden && skipped.cloud === true && skipped.stored === true && skipped.mode === 'paused', JSON.stringify(skipped));
+  await key('Escape', 'Escape');
+  await until(() => window.__game.state.mode === 'playing', 'the game to resume after skipping tips');
+
   // Melee: hits what is in front, not what is behind.
   await page(() => {
     const g = window.__game; window.__quiet();
@@ -426,6 +448,12 @@ try {
   await page(() => { window.__game.player.hp = 41; });
   await reload();
   check('the title screen offers to continue', await page(() => document.querySelector('#btn-continue').textContent === 'CONTINUE RUN · DEPTH 3' && !document.querySelector('#btn-continue').classList.contains('hidden')));
+  const tipsAfterReload = await page(() => ({
+    hidden: document.querySelector('#tutorial-card').classList.contains('hidden'),
+    skipHidden: document.querySelector('#btn-tutorial-skip').classList.contains('hidden'),
+    done: window.__game.localSaveData().settings.tutorialDone,
+  }));
+  check('skipped tutorial tips stay off after a reload', tipsAfterReload.hidden && tipsAfterReload.skipHidden && tipsAfterReload.done === true, JSON.stringify(tipsAfterReload));
   await resumeRun();
   check('a reload keeps the run', await page(carried) === onFloor, `${await page(carried)} was ${onFloor}`);
   check('a reload does not heal', await page(() => window.__game.player.hp === 41));

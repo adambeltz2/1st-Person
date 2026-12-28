@@ -143,6 +143,13 @@
         </div>
 
         <div id="mute-indicator" class="mute-indicator hidden">SOUND OFF</div>
+        <div id="tutorial-card" class="tutorial-card hidden" role="note" aria-live="polite">
+          <div class="tut-kicker">TUTORIAL</div>
+          <div id="tut-title" class="tut-title"></div>
+          <p id="tut-text" class="tut-text"></p>
+          <div id="tut-keys" class="tut-keys"></div>
+          <div class="tut-foot">Pause and choose Skip tutorial to turn tips off.</div>
+        </div>
         <div id="look-note" class="look-note hidden">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd data-key="pause-key">P</kbd> PAUSE</div>
       </div>
       <div id="pad-indicator" class="pad-indicator hidden" aria-live="polite"></div>
@@ -222,6 +229,7 @@
             <div class="pause-actions">
               <button id="btn-resume" class="btn btn-primary">RESUME <span class="btn-arrow">→</span></button>
               <button id="btn-pause-inventory" class="btn btn-ghost">FIELD ARSENAL <kbd data-key="arsenal">TAB</kbd></button>
+              <button id="btn-tutorial-skip" class="btn btn-ghost" type="button">SKIP TUTORIAL</button>
               <button id="btn-pause-restart" class="btn btn-ghost">RESTART RUN</button>
               <button id="btn-pause-quit" class="btn btn-ghost danger">ABANDON RUN</button>
             </div>
@@ -444,7 +452,7 @@
             </article>
             <article class="manual-card">
               <h3>CONTROLS</h3>
-              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys.</p>
+              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys. New players see short tips as they play; you can skip them on the pause screen.</p>
               <div class="controls-grid manual-controls">
                 <div><kbd data-key="move">W A S D</kbd><span>Move</span></div>
                 <div><kbd>MOUSE</kbd><span>Aim</span></div>

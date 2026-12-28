@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
 ### Changed
 
 - Two new champions replace the Herald of Ash: the Bell Tyrant at depth 5 and The Pulpit at depth 10, taking turns after that (#122).
@@ -14,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Champion moves: the Bell Tyrant sweeps its bell and tolls; The Pulpit charges, is stunned by walls, and carries a preacher with his own health (#122).
 - Change the keyboard keys on the pause screen and reset them to defaults. Hints and the Field Manual use the chosen keys. The choice is saved (#97).
+- Short first-run tips show each main action at the moment it matters. Skip them on the pause screen and they stay off (#98).
 
 ## [1.6.0] - 2026-12-28
 
