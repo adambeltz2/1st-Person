@@ -6,7 +6,7 @@ You are only human: 100 health, no shield, the same legs. Gear is your power. De
 
 Current version: **1.1.0** — see [CHANGELOG.md](CHANGELOG.md).
 
-Play in the browser: <https://adambeltz2.github.io/1st-Person/> (live after GitHub Pages is turned on in the repository settings).
+**Play the game:** [https://adambeltz2.github.io/1st-Person/](https://adambeltz2.github.io/1st-Person/) (live after GitHub Pages is turned on in the repository settings).
 
 ## Screenshots
 
