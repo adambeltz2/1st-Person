@@ -12,7 +12,8 @@ One Firestore document per player: `players/{uid}`.
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
 | `settings.volume`, `settings.muted` | Sound settings. |
-| `updatedAt` | Timestamp of the last save change (ms). |
+| `updatedAt` | When the settings last changed (ms). Records do not need it. |
+| `email` | The signed-in account's email address. |
 
 Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`.
 
@@ -27,11 +28,13 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 - Settings come from whichever copy has the newer `updatedAt`.
 - `updatedAt` becomes the larger of the two.
 - The merged save is written to local storage and pushed back to Firestore.
+- Every upload reads and merges the cloud copy in one transaction, so it cannot lower a record saved by another device.
+- A change made during a sync, or a failed sync, stays pending and is retried on the next change or reconnect.
 
 ## Provider
 
 - **Firebase Authentication** with the Google provider. Sign-in uses a popup, with a redirect fallback when popups are blocked.
-- **Cloud Firestore** stores the save document. The client listens to its own document, so changes from another signed-in device arrive while the menu is open.
+- **Cloud Firestore** stores the save document. Changes from another signed-in device arrive at the next sync: sign-in, page load or the next local save.
 - The Firebase SDK is split into lazy chunks by Vite and only loads when all four settings exist (`cloudReady` in `src/cloud.js`).
 - The Firebase web config is public in the client by design. Access control comes from `firestore.rules`, not from hiding the config.
 - GitHub Pages only serves the static files. Firebase still handles sign-in and cloud saves; keep `VITE_FIREBASE_AUTH_DOMAIN` as `<project-id>.firebaseapp.com`.
@@ -86,7 +89,7 @@ Closing the popup is treated as a cancel, not an error.
 
 ## Verification checklist
 
-Merge and normalization logic are covered by a Node check (no browser needed):
+`npm run check` covers the merge rules and the transaction with a stand-in store (no browser needed):
 
 ```js
 import { cloudReady, mergeSave } from './src/cloud.js';

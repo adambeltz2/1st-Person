@@ -1016,7 +1016,7 @@ export function buildDungeon(layout, renderer) {
 
   const registerHits = (root) => {
     root.traverse((o) => {
-      if (o.isMesh && !o.userData.outline) hitMeshes.push(o);
+      if (o.isMesh && !o.userData.outline && !o.userData.noHit) hitMeshes.push(o);
     });
   };
 
@@ -1327,6 +1327,7 @@ export function buildDungeon(layout, renderer) {
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 10, 10, 1, true), beamMat);
   beam.position.set(0, 5.4, 0);
+  beam.userData.noHit = true; // light, not stone: shots and sight pass through
   portal.add(beam);
   const portalRingMat = new THREE.MeshBasicMaterial({ color: 0xff8a3a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const portalRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.9, 30), portalRingMat);

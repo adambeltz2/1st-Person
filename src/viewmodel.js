@@ -466,12 +466,11 @@ export function buildWeaponModel(weapon, options = {}) {
   return group;
 }
 
-// Dispose only materials created for a thrown-away model. Geometries are small and infrequent.
+// Free a thrown-away model. Each model owns its geometry and materials.
 export function disposeModel(group) {
   group.traverse((obj) => {
-    if (obj.isMesh) {
-      if (obj.material && obj.material !== outlineMaterial) obj.material.dispose();
-      if (obj.userData.outline) return;
-    }
+    if (!obj.isMesh) return;
+    obj.geometry.dispose();
+    if (obj.material !== outlineMaterial) obj.material.dispose();
   });
 }

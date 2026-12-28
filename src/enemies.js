@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {
-  toonMaterial, mesh, clamp, damp, makeGlowTexture,
+  toonMaterial, mesh, clamp, damp, makeGlowTexture, outlineMaterial,
   roundedBoxMesh, capsuleMesh, sphereMesh, torusMesh, latheMesh, tubeMesh, bladeMesh,
 } from './render.js';
+import { mergeStatic } from './merge.js';
 
 export const ENEMY_INFO = {
   stalker: {
@@ -924,8 +925,104 @@ function buildModel(kind) {
   return model;
 }
 
+// Parts that animateEnemy moves. Everything else is merged into its nearest one of these.
+const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'halo'];
+const templates = new Map();
+
+// Sculpting and merging is slow, so each kind is built once and then cloned.
+function buildTemplate(kind) {
+  const model = buildModel(kind);
+  const anchors = new Set([model.group]);
+  for (const name of JOINTS) {
+    if (!model.parts[name]) continue;
+    model.parts[name].userData.joint = name;
+    anchors.add(model.parts[name]);
+  }
+  if (model.parts.muzzle) model.parts.muzzle.userData.joint = 'muzzle';
+  const merged = mergeStatic(model.group, anchors);
+  model.group.traverse((o) => { if (o.isMesh) o.geometry.userData.shared = true; });
+
+  const nodes = [];
+  model.group.traverse((o) => nodes.push(o));
+  const volumes = merged.map(({ anchor, parts }) => {
+    const sphere = new THREE.Sphere().makeEmpty();
+    for (const p of parts) {
+      p.mesh.geometry.computeBoundingSphere();
+      sphere.union(p.mesh.geometry.boundingSphere.clone().applyMatrix4(p.matrix));
+    }
+    return {
+      index: nodes.indexOf(anchor),
+      sphere,
+      parts: parts.map((p) => ({ ...p, head: model.headMeshes.has(p.mesh) })),
+    };
+  });
+  return { model, volumes };
+}
+
+const worldSphere = new THREE.Sphere();
+
+// Invisible hit-test stand-in for one joint. It tests the original part shapes, and only
+// when the ray passes near the joint, so merging does not change what a shot can hit.
+class HitVolume extends THREE.Object3D {
+  constructor(anchor, sphere, proxies) {
+    super();
+    this.anchor = anchor;
+    this.sphere = sphere;
+    this.proxies = proxies;
+  }
+
+  raycast(raycaster, intersects) {
+    worldSphere.copy(this.sphere).applyMatrix4(this.anchor.matrixWorld);
+    if (!raycaster.ray.intersectsSphere(worldSphere)) return;
+    for (const proxy of this.proxies) {
+      proxy.matrixWorld.multiplyMatrices(this.anchor.matrixWorld, proxy.matrix);
+      proxy.raycast(raycaster, intersects);
+    }
+  }
+}
+
+function template(kind) {
+  if (!templates.has(kind)) templates.set(kind, buildTemplate(kind));
+  return templates.get(kind);
+}
+
+// Build every kind up front, so the first spawn of each does not stall a frame.
+export function preloadEnemyModels() {
+  Object.keys(ENEMY_INFO).forEach(template);
+}
+
 export function createEnemyModel(kind) {
-  return buildModel(kind);
+  const { model, volumes } = template(kind);
+  const group = model.group.clone(true);
+  const parts = { ...model.parts };
+  const copies = new Map();
+  const flashMats = [];
+  const nodes = [];
+  group.traverse((o) => {
+    nodes.push(o);
+    if (o.userData.joint) parts[o.userData.joint] = o;
+    if (!o.material || o.material === outlineMaterial) return;
+    // Each enemy flashes and is disposed on its own, so it gets its own materials.
+    if (!copies.has(o.material)) {
+      const copy = o.material.clone();
+      copies.set(o.material, copy);
+      if (model.flashMats.includes(o.material)) flashMats.push(copy);
+    }
+    o.material = copies.get(o.material);
+  });
+
+  const hitProxies = [];
+  const hitVolumes = volumes.map(({ index, sphere, parts: sources }) => {
+    const proxies = sources.map(({ mesh: source, matrix, head }) => {
+      const proxy = new THREE.Mesh(source.geometry, source.material);
+      proxy.matrix.copy(matrix);
+      proxy.userData.head = head;
+      hitProxies.push(proxy);
+      return proxy;
+    });
+    return new HitVolume(nodes[index], sphere, proxies);
+  });
+  return { group, parts, flashMats, kind, height: model.height, hitVolumes, hitProxies };
 }
 
 export function setEnemyFlash(model, amount) {
