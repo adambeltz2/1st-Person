@@ -1,0 +1,120 @@
+// Resume a run after the tab is closed or reloaded. The run is saved as each floor
+// begins and in the prep room, and coming back restarts from there. Dying, running
+// out of time, restarting or abandoning deletes it. The Daily Pit is never saved.
+
+const KEY = 'dust-and-bone-run-v1';
+const VERSION = 1; // raise when saved runs from before can no longer be loaded
+
+export function createResume({
+  els, state, player, pickups, readStorage, writeStorage, removeStorage, claimItemId,
+  refreshGearMods, equipWeapon, beginFloor, enterPrep, clearFloorEntities,
+  spawnWeaponPickup, spawnGearPickup, updateVitalsHud, updateCreditsHud, updateKillsHud, showToast,
+}) {
+  const read = () => {
+    const s = readStorage(KEY, null);
+    return s && s.version === VERSION && s.wave >= 1 && s.seed && s.player && s.run ? s : null;
+  };
+  const skip = () => state.seed.kind === 'daily' || state.runRecorded;
+
+  // Practice ammo in the prep room is lent, so save what the gun really holds.
+  const gun = (w) => (w ? { ...w, ...state.lentAmmo.get(w) } : null);
+
+  function save() {
+    if (skip() || !state.run.startedAt) return;
+    const { legendarySeen, startedAt, ...run } = state.run;
+    const stall = pickups.find((p) => p.kind === 'market');
+    writeStorage(KEY, {
+      version: VERSION,
+      seed: state.seed,
+      wave: state.wave,
+      prep: state.prep,
+      // Spare and bought seconds: waiting in the prep room, or already on this floor's clock.
+      carry: state.prep ? state.clock.carryNext : state.clock.carry,
+      bought: state.prep ? state.boughtTime : state.clock.bought,
+      credits: state.credits,
+      victoryShown: state.victoryShown,
+      run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
+      player: {
+        hp: player.hp, shield: player.shield, level: player.level, xp: player.xp, xpNext: player.xpNext,
+        weapons: player.weapons.map(gun), slot: player.slot, gear: player.gear, bag: player.bag,
+      },
+      loot: state.prep ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: gun(p.weapon), gear: p.gear, manual: p.manual })) : [],
+      stall: state.prep && stall ? { stock: stall.stock, sold: [...stall.sold] } : null,
+    });
+  }
+
+  // The page is closing. In the prep room everything can be saved again. On a floor,
+  // the start of the floor stays, but damage taken is kept so leaving never heals.
+  function saveOnLeave() {
+    if (skip()) return;
+    if (state.prep) { save(); return; }
+    const s = read();
+    if (!s || state.mode === 'menu' || player.hp <= 0) return;
+    s.player.hp = Math.min(s.player.hp, player.hp);
+    s.player.shield = Math.min(s.player.shield, player.shield);
+    // These are already in the lifetime totals.
+    s.run.bankedKills = state.run.bankedKills;
+    s.run.bankedLegendaries = state.run.bankedLegendaries;
+    writeStorage(KEY, s);
+  }
+
+  // The run is over.
+  function clear() {
+    if (state.seed.kind !== 'daily') removeStorage(KEY);
+  }
+
+  // Call right after a fresh run has been set up, to turn it into the saved one.
+  function restore(s) {
+    const own = (item) => (item ? claimItemId(item) : null);
+    const p = s.player;
+    Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, weapons: p.weapons.map(own), bag: p.bag.map(own) });
+    for (const slot of Object.keys(player.gear)) player.gear[slot] = own(p.gear[slot]);
+    refreshGearMods();
+    const { seconds, ...run } = s.run;
+    Object.assign(state.run, run, { startedAt: performance.now() - seconds * 1000 });
+    for (const item of [...player.weapons, ...Object.values(player.gear), ...player.bag]) {
+      if (item && item.legendary) state.run.legendarySeen.add(item);
+    }
+    state.kills = state.run.kills;
+    state.credits = s.credits;
+    state.victoryShown = s.victoryShown;
+    player.hp = p.hp;
+    player.shield = p.shield;
+    clearFloorEntities();
+    if (s.prep) {
+      state.wave = s.wave;
+      state.clock.carryNext = s.carry;
+      state.boughtTime = s.bought;
+      for (const l of s.loot) {
+        if (l.weapon) spawnWeaponPickup(own(l.weapon), player.pos.x, player.pos.z, { arc: false, silent: true, manual: l.manual });
+        else spawnGearPickup(own(l.gear), player.pos.x, player.pos.z, { arc: false, silent: true, manual: l.manual });
+      }
+      enterPrep(); // lays the loot out and puts up the stall
+      const stall = pickups.find((q) => q.kind === 'market');
+      if (stall && s.stall) Object.assign(stall, { stock: s.stall.stock, sold: new Set(s.stall.sold) });
+    } else {
+      state.clock.carryNext = s.carry;
+      state.boughtTime = s.bought;
+      beginFloor(s.wave);
+      // Floor-start effects have run; put back what was left.
+      player.hp = Math.min(p.hp, player.maxHp);
+      player.shield = Math.min(p.shield, player.maxShield);
+    }
+    equipWeapon(p.slot, false);
+    updateVitalsHud();
+    updateCreditsHud();
+    updateKillsHud();
+    save();
+    showToast('Run resumed.', 2200);
+  }
+
+  // Show or hide the title screen button.
+  function refreshButton() {
+    const s = read();
+    els.btnContinue.classList.toggle('hidden', !s);
+    els.btnContinue.classList.toggle('btn-primary', !!s);
+    if (s) els.btnContinue.textContent = `CONTINUE RUN · DEPTH ${s.wave}`;
+  }
+
+  return { read, save, saveOnLeave, clear, restore, refreshButton };
+}
