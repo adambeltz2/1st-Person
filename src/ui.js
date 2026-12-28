@@ -1,4 +1,4 @@
-import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, gearIcon, gearStatValue } from './loot.js';
+import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, gearIcon, gearStatValue, setText } from './loot.js';
 
 function tagsHTML(w, includeElement = true) {
   const el = elementOf(w);
@@ -141,6 +141,7 @@ export function gearCardHTML(g, opts = {}) {
     <div class="lc-icon gc-icon">${gearIcon(g)}</div>
     ${red}
     <div class="lc-stats">${gearStatRows(g, compare)}</div>
+    ${g.set ? `<div class="lc-set">${setText(g.set)}</div>` : ''}
     <div class="lc-foot">${flag}<span>${info.label}</span></div>
   </article>`;
 }

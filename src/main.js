@@ -10,7 +10,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
-import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
+import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
@@ -45,6 +45,7 @@ const els = {
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
+  invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
@@ -192,6 +193,7 @@ const player = {
   level: 1, xp: 0, xpNext: 70,
   weapons: [null, null, null, null], slot: 0,
   gear: { plating: null, boots: null, mask: null, sigil: null },
+  bag: [], // spare gear, swapped in between fights
   gearMods: emptyGearMods(),
   windstep: { stacks: 0, timer: 0 },
   fireCooldown: 0, reloading: false, reloadTimer: 0, reloadTotal: 0,
@@ -975,7 +977,7 @@ function updateInteractPrompt(nearest) {
     const has = !!player.gear[g.slot];
     const lines = info.statKeys.filter((k) => g.stats[k]).slice(0, 3).map((k) => gearStatText(k, g.stats[k])).join(' · ');
     els.interactPrompt.style.setProperty('--rc', grc.color);
-    els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
+    els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
     els.interactPrompt.classList.remove('hidden');
     return;
   }
@@ -1532,10 +1534,20 @@ function damagePlayer(amount, srcX, srcZ) {
   player.lastHurt = state.time;
   player.shieldRecharging = false;
   updateVitalsHud();
+  if (shieldBroken && player.hp > 0 && player.gearMods.effects.thorns) thornBurst();
   if (player.hp <= 0) {
     player.hp = 0;
     updateVitalsHud();
     die();
+  }
+}
+
+// Ribcage of Thorns: hurt everything close when the shield breaks.
+function thornBurst() {
+  sparks.burst(new THREE.Vector3(player.pos.x, 1, player.pos.z), '#f3e8d0', 40, { speedMin: 4, speedMax: 11, lifeMin: 0.25, lifeMax: 0.6, gravity: -3 });
+  for (const e of [...enemies]) {
+    if (e.dead || Math.hypot(e.x - player.pos.x, e.z - player.pos.z) > 6) continue;
+    applyDamage(e, 40 + 8 * state.wave, { hitPoint: new THREE.Vector3(e.x, 1.3, e.z) });
   }
 }
 
@@ -1856,6 +1868,7 @@ function updateEnemies(dt, t) {
 // ---------------------------------------------------------------------------
 // Player movement, camera and weapons
 // ---------------------------------------------------------------------------
+const GEAR_BAG_SIZE = 4;
 const shotRay = new THREE.Raycaster();
 shotRay.camera = camera;
 losRay.camera = camera;
@@ -1878,6 +1891,9 @@ function refreshGearMods() {
       if (typeof g.stats[key] === 'number') m[key] = (m[key] || 0) + g.stats[key];
     }
     if (g.effect) m.effects[g.effect] = true;
+  }
+  for (const set of activeSets(player.gear)) {
+    for (const [key, value] of Object.entries(GEAR_SETS[set].stats)) m[key] += value;
   }
   player.gearMods = m;
   player.maxHp = 100 + Math.round(m.health || 0);
@@ -1916,10 +1932,35 @@ function pickupGear(pickup) {
   removePickupAt(pickup);
   equipGear(g.slot, g);
   onGearPicked(g);
-  // The old piece drops where the new one lay, so a swap never loses gear.
-  if (old) spawnGearPickup(old, x, z, { arc: true, silent: true });
+  // The old piece goes in the gear bag. With a full bag it drops where the new one lay.
+  if (old && player.bag.length < GEAR_BAG_SIZE) player.bag.push(old);
+  else if (old) spawnGearPickup(old, x, z, { arc: true, silent: true });
   state.promptKey = '';
   if (state.mode === 'inventory') renderInventory();
+}
+
+// Bag swaps are for quiet moments: no enemy may be awake.
+function inCombat() {
+  return enemies.some((e) => !e.dead) || state.pit.queue.length > 0;
+}
+function wearFromBag(i) {
+  const g = player.bag[i];
+  if (!g || inCombat()) return;
+  const old = player.gear[g.slot];
+  if (old) player.bag[i] = old;
+  else player.bag.splice(i, 1);
+  equipGear(g.slot, g);
+  audio.pickup(RARITIES[g.rarity].tier);
+  renderInventory();
+}
+function dropFromBag(i) {
+  const g = player.bag[i];
+  if (!g) return;
+  player.bag.splice(i, 1);
+  const x = player.pos.x - Math.sin(player.yaw) * 1.8, z = player.pos.z - Math.cos(player.yaw) * 1.8;
+  spawnGearPickup(g, x, z, { arc: true, silent: true });
+  renderInventory();
+  audio.ui();
 }
 
 function resolvePlayerObstacles() {
@@ -1967,6 +2008,8 @@ function updatePlayer(dt, t) {
   const gm = player.gearMods;
   let speed = player.sprinting ? 8.4 * (1 + ((gm.move || 0) + (gm.sprint || 0)) / 100) : 5.3 * (1 + (gm.move || 0) / 100);
   if (player.windstep.timer > 0) speed *= 1 + 0.08 * player.windstep.stacks;
+  const c = state.clock;
+  if (gm.effects.lastmile && c.active && c.left < c.limit / 3) speed *= 1.25;
   const accel = player.grounded ? (player.sprinting ? 11 : 15) : 4;
   player.vel.x = damp(player.vel.x, moveX * speed, accel, dt);
   player.vel.z = damp(player.vel.z, moveZ * speed, accel, dt);
@@ -2056,6 +2099,10 @@ function fireWeapon(w) {
       dmg = Math.max(1, Math.round(dmg));
       const res = applyDamage(enemy, dmg, { isCrit, isHead, element: w.element, weapon: w, hitPoint: hit.point, normal });
       if (res.killed) anyKill = true;
+      if (res.killed && isHead && player.gearMods.effects.headreload && !w.infinite) {
+        w.mag = w.stats.mag;
+        cancelReload();
+      }
       if (handleOnHit(w, enemy, dmg, hit, { isCrit, isHead })) anyKill = true;
       sparks.burst(hit.point, w.element === 'none' ? '#ffd08a' : el.color, isCrit ? 9 : 5, {
         speedMin: 1.5, speedMax: 5, lifeMin: 0.18, lifeMax: 0.4, gravity: -8, dir: normal.clone().multiplyScalar(0.7), spread: 2.4,
@@ -2539,11 +2586,16 @@ function renderInventory() {
   els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
   els.invSub.textContent = isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-    : 'Click a gun to inspect and equip it. Your worn gear is shown above. Walk up to new gear in the Pit and press E to swap it in.';
+    : 'Click a gun to inspect and equip it. Your worn gear is shown above. Press E on new gear to wear it; the old piece goes in your gear bag.';
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
   if (els.invGear) {
     els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
   }
+  const sets = activeSets(player.gear);
+  els.invSets.textContent = sets.length ? `ACTIVE: ${sets.map(setText).join(' · ')}` : 'Wear two pieces from one set for a bonus.';
+  const locked = inCombat();
+  els.invBag.innerHTML = player.bag.map((g, i) => `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot] })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}">DROP</button></div></div>`).join('');
+  els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
   els.invIncoming.innerHTML = isSwap ? incomingCardHTML(incoming, player.weapons[selected]) : '';
   els.invGrid.innerHTML = player.weapons.map((w, i) => {
     if (!w) return emptyCardHTML(i);
@@ -3332,6 +3384,7 @@ function resetRun() {
   player.bobTime = 0; player.stepAcc = 0; player.grounded = true; player.sprinting = false; player.moving = 0;
   player.lastHurt = -20; player.shieldRecharging = false; player.swapTimer = 0;
   player.gear = { plating: null, boots: null, mask: null, sigil: null };
+  player.bag = [];
   player.windstep.stacks = 0; player.windstep.timer = 0;
   refreshGearMods();
   resetClock();
@@ -4161,6 +4214,13 @@ function registerEvents() {
     renderInventory();
     audio.ui();
   });
+  els.invBag.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.wear !== undefined) wearFromBag(Number(btn.dataset.wear));
+    else if (btn.dataset.drop !== undefined) dropFromBag(Number(btn.dataset.drop));
+    ensurePadFocus();
+  });
   els.invActions.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
@@ -4210,7 +4270,7 @@ function registerEvents() {
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
-  renderAccountUI, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
+  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
