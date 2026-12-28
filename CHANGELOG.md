@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Damage over time starts fresh after it ends, so a weaker burn or corrode no longer uses an old, stronger value. Lifesteal counts toward the gun that set the active effect.
 - Gun and enemy models now share a mesh only when their parts draw the same way. Parts with a texture keep their own mesh.
 - Prep room loot keeps a separate spot for each gun and gear piece when many are waiting. Extra rows squeeze together instead of stacking two items on one spot.
+- With a controller, the pause-screen sliders now use each slider's own range. Aim Speed can go up to 300% after stopping at 100%.
 
 ## [1.4.1] - 2026-12-28
 
