@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Guns and gear are picked up by walking over them when there is a free slot for them. A new gun goes in the slot without changing the one in your hands. Items you drop yourself wait for **E**.
 
+### Fixed
+
+- Practice targets in the prep room no longer lock the gear bag. You can swap spares at the bench and in the Field Arsenal.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added

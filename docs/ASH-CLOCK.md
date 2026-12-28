@@ -8,7 +8,7 @@ A stall waits in the prep room after every cleared floor. Each item sells once p
 
 ## Gear sets and the gear bag
 
-Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload. Legendary and common gear have no set. The bag holds four spares, and spares can be worn only when no enemy is awake.
+Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload. Legendary and common gear have no set. The bag holds four spares, and spares can be worn only when no enemy is awake; practice targets in the prep room do not count.
 
 ## Champion variants
 
