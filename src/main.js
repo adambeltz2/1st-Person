@@ -29,6 +29,8 @@ import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createCombat } from './combat.js';
+import { createPickups } from './pickups.js';
+import { createEndings } from './endings.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -145,7 +147,7 @@ function removeStorage(key) {
   try { localStorage.removeItem(key); } catch (err) { /* private mode */ }
 }
 
-let record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
+const record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, readStorage(RECORD_KEY, {}));
 const savedSettings = readStorage(SETTINGS_KEY, {});
 const settings = normalizeSettings(savedSettings);
 const audio = new AudioEngine();
@@ -232,6 +234,7 @@ const pickups = [];
 const bolts = [];
 let nextEnemyId = 1;
 let nextPickupId = 1;
+const newPickupId = () => nextPickupId++;
 let shake = 0;
 let hurtFlash = 0;
 let muteTimeout = null;
@@ -382,480 +385,20 @@ function updateViewmodel(dt, t) {
 
 
 
-// ---------------------------------------------------------------------------
-// Loot drops: beams, physical pickups, auto-collected health and ammo
-// ---------------------------------------------------------------------------
-function createBeamTexture() {
-  const c = document.createElement('canvas');
-  c.width = 32; c.height = 128;
-  const ctx = c.getContext('2d');
-  // Canvas top is the top of the beam in Three's cylinder UVs after the default Y flip.
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,0)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.07)');
-  g.addColorStop(0.8, 'rgba(255,255,255,0.5)');
-  g.addColorStop(1, 'rgba(255,255,255,0.95)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 32, 128);
-  ctx.globalCompositeOperation = 'lighter';
-  for (const x of [5, 13, 22, 27]) {
-    const s = ctx.createLinearGradient(0, 20, 0, 128);
-    s.addColorStop(0, 'rgba(255,255,255,0)');
-    s.addColorStop(1, 'rgba(255,255,255,0.35)');
-    ctx.fillStyle = s;
-    ctx.fillRect(x, 20, 2, 108);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-const beamTexture = createBeamTexture();
-const ringGeo = new THREE.RingGeometry(0.5, 0.72, 30);
-ringGeo.userData.shared = true;
-const PICKUP_SCALE = { pistol: 0.64, smg: 0.56, shotgun: 0.48, rifle: 0.48, sniper: 0.36 };
-const PICKUP_CENTER = { pistol: 0.2, smg: 0.32, shotgun: 0.5, rifle: 0.42, sniper: 0.72 };
-const BEAM_HEIGHTS = { common: 4.2, uncommon: 5.0, rare: 6.2, epic: 7.6, legendary: 11.5 };
 
-function spawnWeaponPickup(w, x, z, opts = {}) {
-  const { arc = true, silent = false } = opts;
-  const rc = rarityOf(w);
-  const isLeg = w.rarity === 'legendary';
 
-  const group = new THREE.Group();
-  const holder = new THREE.Group();
-  group.add(holder);
-  const model = buildWeaponModel(w, { detail: 'low' });
-  model.scale.setScalar(PICKUP_SCALE[w.type] || 0.5);
-  model.position.z = PICKUP_CENTER[w.type] || 0.4;
-  model.rotation.z = 0.12;
-  mergeStatic(model);
-  holder.add(model);
 
-  const beamH = BEAM_HEIGHTS[w.rarity] || 4.5;
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: beamTexture, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.7 : 0.6,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(isLeg ? 0.3 : 0.2, isLeg ? 0.42 : 0.3, beamH, 10, 1, true), beamMat);
-  beam.position.y = beamH / 2;
-  group.add(beam);
 
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(rc.color), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.05;
-  ring.scale.setScalar(isLeg ? 1.55 : 1);
-  group.add(ring);
 
-  const glowSpr = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.42 : 0.24,
-    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-  }));
-  glowSpr.position.y = 0.55;
-  glowSpr.scale.setScalar(isLeg ? 4.6 : 2.6);
-  group.add(glowSpr);
 
-  group.position.set(x, arc ? 0.8 : 0, z);
-  scene.add(group);
-  const p = {
-    id: nextPickupId++, kind: 'weapon', manual: !!opts.manual, weapon: w, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
-    x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
-    settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
-  };
-  pickups.push(p);
-  state.run.weaponDrops++;
-  if (!silent) {
-    addLootFeed(w);
-    if (isLeg) audio.legendaryDrop();
-  }
-  return p;
-}
 
-// Loot on the floor keeps its own colours: ground soot is for level geometry only.
-function lootMaterial(color, options = {}) {
-  return toonMaterial(color, { ...options, soot: false });
-}
 
-function spawnGearPickup(g, x, z, opts = {}) {
-  const { arc = true, silent = false } = opts;
-  const rc = rarityOf(g);
-  const isLeg = g.rarity === 'legendary';
-  const group = new THREE.Group();
-  const holder = new THREE.Group();
-  group.add(holder);
-  const bodyMat = lootMaterial(0x3a333d);
-  const trimMat = lootMaterial(0x6b5c70);
-  const gemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rc.color), fog: false });
-  if (g.slot === 'plating') {
-    holder.add(boxMesh(0.62, 0.72, 0.26, bodyMat, { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.72, 0.16, 0.32, trimMat, { pos: [0, 0.36, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.2, 0.2, 0.3, gemMat, { pos: [0, 0.02, 0.02], ink: false }));
-  } else if (g.slot === 'boots') {
-    holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [-0.22, 0.02, 0], ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [0.22, 0.02, 0], ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [-0.22, -0.26, 0.08], ink: 1.07 }));
-    holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [0.22, -0.26, 0.08], ink: 1.07 }));
-    holder.add(boxMesh(0.16, 0.12, 0.32, gemMat, { pos: [0, 0.12, 0], ink: false }));
-  } else if (g.slot === 'mask') {
-    holder.add(boxMesh(0.56, 0.62, 0.34, bodyMat, { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.46, 0.12, 0.38, gemMat, { pos: [0, 0.12, 0.02], ink: false }));
-    holder.add(boxMesh(0.62, 0.12, 0.4, trimMat, { pos: [0, 0.32, 0], ink: 1.07 }));
-  } else {
-    holder.add(boxMesh(0.46, 0.46, 0.12, bodyMat, { rot: [0, 0.6, Math.PI / 4], ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.22, 0.22, 0.18, gemMat, { rot: [0, 0.6, Math.PI / 4], ink: false }));
-  }
 
-  const beamH = BEAM_HEIGHTS[g.rarity] || 4.5;
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: beamTexture, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.7 : 0.6,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(isLeg ? 0.3 : 0.2, isLeg ? 0.42 : 0.3, beamH, 10, 1, true), beamMat);
-  beam.position.y = beamH / 2;
-  group.add(beam);
 
-  const ringMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(rc.color), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.05;
-  ring.scale.setScalar(isLeg ? 1.55 : 1);
-  group.add(ring);
 
-  const glowSpr = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex, color: new THREE.Color(rc.color), transparent: true, opacity: isLeg ? 0.42 : 0.24,
-    blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-  }));
-  glowSpr.position.y = 0.55;
-  glowSpr.scale.setScalar(isLeg ? 4.6 : 2.6);
-  group.add(glowSpr);
 
-  group.position.set(x, arc ? 0.8 : 0, z);
-  scene.add(group);
-  const p = {
-    id: nextPickupId++, kind: 'gear', manual: !!opts.manual, gear: g, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
-    x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
-    settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
-  };
-  pickups.push(p);
-  state.run.gearDrops++;
-  if (!silent) {
-    showToast(`${RARITIES[g.rarity].label} ${GEAR_SLOTS[g.slot].label} DROPPED — ${g.name}`, 1700);
-    if (isLeg) audio.legendaryDrop();
-  }
-  return p;
-}
 
-function spawnPickup(kind, x, z, opts = {}) {
-  const { arc = true } = opts;
-  const isHealth = kind === 'health';
-  const color = isHealth ? '#ff5f70' : '#ffd23f';
-  const group = new THREE.Group();
-  const holder = new THREE.Group();
-  group.add(holder);
-  if (isHealth) {
-    holder.add(boxMesh(0.64, 0.42, 0.48, lootMaterial(0xebe1cf), { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.36, 0.11, 0.05, lootMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
-    holder.add(boxMesh(0.11, 0.36, 0.05, lootMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
-    holder.add(boxMesh(0.36, 0.04, 0.11, lootMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
-    holder.add(boxMesh(0.11, 0.04, 0.36, lootMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
-    holder.add(boxMesh(0.66, 0.1, 0.5, lootMaterial(0x3c333d), { pos: [0, -0.17, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.28, 0.08, 0.1, lootMaterial(0x3c333d), { pos: [0, 0.26, 0], ink: 1.08 }));
-  } else {
-    holder.add(boxMesh(0.68, 0.42, 0.5, lootMaterial(0x82742f), { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.7, 0.09, 0.52, lootMaterial(0x403a45), { pos: [0, 0.13, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.7, 0.09, 0.52, lootMaterial(0x403a45), { pos: [0, -0.13, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.3, 0.16, 0.05, lootMaterial(0xd9b23c), { pos: [0, 0, 0.26], ink: 1.1 }));
-    for (let i = 0; i < 3; i++) {
-      holder.add(cylMesh(0.05, 0.05, 0.26, lootMaterial(0xe0b94a), { pos: [-0.17 + i * 0.17, 0.31, 0], rot: [0, 0, 0.25], segments: 6, ink: 1.1 }));
-    }
-  }
-  // A small colored core makes both kits readable from a distance.
-  holder.add(boxMesh(0.16, 0.16, 0.54, new THREE.MeshBasicMaterial({ color: new THREE.Color(color), fog: false }), { pos: [0, -0.02, 0.0], ink: false }));
 
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: beamTexture, color: new THREE.Color(color), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 3.4, 8, 1, true), beamMat);
-  beam.position.y = 1.7;
-  group.add(beam);
-  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  const ring = new THREE.Mesh(ringGeo, ringMat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.05;
-  group.add(ring);
-  const glowSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(color), transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  glowSpr.position.y = 0.5;
-  glowSpr.scale.setScalar(2.8);
-  group.add(glowSpr);
-
-  group.position.set(x, arc ? 0.6 : 0, z);
-  scene.add(group);
-  const p = {
-    id: nextPickupId++, kind, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
-    x, z, y: arc ? 0.6 : 0, vx: arc ? randRange(-1.8, 1.8) : 0, vy: arc ? randRange(3.8, 5.2) : 0, vz: arc ? randRange(-1.8, 1.8) : 0,
-    settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
-  };
-  pickups.push(p);
-  return p;
-}
-
-// --- The Ash Market --------------------------------------------------------
-// A stall opens near the rune gate once a floor is cleared. Using it is optional.
-function spawnMarketStall(layout, spot) {
-  const portal = layout.portal;
-  const spots = [
-    [portal.x - portal.dx * 1.4 + portal.dz * 3.0, portal.z - portal.dz * 1.4 - portal.dx * 3.0],
-    [portal.x - portal.dx * 3.4 + portal.dz * 2.0, portal.z - portal.dz * 3.4 - portal.dx * 2.0],
-    [layout.exit.x - 2.4, layout.exit.z],
-  ];
-  const [x, z] = spot || spots.find(([sx, sz]) => layout.floorAt(...layout.cellOf(sx, sz))) || spots[2];
-  const group = new THREE.Group();
-  const wood = toonMaterial(0x6b422c), cloth = toonMaterial(0x8e2430), gold = toonMaterial(0xd9a43c);
-  group.add(boxMesh(1.7, 0.85, 0.7, wood, { pos: [0, 0.43, 0], ink: 1.05, castShadow: true }));
-  group.add(boxMesh(1.85, 0.1, 0.84, gold, { pos: [0, 0.9, 0], ink: 1.04 }));
-  for (const side of [-0.8, 0.8]) group.add(boxMesh(0.1, 1.5, 0.1, wood, { pos: [side, 1.65, -0.25], ink: 1.15 }));
-  group.add(boxMesh(2.0, 0.16, 1.0, cloth, { pos: [0, 2.45, 0], rot: [0.22, 0, 0], ink: 1.05 }));
-  group.add(boxMesh(0.22, 0.28, 0.22, new THREE.MeshBasicMaterial({ color: 0xffc24a, fog: false }), { pos: [0.55, 1.12, 0], ink: 1.14 }));
-  for (const [dx, h] of [[-0.5, 0.26], [-0.15, 0.18], [0.15, 0.32]]) group.add(boxMesh(0.24, h, 0.24, gold, { pos: [dx, 0.95 + h / 2, 0], ink: 1.1 }));
-  group.position.set(x, 0, z);
-  group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
-  scene.add(group);
-  const stock = marketStock(state.wave, player.gearMods.effects.toll ? 0.3 : 0);
-  pickups.push({ id: nextPickupId++, kind: 'market', group, x, z, y: 0, settled: true, age: 0, stock, sold: new Set() });
-}
-
-function openMarket(stall) {
-  if (state.mode !== 'playing') return;
-  state.mode = 'market';
-  state.stall = stall;
-  releaseControls();
-  renderMarket();
-  els.market.classList.remove('hidden');
-  ensurePadFocus(true);
-  audio.ui();
-}
-
-function renderMarket() {
-  const stall = state.stall;
-  els.marketCredits.textContent = `$${state.credits}`;
-  els.marketItems.innerHTML = stall.stock.map((item) => {
-    const sold = stall.sold.has(item.id);
-    const full = item.id === 'heal' && player.hp >= player.maxHp;
-    const note = sold ? 'SOLD' : full ? 'HEALTH FULL' : `$${item.price}`;
-    const disabled = sold || full || state.credits < item.price;
-    return `<button class="btn btn-ghost market-item" type="button" data-item="${item.id}"${disabled ? ' disabled' : ''}><span class="mi-name">${item.name}</span><span class="mi-desc">${item.desc}</span><b>${note}</b></button>`;
-  }).join('');
-}
-
-function buyMarketItem(id) {
-  const stall = state.stall;
-  const item = stall?.stock.find((i) => i.id === id);
-  if (state.mode !== 'market' || !item || stall.sold.has(id) || state.credits < item.price) return;
-  if (id === 'heal' && player.hp >= player.maxHp) return;
-  stall.sold.add(id);
-  state.credits -= item.price;
-  state.run.creditsSpent = (state.run.creditsSpent || 0) + item.price;
-  updateCreditsHud();
-  const luck = 1 + (player.gearMods.luck || 0);
-  // Guns and gear drop on the player's side of the counter.
-  const x = stall.x + (player.pos.x - stall.x) * 0.55, z = stall.z + (player.pos.z - stall.z) * 0.55;
-  if (id === 'heal') { player.hp = player.maxHp; updateVitalsHud(); audio.heal(); }
-  else if (id === 'time') { state.boughtTime = MARKET_TIME; audio.clockChime('steady'); }
-  else if (id === 'gear') spawnGearPickup(generateGear({ level: lootLevel() + 1, minRarity: 'rare', luck }), x, z, { arc: false });
-  else if (id === 'gun') spawnWeaponPickup(generateWeapon({ level: lootLevel() + 1, minRarity: 'rare', luck }), x, z, { arc: false });
-  audio.coin();
-  renderMarket();
-  ensurePadFocus();
-}
-
-function closeMarket() {
-  if (state.mode !== 'market') return;
-  els.market.classList.add('hidden');
-  state.stall = null;
-  state.mode = 'playing';
-  state.fireGuardUntil = state.time + 0.25;
-  clearKeys();
-  audio.ui();
-  requestLock();
-}
-
-function removePickupAt(p) {
-  const idx = pickups.indexOf(p);
-  if (idx >= 0) pickups.splice(idx, 1);
-  scene.remove(p.group);
-  disposeTree(p.group);
-  if (state.nearestPickup === p) state.nearestPickup = null;
-}
-
-function collectPickup(p) {
-  if (p.kind === 'health') {
-    if (player.hp >= player.maxHp) return;
-    const before = player.hp;
-    player.hp = Math.min(player.maxHp, player.hp + 34);
-    audio.heal();
-    spawnFloaterAtPlayer(`+${Math.ceil(player.hp - before)} HEALTH`, 'heal');
-    updateVitalsHud();
-    removePickupAt(p);
-  } else if (p.kind === 'ammo') {
-    let added = 0;
-    for (const w of player.weapons) {
-      if (!w || w.infinite) continue;
-      const add = Math.ceil(w.reserveMax * 0.34);
-      const before = w.reserve;
-      w.reserve = Math.min(w.reserveMax, w.reserve + add);
-      added += w.reserve - before;
-    }
-    if (!added) return;
-    audio.coin();
-    audio.reloadDone();
-    spawnFloaterAtPlayer('+AMMO', 'info');
-    showToast('Ammo restocked for every gun.', 1200);
-    updateHudWeapons();
-    removePickupAt(p);
-  }
-}
-
-function updateInteractPrompt(nearest) {
-  const gearHere = nearest && nearest.kind === 'gear' ? nearest.gear : null;
-  const key = nearest ? `${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : ownedCount()}` : 'none';
-  if (state.promptKey === key) return;
-  state.promptKey = key;
-  if (!nearest) {
-    els.interactPrompt.classList.add('hidden');
-    return;
-  }
-  if (nearest.kind === 'market') {
-    els.interactPrompt.style.setProperty('--rc', '#ffc24a');
-    els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>';
-    els.interactPrompt.classList.remove('hidden');
-    return;
-  }
-  if (nearest.kind === 'chest') {
-    const live = state.waveInProgress;
-    els.interactPrompt.style.setProperty('--rc', '#c04bff');
-    els.interactPrompt.innerHTML = `${live ? '<kbd>E</kbd>' : ''}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${live ? 'OPTIONAL · THE CLOCK KEEPS RUNNING' : 'THE CURSE HAS FADED'}</span></div><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Wakes ${nearest.guards.length} enemies · drops a rare gun and rare gear` : 'Open it before the floor is cleared'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
-    els.interactPrompt.classList.remove('hidden');
-    return;
-  }
-  if (nearest.kind === 'bench') {
-    els.interactPrompt.style.setProperty('--rc', '#ffc24a');
-    els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>';
-    els.interactPrompt.classList.remove('hidden');
-    return;
-  }
-  if (nearest.kind === 'gear') {
-    const g = nearest.gear;
-    const grc = rarityOf(g);
-    const info = GEAR_SLOTS[g.slot];
-    const has = !!player.gear[g.slot];
-    const lines = info.statKeys.filter((k) => g.stats[k]).slice(0, 3).map((k) => gearStatText(k, g.stats[k])).join(' · ');
-    els.interactPrompt.style.setProperty('--rc', grc.color);
-    els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
-    els.interactPrompt.classList.remove('hidden');
-    return;
-  }
-  const w = nearest.weapon;
-  const rc = rarityOf(w);
-  const el = elementOf(w);
-  els.interactPrompt.style.setProperty('--rc', rc.color);
-  els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div></div><span class="ip-hint">${ownedCount() >= 4 ? 'SWAP' : 'PICK UP'}</span>`;
-  els.interactPrompt.classList.remove('hidden');
-}
-
-function updatePickups(dt, t) {
-  let nearest = null;
-  let nearestD = Infinity;
-  for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i];
-    p.age += dt;
-    if (p.kind === 'chest') {
-      p.seal.rotation.z += dt;
-      const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-      if (state.mode === 'playing' && !p.opened && d < 2.6 && d < nearestD) { nearestD = d; nearest = p; }
-      continue;
-    }
-    if (p.kind === 'market' || p.kind === 'bench') {
-      const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-      if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
-      continue;
-    }
-    if (!p.settled) {
-      p.vy -= 14 * dt;
-      p.y += p.vy * dt;
-      p.x += p.vx * dt;
-      p.z += p.vz * dt;
-      // Bounce loot off walls and props.
-      const beforeX = p.x, beforeZ = p.z;
-      world.resolve(p, 0.4);
-      if (Math.abs(p.x - beforeX) + Math.abs(p.z - beforeZ) > 0.0001) {
-        p.vx *= -0.3; p.vz *= -0.3;
-        if (p.y > 0.05) { p.vy = Math.abs(p.vy) * 0.3 + 0.5; }
-      }
-      if (p.y <= 0) {
-        if (p.vy < -2.2) { p.y = 0; p.vy *= -0.32; p.vx *= 0.5; p.vz *= 0.5; }
-        else { p.y = 0; p.vy = 0; p.vx = 0; p.vz = 0; p.settled = true; }
-      }
-    }
-    const pd = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-    if (p.kind === 'weapon' || p.kind === 'gear') {
-      const isLeg = (p.kind === 'weapon' ? p.weapon : p.gear).rarity === 'legendary';
-      p.holder.position.y = 1.02 + Math.sin(p.age * 2.2 + p.phase) * 0.09;
-      p.holder.rotation.y = p.age * 1.15 + p.phase;
-      p.beam.rotation.y = p.age * 0.45;
-      p.ring.rotation.z = p.age * 0.35;
-      const pulse = 1 + Math.sin(p.age * 3 + p.phase) * 0.07;
-      p.ring.scale.setScalar((isLeg ? 1.55 : 1) * pulse);
-      p.ringMat.opacity = 0.68 + 0.25 * Math.sin(p.age * 3 + p.phase);
-      // Additive beams bloom hard up close. Fade them out as the player walks in to read the drop.
-      const proximity = 0.07 + 0.93 * Math.pow(clamp((pd - 1.7) / 4.3, 0, 1), 1.2);
-      p.beamMat.opacity = (isLeg ? 0.7 : 0.6) * proximity * (0.92 + 0.08 * Math.sin(p.age * 2.6 + p.phase));
-      p.glowSpr.material.opacity = (isLeg ? 0.42 : 0.24) * (0.25 + 0.75 * clamp((pd - 1.2) / 4, 0, 1));
-    } else {
-      p.holder.position.y = 0.3 + Math.sin(p.age * 2.6 + p.phase) * 0.08;
-      p.holder.rotation.y = p.age * 0.9 + p.phase;
-      p.beam.rotation.y = p.age * 0.35;
-      p.ring.rotation.z = -p.age * 0.3;
-      p.ring.scale.setScalar(1 + Math.sin(p.age * 3 + p.phase) * 0.07);
-      p.beamMat.opacity = 0.45 + 0.12 * Math.sin(p.age * 2.4 + p.phase);
-    }
-    p.group.position.set(p.x, p.y, p.z);
-    if (state.mode !== 'playing') continue;
-    const d = pd;
-    const reach = 1 + (player.gearMods.pickup || 0) / 100;
-    const lootable = p.kind === 'weapon' || p.kind === 'gear';
-    if (!lootable && d < 1.7 * reach && player.pos.y < 1.3) {
-      collectPickup(p);
-      continue;
-    }
-    if (lootable && d < 1.7 * reach && player.pos.y < 1.3 && canAutoTake(p)) {
-      if (p.kind === 'weapon') pickupWeapon(p, true);
-      else pickupGear(p);
-      continue;
-    }
-    if (lootable && d < 3.1 * reach && d < nearestD) {
-      nearestD = d;
-      nearest = p;
-    }
-  }
-  state.nearestPickup = nearest;
-  updateInteractPrompt(nearest);
-}
-
-function tryInteract() {
-  if (state.mode !== 'playing') return;
-  const p = state.nearestPickup;
-  if (!p || !pickups.includes(p)) return;
-  if (p.kind === 'weapon') pickupWeapon(p);
-  else if (p.kind === 'gear') pickupGear(p);
-  else if (p.kind === 'market') openMarket(p);
-  else if (p.kind === 'bench') openInventory('manage');
-  else if (p.kind === 'chest') openChest(p);
-  else collectPickup(p);
-}
 
 // ---------------------------------------------------------------------------
 // Enemies, projectiles, damage and loot drops
@@ -2574,145 +2117,13 @@ function handleInventoryAction(id) {
   else if (id === 'inv-swap') doSwap();
 }
 
-// ---------------------------------------------------------------------------
-// End states
-// ---------------------------------------------------------------------------
-function findBestWeapon() {
-  let best = null, bestTier = -1;
-  for (const w of player.weapons) {
-    if (!w) continue;
-    const tier = RARITIES[w.rarity].tier;
-    if (tier > bestTier || (tier === bestTier && best && w.score > best.score)) { best = w; bestTier = tier; }
-  }
-  return best;
-}
 
-function gradesText(g) {
-  const gr = g || { swift: 0, steady: 0, scraped: 0 };
-  return `${gr.swift || 0} / ${gr.steady || 0} / ${gr.scraped || 0}`;
-}
 
-function renderEndStats(container) {
-  const best = findBestWeapon();
-  const elapsed = Math.max(0, performance.now() - state.run.startedAt);
-  const mins = Math.floor(elapsed / 60000);
-  const secs = Math.floor(elapsed / 1000) % 60;
-  const cells = [
-    ['DEPTH REACHED', state.wave, ''],
-    ['KILLS', state.run.kills, ''],
-    ['CREDITS EARNED', state.credits + (state.run.creditsSpent || 0), ''],
-    ['LEGENDARIES FOUND', state.run.legendaryFound, 'legendary'],
-    ['LEVEL', player.level, ''],
-    ['BEST GUN', best ? best.name : '—', 'best'],
-    ['TIME IN THE PIT', `${mins}:${String(secs).padStart(2, '0')}`, ''],
-    ['DAMAGE DEALT', Math.round(state.run.damageDealt).toLocaleString('en-US'), ''],
-    ['SWIFT / STEADY / SCRAPED', gradesText(state.run.grades), ''],
-    ['SEED', escapeHTML(state.seed.label), 'seed'],
-  ];
-  container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
-  state.summary = runSummary({
-    outcome: state.mode === 'victory' ? 'Won' : state.mode === 'sealed' ? 'Sealed in' : 'Fell',
-    depth: state.wave, kills: state.run.kills, seed: state.seed.label,
-    dailyDate: state.seed.kind === 'daily' ? state.seed.date : null,
-    gun: best ? best.name : null, seconds: elapsed / 1000, grades: state.run.grades,
-  });
-  for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';
-}
 
-function copySummary(button) {
-  const done = (ok) => { button.textContent = ok ? 'COPIED' : 'COULD NOT COPY'; };
-  if (!navigator.clipboard || !state.summary) { done(false); return; }
-  navigator.clipboard.writeText(state.summary).then(() => done(true), () => done(false));
-}
 
-// Results screens ignore keys and pad buttons briefly, so a reload or jump pressed
-// as the run ends does not skip past them.
-const END_SCREEN_GRACE_MS = 800;
-function endScreenReady() {
-  return performance.now() - state.endedAt >= END_SCREEN_GRACE_MS;
-}
 
-function die() {
-  if (state.mode !== 'playing') return;
-  state.endedAt = performance.now();
-  state.clock.active = false;
-  state.mode = 'dead';
-  input.fireHeld = false;
-  input.mouseFireHeld = false;
-  input.fireJustPressed = false;
-  clearKeys();
-  state.pointerFallback = false;
-  state.prevHadLock = false;
-  els.lookNote.classList.add('hidden');
-  if (document.pointerLockElement === els.canvas) {
-    try { document.exitPointerLock(); } catch (err) { /* ignore */ }
-  }
-  state.locked = false;
-  document.body.classList.remove('playing-cursor');
-  els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
-  els.ammoWarning.classList.add('hidden');
-  els.bossBar.classList.add('hidden');
-  els.gateNote.classList.add('hidden');
-  commitRunRecord(true);
-  const lines = [
-    'The Ashen Choir drags another name into the dust.',
-    `Depth ${state.wave} kept its promise.`,
-    'The Pit remembers everything. Especially this.',
-    'Another gun. Another ghost.',
-  ];
-  els.deathLine.textContent = pickRandom(lines);
-  renderEndStats(els.deathStats);
-  els.death.classList.remove('hidden');
-  ensurePadFocus();
-}
 
-function showVictory() {
-  if (state.mode !== 'playing') return;
-  state.mode = 'victory';
-  state.endedAt = performance.now();
-  state.victoryPending = false;
-  state.victoryTimer = 0;
-  state.victoryShown = true;
-  input.fireHeld = false;
-  input.mouseFireHeld = false;
-  input.fireJustPressed = false;
-  clearKeys();
-  state.pointerFallback = false;
-  state.prevHadLock = false;
-  els.lookNote.classList.add('hidden');
-  if (document.pointerLockElement === els.canvas) {
-    try { document.exitPointerLock(); } catch (err) { /* ignore */ }
-  }
-  state.locked = false;
-  document.body.classList.remove('playing-cursor');
-  els.interactPrompt.classList.add('hidden');
-  els.reloadIndicator.classList.add('hidden');
-  els.ammoWarning.classList.add('hidden');
-  els.gateNote.classList.add('hidden');
-  els.bossBar.classList.add('hidden');
-  record.bestWave = Math.max(record.bestWave, 10);
-  saveRecord();
-  refreshRecordUI();
-  renderEndStats(els.victoryStats);
-  els.victory.classList.remove('hidden');
-  ensurePadFocus();
-  audio.waveClear();
-}
 
-function continueEndless() {
-  if (state.mode !== 'victory') return;
-  els.victory.classList.add('hidden');
-  state.mode = 'playing';
-  state.victoryPending = false;
-  input.fireHeld = false;
-  input.mouseFireHeld = false;
-  input.fireJustPressed = false;
-  clearKeys();
-  audio.ui();
-  enterPrep();
-  requestLock();
-}
 
 // ---------------------------------------------------------------------------
 // Field manual
@@ -3099,7 +2510,7 @@ function spawnBench(x, z) {
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
   scene.add(group);
-  pickups.push({ id: nextPickupId++, kind: 'bench', group, x, z, y: 0, settled: true, age: 0 });
+  pickups.push({ id: newPickupId(), kind: 'bench', group, x, z, y: 0, settled: true, age: 0 });
 }
 
 // Cursed chest: opening it wakes its guards and throws out rare loot.
@@ -3120,7 +2531,7 @@ function spawnChest(chest) {
   group.add(seal);
   group.position.set(chest.x, 0, chest.z);
   scene.add(group);
-  pickups.push({ id: nextPickupId++, kind: 'chest', group, lid, seal, guards: chest.guards, room: chest.room, x: chest.x, z: chest.z, y: 0, settled: true, age: 0, opened: false });
+  pickups.push({ id: newPickupId(), kind: 'chest', group, lid, seal, guards: chest.guards, room: chest.room, x: chest.x, z: chest.z, y: 0, settled: true, age: 0, opened: false });
 }
 
 function openChest(p) {
@@ -3922,6 +3333,19 @@ const {
   addLootFeed, showToast, updateCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
 } = createHud({
   els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
+});
+
+// The input module is created last; these two reach it through small wrappers.
+const {
+  spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
+} = createPickups({
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest,
+});
+
+const {
+  die, renderEndStats, showVictory, copySummary, continueEndless, endScreenReady,
+} = createEndings({
+  player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock: (...args) => requestLock(...args),
 });
 
 const {

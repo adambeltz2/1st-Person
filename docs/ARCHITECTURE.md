@@ -18,7 +18,14 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | File | Responsibility |
 | --- | --- |
 | `index.html` | Every overlay and HUD layer: menu, HUD (vitals, depth chip, Ash Clock, boss bar, gate note, minimap, weapon panel, prompts), pause, Field Arsenal (`#inventory`), death, sealed, victory, Field Manual. |
-| `src/main.js` | Boot, renderer/camera, post-processing (bloom), input (keyboard, mouse, controller, pointer lock and menu focus), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, pickups (guns, gear, health, ammo), Ash Clock runtime, gear runtime and gear bag, champion variants, Ash Market stall and screen, HUD updates, record storage, cloud wiring, `window.__game` debug API. |
+| `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
+| `src/combat.js` | Melee, thrown bomb and explosive barrels. |
+| `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |
+| `src/endings.js` | Death and victory screens and the run summary. |
+| `src/hud.js` | Banners, toasts, floaters, loot feed and HUD readouts. |
+| `src/effects.js` | Particles and tracers. |
+| `src/minimap.js` | The corner map. |
+| `src/main.js` | Boot, renderer/camera, post-processing (bloom), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, Ash Clock runtime, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
@@ -29,7 +36,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
 | `src/run.js` | Run seeds, per-floor seeds and the Daily Pit best. Layouts, enemies and champions follow the seed; loot does not. |
-| `src/market.js` | Ash Market stock and prices. The stall and its screen are in `main.js`. |
+| `src/market.js` | Ash Market stock and prices. The stall and its screen are in `pickups.js`. |
 | `src/status.js` | Damage-over-time refresh (`refreshDot`) for burn and corrode: keeps the gun that set the strongest active effect. |
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. Only untextured parts with matching materials merge; the rest keep their own mesh. Checked by `npm run check`. |
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
@@ -110,7 +117,7 @@ Gear flow:
 ```
 generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
    │
-   ├─ spawnGearPickup(gear, x, z)   // main.js: 3D model, beam, pickup entry { kind: 'gear', gear }
+   ├─ spawnGearPickup(gear, x, z)   // pickups.js: 3D model, beam, pickup entry { kind: 'gear', gear }
    │      └─ E near it → pickupGear(pickup) → equipGear(slot, gear) → refreshGearMods()
    │                       └─ old piece goes to player.bag (4 slots), or re-spawns at the spot if full
    └─ drops: spawnDrops(enemy) (herald/husk/normal), spawnTimeCache() (grade reward), depth-1 starter
