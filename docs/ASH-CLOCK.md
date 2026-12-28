@@ -4,7 +4,7 @@ Design reference for the 1.1.0 mechanic. Numbers here match the code at the time
 
 ## Ash Market
 
-A stall opens on every cleared floor. Each item sells once per floor. Prices are `base + per × depth` in `src/market.js`; Toll Keeper takes 30% off. Bottled Ash adds 15 seconds to the next floor only, outside the carry cap. The game is frozen while the market is open. These prices are first-pass numbers and need playtesting.
+A stall waits in the prep room after every cleared floor. Each item sells once per floor. Prices are `base + per × depth` in `src/market.js`; Toll Keeper takes 30% off. Bottled Ash adds 15 seconds to the next floor only, outside the carry cap. The game is frozen while the market is open. These prices are first-pass numbers and need playtesting.
 
 ## Gear sets and the gear bag
 

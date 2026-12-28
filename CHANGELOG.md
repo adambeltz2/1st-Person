@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - An on-screen reminder during play that **Esc** frees the mouse and pauses.
-- **The Armory.** Walking into the gold gate now opens a screen to compare guns and gear before the next depth. The clock is stopped. Descend, or stay to collect more loot.
+- **The prep room.** The gold gate now leads to a safe room before the next depth: no clock, practice targets, an arsenal bench, and the loot you left on the floor laid out to look over. Ammo used on targets is given back. The Ash Market stall moved here from the gate.
 
 ## [1.3.0] - 2026-12-28
 

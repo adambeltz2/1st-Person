@@ -88,15 +88,16 @@ const cellCenter = (c) => ORIGIN + (c + 0.5) * CELL;
 // ---------------------------------------------------------------------------
 export function generateLayout(opts = {}) {
   const depth = Math.max(1, opts.depth || 1);
-  const isBoss = !!opts.boss || depth % 5 === 0;
+  const isPrep = !!opts.prep; // the safe room between depths
+  const isBoss = !isPrep && (!!opts.boss || depth % 5 === 0);
   const seed = (opts.seed ?? ((Math.random() * 0xffffffff) >>> 0)) >>> 0;
   const rng = makeRng(seed);
   const randInt = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
 
   // Floor kind: a dungeon of rooms and corridors, an open arena, or the champion arena.
-  const kind = opts.menu ? 'dungeon' : isBoss ? 'boss' : floorKind(depth, seed);
-  const isArena = kind !== 'dungeon';
+  const kind = isPrep ? 'prep' : opts.menu ? 'dungeon' : isBoss ? 'boss' : floorKind(depth, seed);
+  const isArena = kind === 'arena' || kind === 'boss';
 
   // --- Grid helpers ----------------------------------------------------------
   const floor = new Uint8Array(GRID * GRID);
@@ -109,7 +110,24 @@ export function generateLayout(opts = {}) {
   const roomDoors = [];
   let rooms, entry, exit, exitIdx = -1, bossIdx = -1, portal;
 
-  if (!isArena) {
+  if (isPrep) {
+    const room = { x: 5, z: 4, w: 5, h: 6, spawns: 0 };
+    room.cx = ORIGIN + (room.x + room.w / 2) * CELL;
+    room.cz = ORIGIN + (room.z + room.h / 2) * CELL;
+    room.halfW = (room.w * CELL) / 2;
+    room.halfH = (room.h * CELL) / 2;
+    room.minX = room.cx - room.halfW; room.maxX = room.cx + room.halfW;
+    room.minZ = room.cz - room.halfH; room.maxZ = room.cz + room.halfH;
+    for (let z = room.z; z < room.z + room.h; z++) {
+      for (let x = room.x; x < room.x + room.w; x++) { floor[idx(x, z)] = 1; roomAt[idx(x, z)] = 0; }
+    }
+    rooms = [room];
+    roomDoors.push([]);
+    exitIdx = 0;
+    portal = { x: room.cx, z: room.minZ + 2.7, dx: 0, dz: -1 };
+    entry = { x: room.cx, z: room.maxZ - 3.4, yaw: 0 };
+    exit = { x: room.cx, z: room.cz };
+  } else if (!isArena) {
   // --- Rooms ---------------------------------------------------------------
   const targetRooms = opts.menu ? 5 : 4 + Math.min(3, Math.floor((depth - 1) / 2));
   rooms = [];
@@ -367,7 +385,18 @@ export function generateLayout(opts = {}) {
 
   const addObstacle = (x, z, r) => obstacles.push({ x, z, r });
 
-  if (!isArena) rooms.forEach((room, ri) => {
+  if (isPrep) {
+    const room = rooms[0];
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = room.cx + sx * (room.halfW - 1.3), z = room.cz + sz * (room.halfH - 1.3);
+        braziers.push({ x, z, poleH: 2.5, scale: 0.95, room: 0, lit: false });
+        addObstacle(x, z, 0.85);
+      }
+    }
+  }
+
+  if (!isArena && !isPrep) rooms.forEach((room, ri) => {
     const isEntry = ri === 0;
     const isExit = ri === exitIdx;
     const nearPortal = (x, z, r) => dist2(x, z, portal.x, portal.z) < r + 2.0;
@@ -661,7 +690,7 @@ export function generateLayout(opts = {}) {
         waves.push(wave);
       }
     }
-  } else {
+  } else if (!isPrep) {
     if (isBoss) spawns.push({ kind: 'herald', boss: true, x: rooms[exitIdx].cx, z: rooms[exitIdx].cz, room: exitIdx });
     const normalCount = isBoss
       ? Math.min(4 + Math.floor(depth / 5) * 2, 10)
@@ -794,7 +823,7 @@ export function generateLayout(opts = {}) {
 
   // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
   const champion = isBoss ? championFor(depth, seed) : null;
-  const clockLimit = opts.menu ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'herald');
+  const clockLimit = opts.menu || isPrep ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'herald');
 
   return {
     depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,
