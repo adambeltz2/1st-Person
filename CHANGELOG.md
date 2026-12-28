@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A browser smoke test (`npm run smoke`) that CI runs on every pull request. It needs no new packages.
+
 ### Fixed
 
 - A bomb can no longer be thrown in the prep room, where its blast could end your run.

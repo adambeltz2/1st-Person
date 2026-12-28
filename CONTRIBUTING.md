@@ -30,7 +30,7 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
   - `chore/<short-name>` for tooling and release chores
 - Keep pull requests small and about one thing. Big features can land in steps.
 - Commit messages use a simple prefix: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`. A short body explains why when it is not obvious.
-- Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check` and `npm run build`).
+- Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check`, `npm run build` and `npm run smoke`).
 - Link the issue or milestone the PR belongs to. Ask for a review when the PR is ready.
 - Keep `CHANGELOG.md` current under `## [Unreleased]` while you work. The release PR moves those lines under the version number.
 - **One release owner.** Only the release owner opens release PRs and tags versions. The release owner is **Freebuff**. The repository owner can change this by editing this line.
@@ -48,6 +48,7 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 ```bash
 npm run check   # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
 npm run build   # production build
+npm run smoke   # headless Chrome: a short scripted run (set CHROME_BIN if it is not found)
 ```
 
 For gameplay changes, also play one short run in the browser:

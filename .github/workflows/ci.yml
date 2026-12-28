@@ -31,6 +31,10 @@ jobs:
       - name: Build the game
         run: npm run build
 
+      - name: Run the browser smoke test
+        run: npm run smoke
+        timeout-minutes: 10
+
       - name: Upload the build for download
         uses: actions/upload-artifact@v4
         with:

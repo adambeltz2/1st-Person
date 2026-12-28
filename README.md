@@ -39,6 +39,7 @@ npm run dev -- --port 3000 --strictPort
 | --- | --- |
 | `npm run dev` | Start the Vite dev server with hot reload. |
 | `npm run check` | Headless checks for floor generation, the Ash Clock and gear rolls (no browser needed). |
+| `npm run smoke` | Play a few scripted moments in a headless Chrome and fail on any page error. |
 | `npm run build` | Build the static site into `dist/`. |
 | `npm run preview` | Serve the built `dist/` locally. |
 
