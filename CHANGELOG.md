@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- **A grittier comic look.** Ink lines on every edge, hand-painted grime on every surface, a washed-out grainy finish, rounded walls and props, and smoothed edges.
+- **A gritty comic look.** Scratchy ink lines on every edge, painted grime, cracks, rust drips and soot on every surface, shadow hatching, a washed-out grainy finish, rounded walls and props, and smoothed edges.
 
 ### Fixed
 
