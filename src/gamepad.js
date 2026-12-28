@@ -8,6 +8,12 @@ export const PAD_BUTTONS = {
   UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
 };
 
+// Phones and tablets: a coarse touch pointer and no mouse, trackpad or hover anywhere.
+// `match` mirrors window.matchMedia, so checks can pass a stand-in.
+export function touchOnlyDevice(match) {
+  return !!match('(pointer: coarse)') && !match('(any-pointer: fine)') && !match('(hover: hover)');
+}
+
 export function applyDeadzone(value, deadzone = 0.18) {
   const v = Number(value) || 0;
   const a = Math.abs(v);

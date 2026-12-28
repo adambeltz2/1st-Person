@@ -16,7 +16,7 @@ import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
-import { readPad } from './gamepad.js';
+import { readPad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { marketStock, MARKET_TIME } from './market.js';
 import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick, runSummary } from './run.js';
@@ -51,7 +51,7 @@ const els = {
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
-  accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'),
+  accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
@@ -4804,6 +4804,13 @@ if (import.meta.env.DEV) window.__game = {
   startNextWave() { this.nextFloor(); },
 };
 
+// Phones and tablets have no way to aim or move yet, so the title screen says so.
+function showTouchNote() {
+  if (!els.touchNote) return;
+  const touchOnly = touchOnlyDevice((q) => !!(window.matchMedia && window.matchMedia(q).matches));
+  els.touchNote.classList.toggle('hidden', !touchOnly);
+}
+
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
@@ -4818,6 +4825,7 @@ function boot() {
   refreshRecordUI();
   refreshDailyUI();
   syncSettingsUI(false);
+  showTouchNote();
   registerEvents();
   initAccount();
   lastTime = performance.now();

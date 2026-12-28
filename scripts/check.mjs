@@ -8,7 +8,7 @@ import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFE
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
-import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
+import { readPad, applyDeadzone, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 
@@ -247,7 +247,12 @@ const makeParts = (...materials) => {
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
-console.log('gamepad: stick, trigger, face buttons, shoulders and d-pad mapping checked');
+const device = (pointer, fine, hover) => (q) => (q === '(pointer: coarse)' ? pointer : q === '(any-pointer: fine)' ? fine : hover);
+check('a phone gets the keyboard notice', touchOnlyDevice(device(true, false, false)));
+check('a desktop does not get the keyboard notice', !touchOnlyDevice(device(false, true, true)));
+check('a touch laptop with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, true)));
+check('a tablet with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, false)));
+console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
   process.exit(1);
