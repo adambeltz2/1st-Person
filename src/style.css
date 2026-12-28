@@ -1100,6 +1100,12 @@ kbd {
   box-shadow: 1px 1px 0 #000;
 }
 
+/* The way out of mouse lock stands out from the other key hints. */
+.controls-mini .mini-exit {
+  flex-basis: 100%;
+  color: #ffd27a;
+}
+
 /* The HUD hint flips to controller buttons while a gamepad is the active input. */
 .pad-mini {
   display: none;
@@ -3526,3 +3532,14 @@ kbd {
 /* Spares are compact so the guns below stay in view. */
 .gear-bag .lc-icon, .gear-bag .lc-foot { display: none; }
 .gear-bag .loot-card { min-height: 0; }
+
+/* The Armory's way forward stays on screen however much gear is listed. */
+#inventory.armory .arsenal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 10px 0;
+  background: #140f16;
+  border-top: 2px solid #000;
+}
+

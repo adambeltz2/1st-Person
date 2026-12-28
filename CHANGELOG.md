@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- An on-screen reminder during play that **Esc** frees the mouse and pauses.
+- **The Armory.** Walking into the gold gate now opens a screen to compare guns and gear before the next depth. The clock is stopped. Descend, or stay to collect more loot.
+
 ## [1.3.0] - 2026-12-28
 
 ### Added
