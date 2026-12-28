@@ -50,8 +50,8 @@ const models = [];
 
 if (mode === 'enemies') {
   const only = params.get('only');
-  const kinds = only ? [only] : ['stalker', 'choirman', 'husk', 'bomber', 'herald'];
-  const xs = only ? [0] : [-4.9, -2.7, -0.4, 2.0, 4.8];
+  const kinds = only ? [only] : ['stalker', 'choirman', 'husk', 'bomber', 'tyrant', 'pulpit'];
+  const xs = only ? [0] : [-7.4, -5.6, -3.7, -1.9, 1.0, 5.2];
   kinds.forEach((kind, i) => {
     const m = createEnemyModel(kind);
     m.group.position.set(xs[i], 0, 0);
