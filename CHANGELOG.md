@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Graphics and comfort options.** The pause screen has a **GRAIN & HATCHING** toggle, and a **LOW QUALITY** preset that turns off ink lines, bloom and grain and caps the resolution at normal pixels. The game also honors the system "reduce motion" setting by turning off pulses, blinks and slide animations.
 - **Daily Pit cloud save.** Your best Daily Pit run (depth and kills) now syncs with the rest of your records. For the same day, the deeper run wins; the later day replaces an older one.
 - **Keyboard or gamepad notice.** On phones and tablets the title screen now says the game needs a keyboard and mouse, or a gamepad. Touch controls are not built yet.
 - **Buffered clicks.** A click on a semi-automatic gun that lands just before the gun is ready waits a moment and fires as soon as it can, instead of being lost.

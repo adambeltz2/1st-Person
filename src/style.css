@@ -107,6 +107,10 @@ kbd {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
 }
 
+body.no-grain .fx-grain {
+  display: none;
+}
+
 .fx-hurt {
   z-index: 4;
   opacity: 0;
@@ -3570,3 +3574,13 @@ kbd {
 /* Spares are compact so the guns below stay in view. */
 .gear-bag .lc-icon, .gear-bag .lc-foot { display: none; }
 .gear-bag .loot-card { min-height: 0; }
+
+/* Respect the system "reduce motion" setting: no pulses, blinks or slide-ins. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
