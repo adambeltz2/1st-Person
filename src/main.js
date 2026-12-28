@@ -23,7 +23,7 @@ import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.
 import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
-import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
+import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -2401,6 +2401,8 @@ function refreshRecordUI() {
 }
 // When the settings last changed. Records merge by maximum, so only settings need it.
 let saveStamp = Number(savedSettings.updatedAt) || 0;
+// The Google account that earned the local records, or '' for a fresh guest browser.
+let recordOwner = String(readStorage('dust-and-bone-record-owner-v1', '') || '');
 // Volume and mute live in the audio engine; everything else lives in `settings`.
 function currentSettings() {
   return { ...settings, volume: audio.volume, muted: audio.muted };
@@ -2409,18 +2411,28 @@ function writeSettings() {
   writeStorage(SETTINGS_KEY, { ...currentSettings(), updatedAt: saveStamp });
 }
 function localSaveData() {
-  return {
+  const uid = getCloudStatus().user?.uid || '';
+  // A browser tied to another account must not hand its records to the next account that
+  // signs in. Guest records on a fresh browser still merge into the first account.
+  return localRecordForAccount({
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
     settings: currentSettings(),
     updatedAt: saveStamp,
-  };
+  }, recordOwner, uid);
 }
 // Take a merged cloud save from sign-in: records keep the best of both, settings come
 // from the newer copy. Writes straight to local storage so it does not echo back up.
 function applyCloudSave(save) {
-  record.bestWave = Math.max(record.bestWave, save.record.bestWave);
-  record.totalKills = Math.max(record.totalKills, save.record.totalKills);
-  record.legendaries = Math.max(record.legendaries, save.record.legendaries);
+  const uid = getCloudStatus().user?.uid || '';
+  // syncNow already merged this device with the cloud, leaving out records that belong
+  // to another account, so the merged record can be taken as it is.
+  record.bestWave = save.record.bestWave;
+  record.totalKills = save.record.totalKills;
+  record.legendaries = save.record.legendaries;
+  if (uid) {
+    recordOwner = uid;
+    writeStorage('dust-and-bone-record-owner-v1', recordOwner);
+  }
   saveStamp = Math.max(saveStamp, save.updatedAt || 0);
   Object.assign(settings, normalizeSettings(save.settings));
   audio.setVolume(settings.volume);
@@ -4578,7 +4590,12 @@ function registerEvents() {
   document.addEventListener('contextmenu', (e) => { if (state.mode === 'playing') e.preventDefault(); });
   document.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.mode === 'playing') openPause();
+    if (document.hidden) {
+      audio.suspend();
+      if (state.mode === 'playing') openPause();
+    } else {
+      audio.resume();
+    }
   });
 }
 

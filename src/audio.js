@@ -15,7 +15,7 @@ export class AudioEngine {
 
   init() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -49,6 +49,18 @@ export class AudioEngine {
     this.noiseBuffer = buf;
 
     this.startAmbient();
+  }
+
+  // Hidden tabs keep audio nodes running in most browsers, so the drone would play on
+  // in the background. Pause the whole context while the tab is hidden.
+  suspend() {
+    if (!this.ctx) return;
+    if (this.ctx.state === 'running' && this.ctx.suspend) this.ctx.suspend();
+  }
+
+  resume() {
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume();
   }
 
   setVolume(v) {
@@ -151,7 +163,7 @@ export class AudioEngine {
   }
 
   tone({ freq = 440, endFreq = null, type = 'sine', dur = 0.15, gain = 0.15, delay = 0, attack = 0.004, bus = null }) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || document.hidden) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
@@ -169,7 +181,7 @@ export class AudioEngine {
   }
 
   noise({ dur = 0.15, gain = 0.2, type = 'bandpass', freq = 1000, endFreq = null, q = 0.8, delay = 0, attack = 0.003 }) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || document.hidden) return;
     const ctx = this.ctx;
     const t0 = ctx.currentTime + delay;
     const src = ctx.createBufferSource();

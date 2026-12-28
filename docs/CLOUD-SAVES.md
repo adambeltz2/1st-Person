@@ -16,7 +16,7 @@ One Firestore document per player: `players/{uid}`.
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 | `email` | The signed-in account's email address. |
 
-Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`.
+Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`, `dust-and-bone-record-owner-v1` (the Google account uid that earned the local records).
 
 Not synced: guns, gear, credits and anything else inside a run. Those reset on every new run.
 
@@ -26,6 +26,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 
 - All values go through `normalizeSave()` first, so junk or missing fields become safe defaults (records 0+, volume 0–1, booleans coerced).
 - Records keep the **maximum** of both copies. Signing in on a new device can add progress; it can never erase it.
+- Records belong to the Google account that earned them. A fresh guest browser (no owner key yet) brings its guest records into the first account that signs in. If a different account signs in later on the same browser, its own cloud records replace the local ones; the first account's records are not handed over. `localRecordForAccount()` in `src/cloud.js` makes this decision.
 - Settings come from whichever copy has the newer `updatedAt`.
 - `updatedAt` becomes the larger of the two.
 - The merged save is written to local storage and pushed back to Firestore.
@@ -105,7 +106,7 @@ With real values saved, verify in a browser:
 3. In the Firebase console, `players/{uid}` exists with record and settings fields.
 4. Play a floor, refresh the page: the sign-in persists and records match.
 5. Sign in on a second device or browser profile: records are the higher of the two; settings follow the newer save.
-6. Sign out: the account bar returns to guest; local records stay.
+6. Sign out: the account bar returns to guest; local records stay. Signing in with a different account on the same browser shows that account's own records, not the first account's.
 7. Put a wrong API key: the bar shows the friendly key message and no raw error.
 
 ## Status

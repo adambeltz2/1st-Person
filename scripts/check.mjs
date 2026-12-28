@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
-import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
+import { mergeSave, mergeIntoCloud, localRecordForAccount } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
 import { marketStock } from '../src/market.js';
@@ -150,6 +150,10 @@ check('a sync keeps the newer settings and their time', stored.settings.volume =
 const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
 check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
 check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settings.fov === 78);
+check('records from another account stay behind', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-b').record.bestWave === 0);
+check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
+check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
+check('a browser with no cloud user keeps its records', localRecordForAccount(save(8, 0.5, 1), 'acct-a', '').record.bestWave === 8);
 
 check('seeds ignore case and spaces', parseSeed('  Ash  Pit ').seed === parseSeed('ash pit').seed && parseSeed('  ') === null);
 check('number seeds are kept', parseSeed('12345').seed === 12345);
