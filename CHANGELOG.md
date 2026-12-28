@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- **Explosive barrels.** Red barrels with yellow bands blow up when shot, or when caught in a blast. They hurt enemies and you, and walls stop the blast.
+
 ### Fixed
 
 - A click on the game view tries to capture the mouse again when the browser refused an earlier request. If capture stays blocked, the fallback aim mode still works.

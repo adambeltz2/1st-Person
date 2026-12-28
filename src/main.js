@@ -1362,6 +1362,7 @@ function explodeAt(point, damage, radius, primary, w) {
   sparks.burst(point, '#ff8a3a', 30, { speedMin: 3, speedMax: 10, lifeMin: 0.24, lifeMax: 0.6, gravity: -6 });
   dust.burst(point, '#4a2f2a', 12, { speedMin: 1.5, speedMax: 4, lifeMin: 0.5, lifeMax: 0.9, gravity: 0, up: 1.1 });
   let killedAny = false;
+  igniteBarrels(point.x, point.z, radius);
   for (const e of [...enemies]) {
     if (e.dead || e.spawning || e === primary) continue;
     const d = Math.hypot(point.x - e.x, point.z - e.z);
@@ -1372,6 +1373,65 @@ function explodeAt(point, damage, radius, primary, w) {
     }
   }
   return killedAny;
+}
+
+// --- Explosive barrels -------------------------------------------------------
+const BARREL_RADIUS = 4.8;
+const BARREL_DAMAGE = 110; // to enemies at depth 1; grows with their health
+const BARREL_SELF_DAMAGE = 34; // to the player at depth 1; grows with enemy damage
+
+function wallBetween(x0, z0, x1, z1) {
+  const walls = state.layout ? state.layout.walls : [];
+  const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5);
+  for (let i = 1; i < steps; i++) {
+    const x = x0 + ((x1 - x0) * i) / steps, z = z0 + ((z1 - z0) * i) / steps;
+    if (walls.some((w) => x > w.minX && x < w.maxX && z > w.minZ && z < w.maxZ)) return true;
+  }
+  return false;
+}
+
+// Full damage up close, half at the rim, nothing behind a wall.
+function blastShare(barrel, x, z, reach) {
+  const d = Math.hypot(x - barrel.x, z - barrel.z);
+  if (d >= reach || wallBetween(barrel.x, barrel.z, x, z)) return 0;
+  return clamp(1 - (d / reach) * 0.5, 0.5, 1);
+}
+
+// Light a fuse on every barrel a blast reaches, so a row goes off one after another.
+function igniteBarrels(x, z, radius) {
+  for (const barrel of world.explosives) {
+    if (barrel.exploded || barrel.fuse !== undefined) continue;
+    if (Math.hypot(barrel.x - x, barrel.z - z) < radius && !wallBetween(x, z, barrel.x, barrel.z)) barrel.fuse = state.time + 0.14;
+  }
+}
+
+function explodeBarrel(barrel) {
+  if (barrel.exploded) return;
+  barrel.exploded = true;
+  world.removeExplosive(barrel);
+  refreshWorldHitMeshes();
+  rebuildRayTargets();
+  const point = new THREE.Vector3(barrel.x, 0.9, barrel.z);
+  audio.explosion();
+  shake = Math.max(shake, 0.5);
+  sparks.burst(point, '#ffb03a', 60, { speedMin: 4, speedMax: 13, lifeMin: 0.3, lifeMax: 0.8, gravity: -6 });
+  dust.burst(point, '#3a2420', 26, { speedMin: 2, speedMax: 6, lifeMin: 0.6, lifeMax: 1.3, gravity: 0, up: 1.6 });
+  igniteBarrels(barrel.x, barrel.z, BARREL_RADIUS);
+  const scale = enemyScaling(Math.max(1, state.wave));
+  for (const e of [...enemies]) {
+    if (e.dead || e.spawning) continue;
+    const share = blastShare(barrel, e.x, e.z, BARREL_RADIUS + e.radius);
+    if (share) applyDamage(e, BARREL_DAMAGE * scale.hp * share, { element: 'fire', hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+  }
+  const share = blastShare(barrel, player.pos.x, player.pos.z, BARREL_RADIUS);
+  if (share) damagePlayer(BARREL_SELF_DAMAGE * scale.dmg * share, barrel.x, barrel.z);
+}
+
+function updateBarrels() {
+  for (const barrel of world.explosives) {
+    if (!barrel.exploded && barrel.fuse !== undefined && state.time >= barrel.fuse) explodeBarrel(barrel);
+    if (state.mode !== 'playing') return;
+  }
 }
 
 function handleOnHit(w, target, dmg, hit, opts = {}) {
@@ -2106,7 +2166,7 @@ function fireWeapon(w) {
     const hits = shotRay.intersectObjects(targets, true);
     let hit = null;
     for (const h of hits) {
-      if (h.object.userData.outline) continue;
+      if (h.object.userData.outline || h.object.userData.barrel?.exploded) continue;
       hit = h;
       break;
     }
@@ -2134,6 +2194,8 @@ function fireWeapon(w) {
       sparks.burst(hit.point, w.element === 'none' ? '#ffd08a' : el.color, isCrit ? 9 : 5, {
         speedMin: 1.5, speedMax: 5, lifeMin: 0.18, lifeMax: 0.4, gravity: -8, dir: normal.clone().multiplyScalar(0.7), spread: 2.4,
       });
+    } else if (hit.object.userData.barrel) {
+      explodeBarrel(hit.object.userData.barrel);
     } else {
       sparks.burst(hit.point, '#ffd9a6', 4, { speedMin: 1, speedMax: 3.5, lifeMin: 0.15, lifeMax: 0.32, gravity: -8, dir: normal.clone().multiplyScalar(0.7), spread: 2.2 });
     }
@@ -3714,6 +3776,8 @@ function updatePlaying(dt, t) {
   if (state.mode !== 'playing') return;
   updateBolts(dt);
   if (state.mode !== 'playing') return;
+  updateBarrels();
+  if (state.mode !== 'playing') return;
   updatePickups(dt, t);
   shake = damp(shake, 0, 10, dt);
   hurtFlash = Math.max(0, hurtFlash - dt * 2.3);
@@ -4436,7 +4500,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
-  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
+  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,

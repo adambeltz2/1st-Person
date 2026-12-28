@@ -835,6 +835,9 @@ export function generateLayout(opts = {}) {
   };
 }
 
+// The red barrels blow up when shot. The other two looks are ordinary cover.
+export const isExplosiveBarrel = (barrel) => barrel.kind === 0;
+
 // ---------------------------------------------------------------------------
 // Floor texture: big flagstones, grime, cracks, bones. Cached after first use.
 // ---------------------------------------------------------------------------
@@ -1214,18 +1217,33 @@ export function buildDungeon(layout, renderer) {
 
   // --- Barrels --------------------------------------------------------------
   const barrelMats = [toonMaterial(0x7a352c), toonMaterial(0x3f5c50, { flatShading: true }), toonMaterial(0x8a6c2f, { flatShading: true })];
+  // Explosive ones wear yellow bands and a glowing cap, so they read at a glance.
+  const explosives = [];
+  const hotMat = toonMaterial(0xc4231c);
+  const bandYellow = toonMaterial(0xf0b21e);
+  const capMat = new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false });
   for (const b of layout.barrels) {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
     g.rotation.y = b.ry;
-    g.add(cylMesh(0.55, 0.6, 1.5, barrelMats[b.kind % barrelMats.length], { pos: [0, 0.75, 0], segments: 8, castShadow: true, ink: 1.05 }));
+    const hot = isExplosiveBarrel(b);
+    g.add(cylMesh(0.55, 0.6, 1.5, hot ? hotMat : barrelMats[b.kind % barrelMats.length], { pos: [0, 0.75, 0], segments: 8, castShadow: true, ink: 1.05 }));
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.07, 5, 10), crateMetal);
     rim.position.y = 1.15;
     rim.rotation.x = Math.PI / 2;
     ink(rim, 1.1);
     g.add(rim);
+    if (hot) {
+      for (const y of [0.4, 0.86]) g.add(cylMesh(0.6, 0.61, 0.16, bandYellow, { pos: [0, y, 0], segments: 18, ink: 1.03 }));
+      g.add(cylMesh(0.2, 0.24, 0.14, capMat, { pos: [0, 1.56, 0], segments: 18, ink: 1.12 }));
+    }
     group.add(g);
     registerHits(g);
+    if (hot) {
+      const barrel = { x: b.x, z: b.z, group: g, exploded: false };
+      g.traverse((o) => { if (o.isMesh && !o.userData.outline) o.userData.barrel = barrel; });
+      explosives.push(barrel);
+    }
   }
 
   // --- Braziers -------------------------------------------------------------
@@ -1427,7 +1445,7 @@ export function buildDungeon(layout, renderer) {
   }
 
   return {
-    group, hitMeshes, colliderGroups, flames, portalLight,
+    group, hitMeshes, colliderGroups, flames, portalLight, explosives,
     portalPos: { x: P.x, z: P.z },
     setPortalOpen(open) { portalOpen = !!open; },
     isPortalOpen() { return portalOpen; },
