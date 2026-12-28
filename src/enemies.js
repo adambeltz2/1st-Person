@@ -730,7 +730,7 @@ function buildModel(kind) {
 }
 
 // Parts that animateEnemy moves. Everything else is merged into its nearest one of these.
-const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core'];
+const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'preacher'];
 const templates = new Map();
 
 // Sculpting and merging is slow, so each kind is built once and then cloned.
@@ -757,7 +757,7 @@ function buildTemplate(kind) {
     return {
       index: nodes.indexOf(anchor),
       sphere,
-      parts: parts.map((p) => ({ ...p, head: model.headMeshes.has(p.mesh) })),
+      parts: parts.map((p) => ({ ...p, head: model.headMeshes.has(p.mesh), preacher: !!p.mesh.userData.preacher })),
     };
   });
   return { model, volumes };
@@ -817,10 +817,11 @@ export function createEnemyModel(kind) {
 
   const hitProxies = [];
   const hitVolumes = volumes.map(({ index, sphere, parts: sources }) => {
-    const proxies = sources.map(({ mesh: source, matrix, head }) => {
+    const proxies = sources.map(({ mesh: source, matrix, head, preacher }) => {
       const proxy = new THREE.Mesh(source.geometry, source.material);
       proxy.matrix.copy(matrix);
       proxy.userData.head = head;
+      proxy.userData.preacher = preacher;
       hitProxies.push(proxy);
       return proxy;
     });
@@ -900,18 +901,42 @@ export function animateEnemy(model, dt, time, opts = {}) {
     lean -= (opts.recoil || 0) * 0.025;
   } else if (boss) {
     // The Pulpit walks on its knuckles, so its arms stride; the Tyrant's only sway.
-    const step = Math.sin(time * strideFreq + phase) * move * (kind === 'pulpit' ? 0.3 : 0.1);
+    const type = opts.attackType;
+    const running = type === 'charge';
+    const step = running ? Math.sin(time * 15 + phase) * 0.55 : Math.sin(time * strideFreq + phase) * move * (kind === 'pulpit' ? 0.3 : 0.1);
     armLTarget -= step;
     armRTarget += step;
-    if (t !== undefined && t !== null) {
-      const c = attackCurve(t, 0.5, 0.18, 0.32);
-      // Both wind up and come down: the Pulpit with both fists, the Tyrant with the bell leading.
-      const lift = c < 0 ? c * 1.5 : -1.5 + c * 1.75;
-      armRTarget += lift;
-      armLTarget += lift * (kind === 'pulpit' ? 1 : 0.45);
-      lean += c * (c < 0 ? 0.16 : 0.26);
+    if (running) {
+      lean = 0.34;
+      if (p.legL) p.legL.rotation.x = step;
+      if (p.legR) p.legR.rotation.x = -step;
+    } else if (type === 'windup') {
+      lean = -0.16;
+    } else if (type === 'stall') {
+      lean = 0.22;
+      armLTarget += 0.35;
+      armRTarget += 0.35;
     }
-    if (p.core) p.core.scale.setScalar(1 + Math.sin(time * 6 + phase) * 0.14);
+    let swing = 0;
+    if (t !== undefined && t !== null) {
+      if (type === 'sweep') {
+        // The bell goes back, then flat across everything in front.
+        const c = attackCurve(t, 0.62, 0.16, 0.22);
+        swing = c < 0 ? -c : -c * 1.9;
+        armRTarget -= Math.abs(c) * 0.85;
+        lean += c < 0 ? -c * 0.1 : c * 0.22;
+      } else {
+        const c = attackCurve(t, 0.5, 0.18, 0.32);
+        // Both wind up and come down: the Pulpit with both fists, the Tyrant with the bell leading.
+        const lift = c < 0 ? c * 1.5 : -1.5 + c * 1.75;
+        armRTarget += lift;
+        armLTarget += lift * (kind === 'pulpit' || type === 'toll' ? 1 : 0.45);
+        lean += c * (c < 0 ? 0.16 : 0.26);
+      }
+    }
+    if (p.armR) p.armR.rotation.y = damp(p.armR.rotation.y, swing, 22, dt);
+    if (p.preacher) p.preacher.rotation.x = damp(p.preacher.rotation.x, opts.preacherDead ? 1.35 : 0, 6, dt);
+    if (p.core) p.core.scale.setScalar(opts.preacherDead ? 0.01 : 1 + Math.sin(time * 6 + phase) * 0.14);
   }
 
   if (p.armL) p.armL.rotation.x = damp(p.armL.rotation.x, armLTarget, 15, dt);

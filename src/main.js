@@ -33,6 +33,7 @@ import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createResume } from './resume.js';
 import { createCombat } from './combat.js';
+import { createBossMoves } from './bossmoves.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
 
@@ -50,6 +51,7 @@ const els = {
   hudHealthNum: $('hud-health-num'), hudHealthFill: $('hud-health-fill'), hudXpFill: $('hud-xp-fill'),
   hudWave: $('hud-wave'), hudWaveTotal: $('hud-wave-total'), hudObjective: $('hud-objective'),
   bossBar: $('boss-bar'), bossName: $('boss-name'), bossHp: $('boss-hp'), bossFill: $('boss-fill'), bossSub: $('boss-sub'),
+  bossPreacher: $('boss-preacher'), bossPreacherFill: $('boss-preacher-fill'), bossPreacherName: $('boss-preacher-name'),
   gateNote: $('gate-note'), gateSub: $('gate-sub'), minimap: $('minimap'),
   ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
@@ -504,6 +506,7 @@ function spawnEnemy(kind, x, z) {
   createEnemyBar(enemy);
   if (info.boss) {
     applyChampion(enemy, state.layout?.champion || 'plain');
+    bossMoves.setup(enemy);
     state.boss = enemy;
     els.bossName.textContent = championName(enemy.champion, enemy.kind);
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
@@ -573,6 +576,7 @@ function damageHealth(e, amount, weapon, element) {
   e.hp -= dmg;
   if (e.summonsAt?.length && e.hp > 0 && e.hp <= e.maxHp * e.summonsAt[0]) {
     e.summonsAt.shift();
+    if (e.kind === 'tyrant') e.tollPending = true;
     summonAdds(e);
   }
   return dmg;
@@ -628,26 +632,6 @@ function fireChoirBolt(e, dx, dz, dist) {
   fireEnemyBolt(origin, tmpV1, { speed: 23, radius: 0.21, damage: 9 * e.dmgMul, kind: 'normal', life: 3.2 });
   spawnTracer(origin, origin.clone().addScaledVector(tmpV1, 6), '#ffb055', { life: 0.05, opacity: 0.6 });
   sparks.burst(origin, '#ffb055', 4, { speedMin: 1, speedMax: 3, lifeMin: 0.1, lifeMax: 0.22, gravity: -2, dir: tmpV1, spread: 0.7 });
-}
-
-function fireBossFan(e, nx, nz) {
-  if (state.mode !== 'playing') return;
-  const count = e.enraged ? 9 : 7;
-  const totalSpread = e.enraged ? 1.3 : 1.05;
-  const origin = new THREE.Vector3(e.x + nx * 0.9, 2.2, e.z + nz * 0.9);
-  const baseDir = new THREE.Vector3(player.pos.x, player.pos.y + 1.15, player.pos.z).sub(origin);
-  const baseAngle = Math.atan2(baseDir.x, baseDir.z);
-  for (let i = 0; i < count; i++) {
-    const a = baseAngle + (i / (count - 1) - 0.5) * totalSpread;
-    const dir = new THREE.Vector3(Math.sin(a), -0.055 - (i % 2) * 0.02, Math.cos(a)).normalize();
-    fireEnemyBolt(origin, dir, {
-      speed: e.enraged ? 18.5 : 16.5, radius: 0.35, damage: 8.5 * e.dmgMul * (e.enraged ? 1.2 : 1), kind: 'boss', life: 4.6,
-    });
-  }
-  baseDir.normalize();
-  sparks.burst(origin, '#ff6a2a', 18, { speedMin: 2, speedMax: 6, lifeMin: 0.2, lifeMax: 0.5, gravity: -2, dir: baseDir, spread: 1.1 });
-  audio.enemyShoot();
-  shake = Math.max(shake, 0.2);
 }
 
 function updateBolts(dt) {
@@ -809,7 +793,9 @@ function applyLifesteal(w, dealt) {
 
 function applyDamage(enemy, amount, opts = {}) {
   if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
-  const dmg = Math.max(1, Math.round(amount));
+  // A dazed giant takes half again as much.
+  const dmg = Math.max(1, Math.round(amount * (enemy.charge?.phase === 'stall' ? 1.5 : 1)));
+  if (opts.preacher && enemy.preacher?.hp > 0 && !(enemy.ward > 0)) return bossMoves.hurtPreacher(enemy, dmg, opts);
   damageHealth(enemy, dmg, opts.weapon, opts.element);
   enemy.flash = 1;
   enemy.barVisibleTimer = 4.5;
@@ -1007,6 +993,8 @@ function killEnemy(enemy, opts = {}) {
   enemy.deathT = 0;
   enemy.attacking = false;
   enemy.attack = null;
+  if (enemy.warn) enemy.warn.visible = false;
+  enemy.charge = null;
   if (enemy.barEl) { enemy.barEl.remove(); enemy.barEl = null; }
   if (state.boss === enemy) {
     state.boss = null;
@@ -1155,7 +1143,8 @@ function updateEnemies(dt, t) {
     const dist = Math.hypot(dx, dz) || 0.0001;
     const nx = dx / dist, nz = dz / dist;
     let gx = nx, gz = nz;
-    e.group.rotation.y = angleLerp(e.group.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
+    const committed = e.attack?.type === 'sweep' || (e.charge && e.charge.phase !== 'windup');
+    if (!committed) e.group.rotation.y = angleLerp(e.group.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
     if (e.losTimer <= 0) {
       e.hasLOS = checkLOS(e);
       e.losTimer = 0.22 + Math.random() * 0.14;
@@ -1167,7 +1156,7 @@ function updateEnemies(dt, t) {
     }
     const slowMul = e.slowTimer > 0 ? (e.info.boss ? 0.62 : 0.45) : 1;
     let moveX = 0, moveZ = 0, moveSpeed = 0;
-    let attackT = null;
+    let attackT = null, attackType = null;
 
     if (e.kind === 'bomber') {
       if (e.lit === undefined && dist <= BOMBER_TRIGGER && e.hasLOS) e.lit = state.time + BOMBER_FUSE;
@@ -1180,6 +1169,8 @@ function updateEnemies(dt, t) {
         if (state.time >= (e.beepAt || 0)) { e.beepAt = state.time + 0.16; audio.fuse(); }
         if (state.time >= e.lit) { killEnemy(e, {}); continue; }
       }
+    } else if (e.info.boss) {
+      ({ moveX, moveZ, moveSpeed, attackT, attackType } = bossMoves.update(e, dt, { dist, nx, nz, gx, gz, slowMul }));
     } else if (e.attacking && e.attack) {
       const a = e.attack;
       a.t += dt / a.duration;
@@ -1201,8 +1192,6 @@ function updateEnemies(dt, t) {
             damagePlayer(info.damage * e.dmgMul, e.x, e.z);
             if (state.mode !== 'playing') break;
           }
-        } else if (a.type === 'fan') {
-          fireBossFan(e, nx, nz);
         }
       }
       if (e.kind === 'stalker' && a.type === 'melee' && a.t > 0.34 && a.t < 0.64) {
@@ -1238,19 +1227,6 @@ function updateEnemies(dt, t) {
       } else if (dist > 2.9) {
         moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
       }
-    } else if (e.info.boss) {
-      e.strafeTimer -= dt;
-      if (e.strafeTimer <= 0) { e.strafeTimer = randRange(1.5, 2.8); e.strafeDir = Math.random() < 0.5 ? -1 : 1; }
-      if (e.attackCooldown <= 0 && dist <= 4.9) {
-        startEnemyAttack(e, 'slam', 1.0, 0.64, 6.2, 2.0 + Math.random() * 0.3);
-      } else if (e.attackCooldown <= 0 && e.hasLOS && dist <= 32 && dist > 3.6) {
-        startEnemyAttack(e, 'fan', 1.05, 0.6, 0, 2.5 + Math.random() * 0.45);
-      }
-      if (!e.attacking) {
-        if (!e.hasLOS || dist > 15) { moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul; }
-        else if (dist < 7) { moveX = -nx * 0.9 - nz * e.strafeDir * 0.5; moveZ = -nz * 0.9 + nx * e.strafeDir * 0.5; moveSpeed = e.speed * slowMul * 0.8; }
-        else { moveX = -nz * e.strafeDir; moveZ = nx * e.strafeDir; moveSpeed = e.speed * slowMul * 0.55; }
-      }
     }
 
     // Choir gunners fire short bursts while they move.
@@ -1281,7 +1257,7 @@ function updateEnemies(dt, t) {
     } else {
       e.moveAmt = damp(e.moveAmt, 0, 10, dt);
     }
-    animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined });
+    animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0 });
     e.group.position.set(e.x, 0, e.z);
   }
   for (let i = enemies.length - 1; i >= 0; i--) {
@@ -1546,7 +1522,7 @@ function fireWeapon(w) {
       if (isCrit) { dmg *= w.stats.crit; anyCrit = true; }
       if (enemy.status.corrode.time > 0) dmg *= 1.25;
       dmg = Math.max(1, Math.round(dmg));
-      const res = applyDamage(enemy, dmg, { isCrit, isHead, element: w.element, weapon: w, hitPoint: hit.point, normal });
+      const res = applyDamage(enemy, dmg, { isCrit, isHead, preacher: !!hit.object.userData.preacher, element: w.element, weapon: w, hitPoint: hit.point, normal });
       if (res.killed) anyKill = true;
       if (res.killed && isHead && player.gearMods.effects.headreload && !w.infinite) {
         w.mag = w.stats.mag;
@@ -3202,6 +3178,7 @@ function updateHudDynamic(dt) {
     els.bossBar.classList.remove('hidden');
     els.bossHp.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
     els.bossFill.style.width = `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`;
+    bossMoves.drawBar(boss);
     els.bossFill.classList.toggle('enraged', !!boss.enraged);
     els.bossSub.textContent = boss.ward > 0 ? `WARD ${Math.ceil(boss.ward)} · SHOCK BREAKS IT FASTER`
       : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
@@ -3543,6 +3520,11 @@ const {
   MELEE_SWING, igniteBarrels, detonate, explodeBarrel, clearBombs, wallBetween, updateBarrels, updateBombs, meleeStrike, throwBomb, bombs,
 } = createCombat({
   resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene,
+});
+
+const bossMoves = createBossMoves({
+  state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,
+  showBanner, addShake, applyLifesteal, spawnFloater,
 });
 
 const {
