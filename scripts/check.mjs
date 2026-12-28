@@ -8,6 +8,8 @@ import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { refreshDot } from '../src/status.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
+import * as THREE from 'three';
+import { mergeStatic } from '../src/merge.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -182,6 +184,36 @@ check('a stronger effect takes over', dot.weapon === weakGun && dot.dps === 50);
 dot.time = 0;
 refreshDot(dot, 5, strongGun, 3.2);
 check('an ended effect starts fresh', dot.weapon === strongGun && dot.dps === 5);
+
+const makeParts = (...materials) => {
+  const group = new THREE.Group();
+  materials.forEach((mat, i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    m.position.y = i;
+    group.add(m);
+  });
+  return group;
+};
+{
+  const group = makeParts(new THREE.MeshBasicMaterial({ color: 0x804020 }), new THREE.MeshBasicMaterial({ color: 0x804020 }));
+  const res = mergeStatic(group);
+  check('same-material parts merge', group.children.length === 1 && res[0].parts.length === 2);
+}
+{
+  const group = makeParts(
+    new THREE.MeshBasicMaterial({ color: 0x804020 }),
+    new THREE.MeshBasicMaterial({ color: 0x804020, transparent: true, opacity: 0.4 }),
+    new THREE.MeshBasicMaterial({ color: 0x804020, blending: THREE.AdditiveBlending }),
+  );
+  mergeStatic(group);
+  check('parts with different opacity or blending stay apart', group.children.length === 3);
+}
+{
+  const group = makeParts(new THREE.MeshBasicMaterial({ color: 0x804020 }), new THREE.MeshBasicMaterial({ color: 0x804020, map: new THREE.Texture() }));
+  const textured = group.children[1];
+  mergeStatic(group);
+  check('a textured part is not merged and keeps its UVs', group.children.length === 2 && textured.parent === group && !!textured.geometry.attributes.uv);
+}
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
