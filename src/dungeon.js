@@ -625,6 +625,8 @@ export function generateLayout(opts = {}) {
     const huskChance = depth >= 3 ? 0.14 + Math.min(0.08, depth * 0.004) : 0;
     if (roll < huskChance) return 'husk';
     if (roll < huskChance + 0.44) return 'choirman';
+    // Powder Penitents come out of the Stalker share from BOMBER_DEPTH down.
+    if (depth >= BOMBER_DEPTH && roll > 0.88) return 'bomber';
     return 'stalker';
   };
 
@@ -834,6 +836,8 @@ export function generateLayout(opts = {}) {
     floorAt, cellOf, updateFlow, flowDir, flow, index: idx,
   };
 }
+
+export const BOMBER_DEPTH = 4;
 
 // The red barrels blow up when shot. The other two looks are ordinary cover.
 export const isExplosiveBarrel = (barrel) => barrel.kind === 0;

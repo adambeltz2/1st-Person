@@ -238,7 +238,13 @@ export class AudioEngine {
     this.tone({ freq: 180, endFreq: 40, type: 'sawtooth', dur: 0.3, gain: 0.16 });
   }
 
-  swing() {
+  // The beep of a lit keg.
+  fuse() {
+    this.tone({ freq: 1900, endFreq: 1500, type: 'square', dur: 0.06, gain: 0.07 });
+  }
+
+  // The player's own strike or throw.
+  strike() {
     this.noise({ dur: 0.18, gain: 0.22, type: 'bandpass', freq: 500, endFreq: 2400, q: 1.1 });
   }
 
