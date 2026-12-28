@@ -111,6 +111,7 @@
             <span><kbd>R</kbd> Reload</span>
             <span><kbd>E</kbd> Loot</span>
             <span><kbd>V</kbd> Strike</span>
+            <span><kbd>G</kbd> Bomb</span>
             <span><kbd>TAB</kbd> Arsenal</span>
             <span><kbd>M</kbd> Mute</span>
           </div>
@@ -121,10 +122,11 @@
             <span><kbd>LT</kbd> Sprint</span>
             <span><kbd>R3</kbd> Sights</span>
             <span><kbd>LB</kbd> Strike</span>
+            <span><kbd>RB</kbd> Bomb</span>
             <span><kbd>A</kbd> Jump</span>
             <span><kbd>B</kbd> Loot</span>
             <span><kbd>X</kbd> Reload</span>
-            <span><kbd>Y / RB</kbd> Swap gun</span>
+            <span><kbd>Y</kbd> Swap gun</span>
             <span><kbd>VIEW</kbd> Arsenal</span>
             <span><kbd>START</kbd> Pause</span>
           </div>
@@ -133,6 +135,7 @@
         <div class="hud-bottom-right">
           <div class="weapon-panel" id="weapon-panel"></div>
           <div class="weapon-slots" id="weapon-slots"></div>
+          <div class="bomb-status ready" id="bomb-status">BOMB READY</div>
         </div>
 
         <div id="mute-indicator" class="mute-indicator hidden">SOUND OFF</div>
@@ -188,6 +191,7 @@
             <span><kbd>LMB</kbd> Shoot</span>
             <span><kbd>RMB</kbd> Aim sights</span>
             <span><kbd>V</kbd> Strike</span>
+            <span><kbd>G</kbd> Bomb</span>
             <span><kbd>R</kbd> Reload</span>
             <span><kbd>1–4</kbd> Swap gun</span>
             <span><kbd>E</kbd> Pick up</span>
@@ -253,6 +257,7 @@
               <div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>
               <div><kbd>R</kbd><span>Reload</span></div>
               <div><kbd>V</kbd><span>Melee strike</span></div>
+              <div><kbd>G</kbd><span>Throw a bomb</span></div>
               <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
               <div><kbd>E</kbd><span>Take loot</span></div>
               <div><kbd>SHIFT</kbd><span>Sprint</span></div>
@@ -268,9 +273,10 @@
               <div><kbd>A / B</kbd><span>Jump / take loot</span></div>
               <div><kbd>R3</kbd><span>Sights on or off</span></div>
               <div><kbd>X</kbd><span>Reload</span></div>
-              <div><kbd>Y / RB</kbd><span>Next gun</span></div>
+              <div><kbd>Y</kbd><span>Next gun</span></div>
               <div><kbd>D-PAD</kbd><span>Previous / next gun</span></div>
               <div><kbd>LB</kbd><span>Melee strike</span></div>
+              <div><kbd>RB</kbd><span>Throw a bomb</span></div>
               <div><kbd>VIEW</kbd><span>Field arsenal</span></div>
               <div><kbd>START</kbd><span>Pause</span></div>
               <div><kbd>D-PAD / LS</kbd><span>Move in menus</span></div>
@@ -391,6 +397,8 @@
               <p>Every run has a seed. Type the same seed to play the same floors, enemies and champions. Loot still differs. The <b>Daily Pit</b> gives everyone one seed per day (UTC) and keeps your best depth on this device.</p>
               <h3>AIMING</h3>
               <p>Hold the right mouse button, or press the right stick, to look down your sights. You see closer and shoot straighter, but walk slower and cannot sprint. A sniper gets a scope.</p>
+              <h3>BOMBS</h3>
+              <p>Press <kbd>G</kbd> or the right bumper to throw a bomb. It blows up when it hits an enemy, or a moment after it lands. The blast hurts you too, and sets off red barrels. A new one is ready after 9 seconds. Gear does not change it.</p>
               <h3>MELEE</h3>
               <p>Press <kbd>V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and the Herald does not. You can strike again after a moment.</p>
               <h3>RED BARRELS</h3>
@@ -428,6 +436,7 @@
                 <div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>
                 <div><kbd>R</kbd><span>Reload</span></div>
                 <div><kbd>V</kbd><span>Melee strike</span></div>
+                <div><kbd>G</kbd><span>Throw a bomb</span></div>
                 <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
                 <div><kbd>E</kbd><span>Take loot</span></div>
                 <div><kbd>SHIFT</kbd><span>Sprint</span></div>
@@ -446,9 +455,10 @@
                 <div><kbd>B</kbd><span>Take loot / go back</span></div>
                 <div><kbd>R3</kbd><span>Sights on or off</span></div>
                 <div><kbd>X</kbd><span>Reload</span></div>
-                <div><kbd>Y / RB</kbd><span>Next gun</span></div>
+                <div><kbd>Y</kbd><span>Next gun</span></div>
                 <div><kbd>D-PAD</kbd><span>Previous / next gun</span></div>
                 <div><kbd>LB</kbd><span>Melee strike</span></div>
+                <div><kbd>RB</kbd><span>Throw a bomb</span></div>
                 <div><kbd>VIEW</kbd><span>Field arsenal</span></div>
                 <div><kbd>START</kbd><span>Pause / resume</span></div>
                 <div><kbd>D-PAD / LEFT STICK</kbd><span>Move in menus · scroll the manual</span></div>
