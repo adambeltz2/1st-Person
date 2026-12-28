@@ -24,6 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A click on the game view tries to capture the mouse again when the browser refused an earlier request. If capture stays blocked, the fallback aim mode still works.
 - The Field Manual now scrolls with the arrow keys, Page Up/Down and Space, and with a controller's stick or D-pad. Space no longer closes it by accident, and reopening starts at the top.
 
+### Documentation
+
+- `docs/ASH-CLOCK.md` has up-to-date verification notes. The checks and browser runs added since 1.1.0 are listed, and the clock sound cues are in the not-yet-checked list where they belong.
+
 ## [1.4.3] - 2026-12-28
 
 ### Documentation
