@@ -98,6 +98,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | HUD messages and readouts | `src/hud.js` |
 | Particles and tracers | `src/effects.js` |
 | Minimap | `src/minimap.js` |
+| Melee, bomb and barrels | `src/combat.js` |
 | Keys, mouse, controller and pointer lock | `src/input.js`, `src/gamepad.js` |
 | HUD, menus, manual copy | `index.html`, `src/style.css` |
 | Cloud saves | `src/cloud.js`, `firestore.rules`, `docs/CLOUD-SAVES.md` |
