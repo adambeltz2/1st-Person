@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Two new champions replace the Herald of Ash: the Bell Tyrant at depth 5 and The Pulpit at depth 10, taking turns after that (#122).
 
+## [1.6.0] - 2026-12-28
+
 ### Added
 
 - Continue a run after closing or reloading the page. It restarts from the floor you were on, or the prep room. The Daily Pit cannot be continued (#95).
