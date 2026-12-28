@@ -4,8 +4,8 @@ import './crash.css';
 
 const MESSAGES = {
   boot: ['THE GAME COULD NOT START', 'Your browser may not support 3D graphics. Reload the page, or try another browser.'],
-  error: ['THE GAME STOPPED', 'Something went wrong. Reload the page to play again. Your records are saved, but this run is lost.'],
-  graphics: ['THE GRAPHICS STOPPED', 'Wait a moment for them to come back. If they do not, reload the page. Reloading ends this run.'],
+  error: ['THE GAME STOPPED', 'Something went wrong. Reload the page to play again. Your records are saved, and a normal run restarts from its floor.'],
+  graphics: ['THE GRAPHICS STOPPED', 'Wait a moment for them to come back. If they do not, reload the page. Reloading restarts this floor. A Daily Pit run ends.'],
 };
 const FAILED_FRAMES = 30; // one bad frame is not a broken game; this many in a row is
 

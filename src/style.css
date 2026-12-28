@@ -3590,3 +3590,7 @@ body.no-grain .fx-grain {
     scroll-behavior: auto !important;
   }
 }
+
+/* With a saved run, "Enter the Pit" steps back to the outline style: keep its words light. */
+.btn-hero.btn-ghost .btn-hero-main,
+.btn-hero.btn-ghost .btn-hero-top { color: var(--bone); }

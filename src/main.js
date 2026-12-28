@@ -12,7 +12,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
-import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
+import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
@@ -30,6 +30,7 @@ import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
+import { createResume } from './resume.js';
 import { createCombat } from './combat.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
@@ -58,7 +59,7 @@ const els = {
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
-  menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
+  menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
@@ -1775,10 +1776,12 @@ function saveRecord() {
 // Add whatever this run has not yet counted toward the lifetime totals.
 function bankRunTotals() {
   const run = state.run;
-  record.totalKills += run.kills - (run.bankedKills || 0);
-  record.legendaries += run.legendaryFound - (run.bankedLegendaries || 0);
-  run.bankedKills = run.kills;
-  run.bankedLegendaries = run.legendaryFound;
+  // A resumed floor replays kills that were banked when the tab closed, so never count back.
+  const kills = run.bankedKills || 0, legendaries = run.bankedLegendaries || 0;
+  record.totalKills += Math.max(0, run.kills - kills);
+  record.legendaries += Math.max(0, run.legendaryFound - legendaries);
+  run.bankedKills = Math.max(kills, run.kills);
+  run.bankedLegendaries = Math.max(legendaries, run.legendaryFound);
 }
 
 // A closed tab must not lose the run. The run can still go on if the page comes back.
@@ -1788,6 +1791,7 @@ function saveOnLeave() {
   record.bestWave = Math.max(record.bestWave, state.wave);
   saveDailyResult();
   saveRecord();
+  resume.saveOnLeave();
 }
 
 // The Daily Pit keeps the best run for each day; it syncs with the cloud save too.
@@ -1808,6 +1812,7 @@ function commitRunRecord(final = true) {
     if (state.runRecorded || !state.run.startedAt) return;
     state.runRecorded = true;
     bankRunTotals();
+    resume.clear();
   }
   record.bestWave = Math.max(record.bestWave, state.wave);
   saveDailyResult();
@@ -2481,6 +2486,7 @@ function beginFloor(n, seed) {
   audio.waveStart();
   updateVitalsHud();
   updateHudDynamic(0);
+  resume.save();
 }
 
 // --- Prep room ---------------------------------------------------------------
@@ -2535,6 +2541,7 @@ function enterPrep() {
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
+  resume.save();
   showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Try your guns, then take the gate down.', 3000, false);
 }
 
@@ -2994,7 +3001,8 @@ function applySeedLink() {
 
 function startGame(opts = {}) {
   audio.init();
-  state.seed = chooseSeed(!!opts.daily);
+  const saved = opts.saved || null;
+  state.seed = saved ? saved.seed : chooseSeed(!!opts.daily);
   document.activeElement?.blur();
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
@@ -3007,6 +3015,7 @@ function startGame(opts = {}) {
   els.loading.classList.add('hidden');
   els.hud.classList.remove('hidden');
   resetRun();
+  if (saved) resume.restore(saved);
   syncSettingsUI(false);
   requestLock();
 }
@@ -3063,6 +3072,7 @@ function quitToTitle() {
   refreshDailyUI();
   els.seedInput.placeholder = state.seed.label ? `LAST: ${state.seed.label}` : 'SEED (OPTIONAL)';
   ensurePadFocus();
+  resume.refreshButton();
 }
 
 // ---------------------------------------------------------------------------
@@ -3290,6 +3300,7 @@ function registerEvents() {
   for (const button of document.querySelectorAll('.btn-summary')) button.addEventListener('click', () => copySummary(button));
   for (const button of document.querySelectorAll('.btn-seed-link')) button.addEventListener('click', () => copySeedLink(button));
   els.seedInput.addEventListener('input', () => els.seedLinkNote.classList.add('hidden'));
+  els.btnContinue.addEventListener('click', () => { const saved = resume.read(); if (saved) startGame({ saved }); });
   els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
@@ -3396,6 +3407,18 @@ const {
   els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
 });
 
+const resume = createResume({
+  els, state, player, pickups, readStorage, writeStorage, removeStorage, claimItemId,
+  refreshGearMods, equipWeapon, beginFloor, enterPrep, clearFloorEntities,
+  spawnWeaponPickup: (...args) => spawnWeaponPickup(...args), spawnGearPickup: (...args) => spawnGearPickup(...args),
+  updateVitalsHud: () => updateVitalsHud(), updateCreditsHud: () => updateCreditsHud(), updateKillsHud: () => updateKillsHud(), showToast: (...args) => showToast(...args),
+});
+// Enter on the title screen carries on a saved run, so one key press cannot replace it.
+function enterFromTitle() {
+  const saved = els.seedInput.value.trim() ? null : resume.read(); // a typed seed asks for a new run
+  startGame(saved ? { saved } : {});
+}
+
 // The input module is created last; these two reach it through small wrappers.
 const {
   spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
@@ -3418,7 +3441,7 @@ const {
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame: enterFromTitle,
 });
 
 // ---------------------------------------------------------------------------
@@ -3492,6 +3515,7 @@ function boot() {
   refreshMenuLootCards();
   refreshRecordUI();
   refreshDailyUI();
+  resume.refreshButton();
   syncSettingsUI(false);
   showTouchNote();
   registerEvents();
