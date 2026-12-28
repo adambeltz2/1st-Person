@@ -47,7 +47,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
 | `tools/model-gallery.html` | Dev-only page (not in the build) that stages the enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=tyrant`, `&view=front`. |
 | `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, Ash Clock cues and ambience. Master volume, with separate music, effects and ambience levels under it. |
-| `src/music.js` | The generated techno soundtrack and its moods (calm, explore, fight, boss). |
+| `src/music.js` | The generated industrial metal soundtrack and its moods (calm, explore, fight, boss). |
 | `src/reload.js` | Reload animation for each gun type, and the cue times its sounds follow. |
 | `src/cloud.js` | `cloudReady`, save normalization and merge, Firebase lazy init, Google sign-in, transactional sync, status callbacks. |
 | `src/style.css` | All styling. Sections are grouped by screen; the Ash Clock, gear row and sealed screen blocks are at the end. |

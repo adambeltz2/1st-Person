@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
-- A techno soundtrack that builds in fights and for champions, with its own volume slider, and distant sounds in the pit (#129, #99).
+- An industrial metal soundtrack that builds in fights and for champions, with its own volume slider, and distant sounds in the pit (#129, #99).
 
 ### Changed
 
