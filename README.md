@@ -46,8 +46,8 @@ npm run dev -- --port 3000 --strictPort
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Herald of Ash. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
-- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walk up to gear and press `E` to wear it; the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
-- **Loot.** Enemies drop guns and gear. You carry four guns; press `E` near a drop to take or swap it. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
+- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
+- **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
 - **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits.
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
 - **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, and effects and ambience volume.
@@ -61,7 +61,7 @@ npm run dev -- --port 3000 --strictPort
 | `LMB` | Shoot |
 | `R` | Reload |
 | `1–4` / wheel | Swap gun |
-| `E` | Take a gun or wear gear |
+| `E` | Swap a gun or gear, open the bench or market |
 | `SHIFT` | Sprint |
 | `SPACE` | Jump |
 | `TAB` | Field arsenal (loadout) |
