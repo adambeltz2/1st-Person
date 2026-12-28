@@ -1,0 +1,89 @@
+// The corner map: explored rooms, the gate, awake enemies and you.
+import { GRID, ORIGIN, CELL } from './dungeon.js';
+
+export function createMinimap({
+  els, state, enemies, player,
+}) {
+  // ---------------------------------------------------------------------------
+  // Minimap
+  // ---------------------------------------------------------------------------
+  let mapAccum = 0;
+
+  function drawMinimap(dt) {
+    const canvas = els.minimap;
+    const layout = state.layout;
+    if (!canvas || !layout) return;
+    mapAccum -= dt;
+    if (mapAccum > 0) return;
+    mapAccum = 0.06;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const pad = 8;
+    const s = Math.min((W - pad * 2) / GRID, (H - pad * 2) / GRID);
+    const ox = (W - GRID * s) / 2, oz = (H - GRID * s) / 2;
+    const mx = (wx) => ox + ((wx - ORIGIN) / CELL) * s;
+    const mz = (wz) => oz + ((wz - ORIGIN) / CELL) * s;
+
+    // Explored rooms and corridors.
+    for (let z = 0; z < GRID; z++) {
+      for (let x = 0; x < GRID; x++) {
+        const key = layout.index(x, z);
+        if (!state.discovered.has(key)) continue;
+        ctx.fillStyle = layout.roomAt[key] >= 0 ? '#5b4552' : '#3c2e39';
+        ctx.fillRect(ox + x * s, oz + z * s, s + 0.5, s + 0.5);
+      }
+    }
+    // Room outlines for explored rooms.
+    ctx.lineWidth = 1;
+    for (const r of layout.rooms) {
+      let seen = false, total = 0;
+      for (let z = r.z; z < r.z + r.h; z++) {
+        for (let x = r.x; x < r.x + r.w; x++) { total++; if (state.discovered.has(layout.index(x, z))) seen = true; }
+      }
+      if (!seen || r.isArena) continue;
+      ctx.strokeStyle = 'rgba(225, 190, 150, 0.4)';
+      ctx.strokeRect(ox + r.x * s + 0.5, oz + r.z * s + 0.5, r.w * s - 1, r.h * s - 1);
+    }
+
+    // Rune gate marker.
+    const portal = layout.portal;
+    const px = mx(portal.x), pz = mz(portal.z);
+    ctx.save();
+    ctx.translate(px, pz);
+    ctx.rotate(Math.PI / 4);
+    const ps = state.gateOpen ? 3.2 + Math.sin(state.time * 6) * 0.8 : 2.6;
+    ctx.fillStyle = state.gateOpen ? '#ffc24a' : '#82443a';
+    ctx.fillRect(-ps, -ps, ps * 2, ps * 2);
+    ctx.strokeStyle = '#120b10';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-ps, -ps, ps * 2, ps * 2);
+    ctx.restore();
+
+    // Awake enemies.
+    for (const e of enemies) {
+      if (e.dead) continue;
+      ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
+      ctx.beginPath();
+      ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player arrow.
+    const ax = mx(player.pos.x), az = mz(player.pos.z);
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    const sx = -fz, sz = fx;
+    ctx.beginPath();
+    ctx.moveTo(ax + fx * 6, az + fz * 6);
+    ctx.lineTo(ax - fx * 3 + sx * 3.4, az - fz * 3 + sz * 3.4);
+    ctx.lineTo(ax - fx * 3 - sx * 3.4, az - fz * 3 - sz * 3.4);
+    ctx.closePath();
+    ctx.fillStyle = '#ffe7b8';
+    ctx.fill();
+    ctx.strokeStyle = '#120b10';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  return { drawMinimap };
+}

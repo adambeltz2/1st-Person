@@ -24,6 +24,9 @@ import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
+import { createEffects } from './effects.js';
+import { createMinimap } from './minimap.js';
+import { createHud } from './hud.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -225,15 +228,11 @@ const input = {
 const enemies = [];
 const pickups = [];
 const bolts = [];
-const tracers = [];
 let nextEnemyId = 1;
 let nextPickupId = 1;
 let shake = 0;
 let hurtFlash = 0;
 let lockTimer = null;
-let bannerTimeout = null;
-let toastTimeout = null;
-let hitmarkTimeout = null;
 let muteTimeout = null;
 let lastEnemyShotSound = 0;
 
@@ -266,159 +265,8 @@ function disposeTree(root) {
   root.traverse((obj) => { if (obj.isMesh && !obj.geometry.userData.shared) obj.geometry.dispose(); });
 }
 
-// ---------------------------------------------------------------------------
-// Pooled particles
-// ---------------------------------------------------------------------------
-class ParticlePool {
-  constructor(sceneRef, max, material) {
-    this.max = max;
-    this.cursor = 0;
-    this.pos = new Float32Array(max * 3);
-    this.col = new Float32Array(max * 3);
-    for (let i = 0; i < max; i++) {
-      this.pos[i * 3 + 1] = -999;
-      this.col[i * 3] = 0;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
-    this.points = new THREE.Points(geo, material);
-    this.points.frustumCulled = false;
-    this.points.renderOrder = 4;
-    sceneRef.add(this.points);
-    this.data = Array.from({ length: max }, () => ({
-      life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, r: 1, gc: 1, b: 1,
-    }));
-  }
-  spawn(x, y, z, opts) {
-    const i = this.cursor;
-    this.cursor = (this.cursor + 1) % this.max;
-    const d = this.data[i];
-    d.life = d.maxLife = opts.life;
-    d.vx = opts.vx; d.vy = opts.vy; d.vz = opts.vz;
-    d.g = opts.g ?? -9; d.drag = opts.drag ?? 0.6;
-    d.r = opts.r; d.gc = opts.g; d.b = opts.b;
-    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
-    this.col[i * 3] = d.r; this.col[i * 3 + 1] = d.gc; this.col[i * 3 + 2] = d.b;
-  }
-  burst(origin, hex, count, opts = {}) {
-    const c = new THREE.Color(hex);
-    const speedMin = opts.speedMin ?? 1.5;
-    const speedMax = opts.speedMax ?? 5;
-    const lifeMin = opts.lifeMin ?? 0.25;
-    const lifeMax = opts.lifeMax ?? 0.55;
-    const spread = opts.spread ?? 1;
-    for (let i = 0; i < count; i++) {
-      const speed = randRange(speedMin, speedMax);
-      let vx, vy, vz;
-      if (opts.dir) {
-        vx = opts.dir.x * speed + (Math.random() - 0.5) * spread * speed;
-        vy = opts.dir.y * speed + (Math.random() - 0.25) * spread * speed + (opts.up ?? 0);
-        vz = opts.dir.z * speed + (Math.random() - 0.5) * spread * speed;
-      } else {
-        const theta = Math.random() * Math.PI * 2;
-        const z = Math.random() * 2 - 1;
-        const rr = Math.sqrt(1 - z * z);
-        vx = rr * Math.cos(theta) * speed;
-        vy = Math.abs(rr * Math.sin(theta)) * speed * (opts.upBias ?? 0.6) + (opts.up ?? speed * 0.25);
-        vz = rr * Math.sin(theta) * speed;
-      }
-      const shade = 0.75 + Math.random() * 0.5;
-      this.spawn(origin.x + randRange(-0.08, 0.08), origin.y + randRange(-0.06, 0.06), origin.z + randRange(-0.08, 0.08), {
-        life: randRange(lifeMin, lifeMax), vx, vy, vz, g: opts.gravity ?? -8, drag: opts.drag ?? 0.8,
-        r: c.r * shade, g: c.g * shade, b: c.b * shade,
-      });
-    }
-  }
-  update(dt) {
-    const p = this.pos, c = this.col;
-    for (let i = 0; i < this.max; i++) {
-      const d = this.data[i];
-      if (d.life <= 0) continue;
-      d.life -= dt;
-      if (d.life <= 0) {
-        p[i * 3 + 1] = -999;
-        c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = 0;
-        continue;
-      }
-      const drag = Math.max(0, 1 - d.drag * dt);
-      d.vx *= drag; d.vz *= drag; d.vy = d.vy * drag + d.g * dt;
-      p[i * 3] += d.vx * dt; p[i * 3 + 1] += d.vy * dt; p[i * 3 + 2] += d.vz * dt;
-      if (p[i * 3 + 1] < 0.03 && d.g < 0) { p[i * 3 + 1] = 0.03; d.vy *= -0.35; d.vx *= 0.5; d.vz *= 0.5; }
-      const fade = clamp(d.life / d.maxLife, 0, 1);
-      c[i * 3] = d.r * fade; c[i * 3 + 1] = d.gc * fade; c[i * 3 + 2] = d.b * fade;
-    }
-    this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.geometry.attributes.color.needsUpdate = true;
-  }
-  reset() {
-    for (let i = 0; i < this.max; i++) {
-      this.data[i].life = 0;
-      this.pos[i * 3 + 1] = -999;
-      this.col[i * 3] = this.col[i * 3 + 1] = this.col[i * 3 + 2] = 0;
-    }
-    this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.geometry.attributes.color.needsUpdate = true;
-  }
-}
 
-const sparks = new ParticlePool(scene, 520, new THREE.PointsMaterial({
-  map: sparkTex, size: 0.17, vertexColors: true, transparent: true, opacity: 1, depthWrite: false,
-  blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false,
-}));
-const dust = new ParticlePool(scene, 360, new THREE.PointsMaterial({
-  map: glowTex, size: 0.62, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false,
-  blending: THREE.NormalBlending, sizeAttenuation: true, fog: false,
-}));
 
-// Hitscan streaks and lightning arcs.
-function spawnTracer(start, end, hex, opts = {}) {
-  const life = opts.life ?? 0.055;
-  const points = [];
-  if (opts.jagged && start.distanceTo(end) > 1.2) {
-    const segs = 5;
-    for (let i = 0; i <= segs; i++) {
-      const p = new THREE.Vector3().lerpVectors(start, end, i / segs);
-      if (i > 0 && i < segs) {
-        p.x += randRange(-0.45, 0.45);
-        p.y += randRange(-0.35, 0.35);
-        p.z += randRange(-0.45, 0.45);
-      }
-      points.push(p);
-    }
-  } else {
-    points.push(start.clone(), end.clone());
-  }
-  const geo = new THREE.BufferGeometry().setFromPoints(points);
-  const opacity = opts.opacity ?? 0.85;
-  const mat = new THREE.LineBasicMaterial({ color: hex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const line = new THREE.Line(geo, mat);
-  line.frustumCulled = false;
-  scene.add(line);
-  tracers.push({ line, life, maxLife: life, opacity });
-}
-function updateTracers(dt) {
-  for (let i = tracers.length - 1; i >= 0; i--) {
-    const t = tracers[i];
-    t.life -= dt;
-    if (t.life <= 0) {
-      scene.remove(t.line);
-      t.line.geometry.dispose();
-      t.line.material.dispose();
-      tracers.splice(i, 1);
-    } else {
-      t.line.material.opacity = t.opacity * (t.life / t.maxLife);
-    }
-  }
-}
-function clearTracers() {
-  for (const t of tracers) {
-    scene.remove(t.line);
-    t.line.geometry.dispose();
-    t.line.material.dispose();
-  }
-  tracers.length = 0;
-}
 
 // ---------------------------------------------------------------------------
 // First-person viewmodel
@@ -527,148 +375,11 @@ function updateViewmodel(dt, t) {
   if (w && w.type === 'sniper' && reloadArc > 0) vm.model.position.z -= reloadArc * 0.04;
 }
 
-// ---------------------------------------------------------------------------
-// HUD helpers: banners, toasts, floaters, loot feed, hit markers
-// ---------------------------------------------------------------------------
-function showBanner(kicker, title, sub, duration = 2600, isBoss = false) {
-  els.waveBanner.innerHTML = `<div class="wb-kicker">${kicker}</div><div class="wb-title">${title}</div><div class="wb-sub">${sub || ''}</div>`;
-  els.waveBanner.classList.toggle('boss', !!isBoss);
-  els.waveBanner.classList.add('show');
-  clearTimeout(bannerTimeout);
-  bannerTimeout = setTimeout(() => els.waveBanner.classList.remove('show'), duration);
-}
-function showToast(text, duration = 1900) {
-  els.toast.textContent = text;
-  els.toast.classList.add('show');
-  clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => els.toast.classList.remove('show'), duration);
-}
-function spawnFloater(worldPos, text, className = '') {
-  tmpV2.copy(worldPos).project(camera);
-  if (tmpV2.z > 1 || tmpV2.z < -1 || Math.abs(tmpV2.x) > 1.15 || Math.abs(tmpV2.y) > 1.25) return;
-  const x = (tmpV2.x * 0.5 + 0.5) * window.innerWidth + randRange(-16, 16);
-  const y = (-tmpV2.y * 0.5 + 0.5) * window.innerHeight + randRange(-6, 6);
-  const el = document.createElement('div');
-  el.className = `floater ${className}`;
-  el.textContent = text;
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  els.floaters.appendChild(el);
-  setTimeout(() => el.remove(), 900);
-}
-function spawnFloaterAtPlayer(text, className = '') {
-  const p = new THREE.Vector3(player.pos.x - Math.sin(player.yaw) * 2.2, player.pos.y + 1.3, player.pos.z - Math.cos(player.yaw) * 2.2);
-  spawnFloater(p, text, className);
-}
-function triggerHitmarker(kill = false, crit = false) {
-  els.crosshair.classList.remove('hit', 'crit', 'kill');
-  void els.crosshair.offsetWidth;
-  els.crosshair.classList.add('hit');
-  if (crit) els.crosshair.classList.add('crit');
-  if (kill) els.crosshair.classList.add('kill');
-  clearTimeout(hitmarkTimeout);
-  hitmarkTimeout = setTimeout(() => els.crosshair.classList.remove('hit', 'crit', 'kill'), kill ? 230 : crit ? 170 : 120);
-}
-function addLootFeed(w) {
-  const rc = rarityOf(w);
-  const row = document.createElement('div');
-  row.className = `feed-item ${w.rarity === 'legendary' ? 'legendary' : ''}`;
-  row.style.setProperty('--rc', rc.color);
-  row.innerHTML = `<span class="feed-rarity">${rc.label}</span><span class="feed-name">${w.name} · ${w.typeName} · Lv ${w.level}</span>`;
-  els.lootFeed.prepend(row);
-  while (els.lootFeed.children.length > 5) els.lootFeed.lastElementChild.remove();
-  setTimeout(() => { row.classList.add('leaving'); setTimeout(() => row.remove(), 420); }, 6000);
-}
 
-function updateVitalsHud() {
-  els.hudLevel.textContent = player.level;
-  els.hudShieldNum.textContent = player.maxShield > 0 ? `${Math.ceil(player.shield)} / ${player.maxShield}` : '— / —';
-  els.hudShieldFill.style.width = player.maxShield > 0 ? `${clamp((player.shield / player.maxShield) * 100, 0, 100)}%` : '0%';
-  els.hudHealthNum.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
-  const hpPct = clamp((player.hp / player.maxHp) * 100, 0, 100);
-  els.hudHealthFill.style.width = `${hpPct}%`;
-  els.hudHealthFill.classList.toggle('low', hpPct < 30);
-  els.hudXpFill.style.width = `${clamp((player.xp / player.xpNext) * 100, 0, 100)}%`;
-}
 
-function updateCreditsHud() {
-  els.hudCredits.textContent = state.credits;
-}
-function updateKillsHud() {
-  els.hudKills.textContent = state.run.kills;
-}
 
-function updateHudWeapons() {
-  const w = activeWeapon();
-  if (w) {
-    const rc = rarityOf(w);
-    const el = elementOf(w);
-    els.weaponPanel.style.setProperty('--rc', rc.color);
-    els.weaponPanel.style.setProperty('--ec', el.color);
-    const low = !w.infinite && w.mag <= Math.max(1, Math.ceil(w.stats.mag * 0.25));
-    const nameLen = w.name.length;
-    const nameSize = nameLen > 25 ? 14 : nameLen > 21 ? 16 : nameLen > 17 ? 19 : nameLen > 13 ? 22 : 25;
-    els.weaponPanel.innerHTML = `
-      <div class="wp-top"><span class="wp-rarity">${rc.label} · ${w.element === 'none' ? 'KINETIC' : el.label.toUpperCase()}</span><span class="wp-level">LV ${w.level}</span></div>
-      <div class="wp-main">
-        <div class="wp-icon">${weaponIconMarkup(w)}</div>
-        <div class="wp-info">
-          <div class="wp-name" style="font-size:${nameSize}px">${w.name}</div>
-          <div class="wp-type">${w.manufacturer} · ${w.typeName}</div>
-          <div class="wp-tags"><span class="tag">${w.auto ? 'Auto' : 'Semi'}</span>${w.element !== 'none' ? `<span class="tag elem" style="--ec:${el.color}">${el.label}</span>` : ''}${w.legendary ? '<span class="tag legend">Legendary</span>' : ''}</div>
-        </div>
-      </div>
-      <div class="wp-ammo">
-        <span class="wp-ammo-label">${w.infinite ? 'AMMO' : 'MAG / RESERVE'}</span>
-        <span class="wp-mag ${low ? 'low' : ''}">${w.infinite ? '∞' : w.mag}</span>
-        ${w.infinite ? '' : `<span class="wp-reserve">/ ${w.reserve}</span>`}
-      </div>
-      ${w.legendary ? `<div class="wp-effect">“${w.redText}” — ${w.desc}</div>` : ''}`;
-  } else {
-    els.weaponPanel.style.setProperty('--rc', '#5d4e55');
-    els.weaponPanel.innerHTML = `<div class="wp-top"><span class="wp-rarity">UNARMED</span><span class="wp-level">—</span></div><div class="wp-name">NO WEAPON</div><div class="wp-type">Open the Field Arsenal with Tab to equip a gun.</div>`;
-  }
-  els.weaponSlots.innerHTML = player.weapons.map((slotW, i) => {
-    if (!slotW) {
-      return `<div class="wslot empty"><span class="wslot-num">${i + 1}</span>EMPTY</div>`;
-    }
-    const rc = rarityOf(slotW).color;
-    return `<div class="wslot ${i === player.slot ? 'active' : ''}" style="--rc:${rc}" title="${slotW.name}"><span class="wslot-num">${i + 1}</span>${weaponIconMarkup(slotW)}<span class="wslot-ammo">${slotW.infinite ? '∞' : slotW.mag}</span></div>`;
-  }).join('');
-  els.crosshair.classList.toggle('no-weapon', !w);
-}
 
-const weaponIconMarkup = weaponIcon;
 
-function updateEnemyBars() {
-  camera.updateMatrixWorld(true);
-  for (const e of enemies) {
-    if (!e.barEl) continue;
-    if (e.dead || e.spawning || e.barVisibleTimer <= 0) {
-      e.barEl.classList.remove('show');
-      continue;
-    }
-    tmpV1.set(e.x, e.y + e.height + 0.18, e.z).project(camera);
-    if (tmpV1.z > 1 || tmpV1.z < -1 || Math.abs(tmpV1.x) > 1.14 || Math.abs(tmpV1.y) > 1.2) {
-      e.barEl.classList.remove('show');
-      continue;
-    }
-    const x = (tmpV1.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (-tmpV1.y * 0.5 + 0.5) * window.innerHeight;
-    e.barEl.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    e.barEl.classList.add('show');
-    e.barFill.style.width = `${clamp((e.hp / e.maxHp) * 100, 0, 100)}%`;
-    let status = '';
-    const st = e.status;
-    if (st.burn.time > 0) status += '<span style="color:#ff8a48">BURNING</span> ';
-    if (st.corrode.time > 0) status += '<span style="color:#b6f04e">CORRODED</span> ';
-    if (e.slowTimer > 0) status += '<span style="color:#bdf2ff">FROZEN</span>';
-    if (e.barStatus.dataset.text !== status) {
-      e.barStatus.innerHTML = status;
-      e.barStatus.dataset.text = status;
-    }
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Loot drops: beams, physical pickups, auto-collected health and ammo
@@ -3881,10 +3592,8 @@ function updateFloor(dt) {
 function clearRunWorld() {
   clearFloorEntities();
   els.waveBanner.classList.remove('show');
-  clearTimeout(bannerTimeout);
-  clearTimeout(toastTimeout);
+  clearHudTimers();
   els.toast.classList.remove('show');
-  clearTimeout(hitmarkTimeout);
   els.crosshair.classList.remove('hit', 'crit', 'kill', 'no-weapon');
   if (vm.model) { vmRoot.remove(vm.model); disposeModel(vm.model); vm.model = null; }
   state.rayTargets = [];
@@ -4172,85 +3881,6 @@ function updateMenuCamera(t, dt) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Minimap
-// ---------------------------------------------------------------------------
-let mapAccum = 0;
-function drawMinimap(dt) {
-  const canvas = els.minimap;
-  const layout = state.layout;
-  if (!canvas || !layout) return;
-  mapAccum -= dt;
-  if (mapAccum > 0) return;
-  mapAccum = 0.06;
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  ctx.clearRect(0, 0, W, H);
-  const pad = 8;
-  const s = Math.min((W - pad * 2) / GRID, (H - pad * 2) / GRID);
-  const ox = (W - GRID * s) / 2, oz = (H - GRID * s) / 2;
-  const mx = (wx) => ox + ((wx - ORIGIN) / CELL) * s;
-  const mz = (wz) => oz + ((wz - ORIGIN) / CELL) * s;
-
-  // Explored rooms and corridors.
-  for (let z = 0; z < GRID; z++) {
-    for (let x = 0; x < GRID; x++) {
-      const key = layout.index(x, z);
-      if (!state.discovered.has(key)) continue;
-      ctx.fillStyle = layout.roomAt[key] >= 0 ? '#5b4552' : '#3c2e39';
-      ctx.fillRect(ox + x * s, oz + z * s, s + 0.5, s + 0.5);
-    }
-  }
-  // Room outlines for explored rooms.
-  ctx.lineWidth = 1;
-  for (const r of layout.rooms) {
-    let seen = false, total = 0;
-    for (let z = r.z; z < r.z + r.h; z++) {
-      for (let x = r.x; x < r.x + r.w; x++) { total++; if (state.discovered.has(layout.index(x, z))) seen = true; }
-    }
-    if (!seen || r.isArena) continue;
-    ctx.strokeStyle = 'rgba(225, 190, 150, 0.4)';
-    ctx.strokeRect(ox + r.x * s + 0.5, oz + r.z * s + 0.5, r.w * s - 1, r.h * s - 1);
-  }
-
-  // Rune gate marker.
-  const portal = layout.portal;
-  const px = mx(portal.x), pz = mz(portal.z);
-  ctx.save();
-  ctx.translate(px, pz);
-  ctx.rotate(Math.PI / 4);
-  const ps = state.gateOpen ? 3.2 + Math.sin(state.time * 6) * 0.8 : 2.6;
-  ctx.fillStyle = state.gateOpen ? '#ffc24a' : '#82443a';
-  ctx.fillRect(-ps, -ps, ps * 2, ps * 2);
-  ctx.strokeStyle = '#120b10';
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(-ps, -ps, ps * 2, ps * 2);
-  ctx.restore();
-
-  // Awake enemies.
-  for (const e of enemies) {
-    if (e.dead) continue;
-    ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
-    ctx.beginPath();
-    ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Player arrow.
-  const ax = mx(player.pos.x), az = mz(player.pos.z);
-  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
-  const sx = -fz, sz = fx;
-  ctx.beginPath();
-  ctx.moveTo(ax + fx * 6, az + fz * 6);
-  ctx.lineTo(ax - fx * 3 + sx * 3.4, az - fz * 3 + sz * 3.4);
-  ctx.lineTo(ax - fx * 3 - sx * 3.4, az - fz * 3 - sz * 3.4);
-  ctx.closePath();
-  ctx.fillStyle = '#ffe7b8';
-  ctx.fill();
-  ctx.strokeStyle = '#120b10';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-}
 
 let lastTime = performance.now();
 let sceneTime = 0; // drives ambient animation, which keeps moving behind menus
@@ -4889,6 +4519,24 @@ function registerEvents() {
     }
   });
 }
+
+const {
+  sparks, dust, spawnTracer, clearTracers, updateTracers,
+} = createEffects({
+  scene, sparkTex, glowTex,
+});
+
+const {
+  drawMinimap,
+} = createMinimap({
+  els, state, enemies, player,
+});
+
+const {
+  addLootFeed, showToast, updateCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
+} = createHud({
+  els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
+});
 
 // ---------------------------------------------------------------------------
 // Hidden debug helpers for automated checks
