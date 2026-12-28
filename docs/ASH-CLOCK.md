@@ -2,6 +2,16 @@
 
 Design reference for the 1.1.0 mechanic. Numbers here match the code at the time of writing. If you tune the code, update this file and `CHANGELOG.md`.
 
+## Champion variants
+
+Depths 5 and 10 always use the original Herald. From depth 15 the floor seed picks one variant (`CHAMPIONS` in `src/dungeon.js`):
+
+| Variant | Rule | Clock limit |
+| --- | --- | --- |
+| Quick | 30% faster, attacks 35% more often, 15% less health | x1.0 |
+| Caller | Two Ash Stalkers at 66% and at 33% health | x1.2 |
+| Warded | A ward worth 35% of its health; Shock removes it twice as fast | x1.2 |
+
 ## Sound cues
 
 | When | Sound |

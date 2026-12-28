@@ -9,7 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
-import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CELL, GRID, ORIGIN } from './dungeon.js';
+import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
@@ -1025,8 +1025,9 @@ function spawnEnemy(kind, x, z) {
   enemies.push(enemy);
   createEnemyBar(enemy);
   if (info.boss) {
+    applyChampion(enemy, state.layout?.champion || 'herald');
     state.boss = enemy;
-    els.bossName.textContent = info.label;
+    els.bossName.textContent = CHAMPIONS[enemy.champion].name;
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
     els.bossFill.style.width = '100%';
     els.bossFill.classList.remove('enraged');
@@ -1039,6 +1040,58 @@ function spawnEnemy(kind, x, z) {
   dust.burst(new THREE.Vector3(x, 0.3, z), '#3d2b38', 18, { speedMin: 1, speedMax: 3.4, lifeMin: 0.5, lifeMax: 1.0, gravity: -0.4, up: 0.8 });
   rebuildRayTargets();
   return enemy;
+}
+
+// --- Champion variants -----------------------------------------------------
+function applyChampion(e, key) {
+  e.champion = key;
+  e.cooldownMul = 1;
+  e.ward = 0;
+  e.maxWard = 0;
+  e.summonsAt = [];
+  if (key === 'quick') {
+    e.speed *= 1.3;
+    e.cooldownMul = 0.65;
+    e.hp = e.maxHp = Math.round(e.maxHp * 0.85);
+  } else if (key === 'caller') {
+    e.summonsAt = [0.66, 0.33];
+  } else if (key === 'warded') {
+    e.ward = e.maxWard = Math.round(e.maxHp * 0.35);
+  }
+}
+
+// Ash Stalkers step out on open floor near the champion.
+function summonAdds(e) {
+  for (const side of [-1, 1]) {
+    let x = e.x + side * 2.2, z = e.z;
+    const [gx, gz] = state.layout.cellOf(x, z);
+    if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
+    spawnEnemy('stalker', x, z);
+  }
+  showBanner('THE HERALD CALLS', 'STALKERS', 'Cut them down or keep moving.', 1600, true);
+  audio.bossRoar();
+}
+
+// Take damage off an enemy: ward first, then health. Returns the health actually lost.
+function damageHealth(e, amount, weapon, element) {
+  let dmg = amount;
+  if (e.ward > 0) {
+    const power = element === 'shock' ? 2 : 1;
+    const soaked = Math.min(e.ward, dmg * power);
+    e.ward -= soaked;
+    dmg = Math.round(dmg - soaked / power);
+    if (e.ward <= 0) {
+      showBanner('THE WARD BREAKS', 'HIT IT NOW', 'The champion is exposed.', 1500, true);
+      audio.shieldBreak();
+    }
+  }
+  applyLifesteal(weapon, Math.min(dmg, e.hp));
+  e.hp -= dmg;
+  if (e.summonsAt?.length && e.hp > 0 && e.hp <= e.maxHp * e.summonsAt[0]) {
+    e.summonsAt.shift();
+    summonAdds(e);
+  }
+  return dmg;
 }
 
 // --- Enemy projectiles -----------------------------------------------------
@@ -1262,8 +1315,7 @@ function applyLifesteal(w, dealt) {
 function applyDamage(enemy, amount, opts = {}) {
   if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
   const dmg = Math.max(1, Math.round(amount));
-  applyLifesteal(opts.weapon, Math.min(dmg, enemy.hp));
-  enemy.hp -= dmg;
+  damageHealth(enemy, dmg, opts.weapon, opts.element);
   enemy.flash = 1;
   enemy.barVisibleTimer = 4.5;
   enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
@@ -1306,8 +1358,7 @@ function tickStatuses(enemy, dt) {
     if (s.tick >= 0.5) {
       s.tick -= 0.5;
       const dmg = Math.max(1, Math.round(s.dps * 0.5));
-      applyLifesteal(s.weapon, Math.min(dmg, enemy.hp));
-      enemy.hp -= dmg;
+      damageHealth(enemy, dmg, s.weapon, key);
       enemy.flash = Math.max(enemy.flash, 0.35);
       state.run.damageDealt += dmg;
       if (state.mode === 'playing') {
@@ -1630,7 +1681,7 @@ function updateEnemies(dt, t) {
       if (a.t >= 1) {
         e.attacking = false;
         e.attack = null;
-        e.attackCooldown = a.cooldown * (e.enraged ? 0.65 : 1);
+        e.attackCooldown = a.cooldown * (e.enraged ? 0.65 : 1) * (e.cooldownMul || 1);
       }
     } else if (e.kind === 'stalker') {
       if (e.attackCooldown <= 0 && dist <= 2.5) {
@@ -2863,7 +2914,7 @@ function beginFloor(n, seed) {
   els.hudWaveTotal.textContent = '∞';
   if (layout.kind === 'boss') {
     if (n === 10) showBanner('DEPTH 10 · FINAL CHAMPION', 'HERALD OF ASH', 'Kill the champion. Break the Choir.', 3200, true);
-    else showBanner(`DEPTH ${n} · CHAMPION`, 'HERALD OF ASH', 'The pit is sealed. Only one of you walks out.', 3000, true);
+    else showBanner(`DEPTH ${n} · CHAMPION`, CHAMPIONS[layout.champion].name, CHAMPIONS[layout.champion].rule, 3000, true);
   } else if (layout.kind === 'arena') {
     showBanner(`DEPTH ${n} · THE PIT`, 'ARENA · HOLD THE PIT', `Survive ${layout.waves.length} waves. The gate opens when the pit is empty.`, 2800, false);
   } else {
@@ -3313,7 +3364,8 @@ function updateHudDynamic(dt) {
     els.bossHp.textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
     els.bossFill.style.width = `${clamp((boss.hp / boss.maxHp) * 100, 0, 100)}%`;
     els.bossFill.classList.toggle('enraged', !!boss.enraged);
-    els.bossSub.textContent = boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
+    els.bossSub.textContent = boss.ward > 0 ? `WARD ${Math.ceil(boss.ward)} · SHOCK BREAKS IT FASTER`
+      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
   } else {
     els.bossBar.classList.add('hidden');
   }

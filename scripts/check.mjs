@@ -1,6 +1,6 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
-import { generateLayout, floorKind, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
+import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -29,7 +29,7 @@ for (let depth = 1; depth <= 30; depth++) {
     check('clock limit is set', Number.isFinite(layout.clockLimit) && layout.clockLimit > 20, `${where}: ${layout.clockLimit}`);
     check('clock limit is sane', layout.clockLimit <= 400, `${where}: ${layout.clockLimit}`);
     const enemies = layout.waves ? layout.waves.reduce((n, w) => n + w.length, 0) : layout.spawns.length;
-    const expected = ashClockLimit(layout.kind, depth, enemies, layout.waves ? layout.waves.length : 0, layout.roomCount);
+    const expected = ashClockLimit(layout.kind, depth, enemies, layout.waves ? layout.waves.length : 0, layout.roomCount, layout.champion || 'herald');
     check('clock limit matches its floor', layout.clockLimit === expected, `${where}: ${layout.clockLimit} vs ${expected}`);
     limits.min = Math.min(limits.min, layout.clockLimit);
     limits.max = Math.max(limits.max, layout.clockLimit);
@@ -153,6 +153,11 @@ const sameFloor = () => JSON.stringify(generateLayout({ depth: 4, seed: floorSee
 check('a seed replays its floors', sameFloor() === sameFloor() && floorSeed(1, 2) !== floorSeed(1, 3));
 const a1 = { date: 'd', depth: 4, kills: 9 };
 check('daily best keeps the deeper run', betterDaily(a1, { date: 'd', depth: 3, kills: 50 }) === a1 && betterDaily(a1, { date: 'e', depth: 1, kills: 0 }).date === 'e');
+
+const champions = new Set();
+for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));
+check('every champion variant appears', Object.keys(CHAMPIONS).every((k) => champions.has(k)));
+check('story champions stay the same', championFor(5, 1) === 'herald' && championFor(10, 2) === 'herald');
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
