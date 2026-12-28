@@ -2558,6 +2558,7 @@ function openInventory(mode = 'manage', pickup = null) {
 
 function closeInventory() {
   if (state.mode !== 'inventory') return;
+  if (state.inventoryMode === 'armory') state.gateDeclined = true;
   state.inventoryMode = 'manage';
   state.pendingDrop = null;
   state.promptKey = '';
@@ -2582,9 +2583,14 @@ function renderInventory() {
   const incoming = isSwap ? state.pendingDrop.weapon : null;
   if (isSwap && !player.weapons[state.selectedSlot]) state.selectedSlot = player.slot;
   const selected = state.selectedSlot;
-  els.invKicker.textContent = isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
-  els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
-  els.invSub.textContent = isSwap
+  const isArmory = state.inventoryMode === 'armory';
+  els.inventory.classList.toggle('armory', isArmory);
+  const left = isArmory ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').length : 0;
+  els.invKicker.textContent = isArmory ? `DEPTH ${state.wave} CLEARED · THE CLOCK IS STOPPED` : isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
+  els.invTitle.textContent = isArmory ? 'ARMORY' : isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
+  els.invSub.textContent = isArmory
+    ? `Check your guns and gear before depth ${state.wave + 1}. ${left ? `${left} ${left === 1 ? 'piece' : 'pieces'} of loot still on this floor will be left behind.` : 'Nothing is left to collect here.'}`
+    : isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
     : 'Click a gun to inspect and equip it. Your worn gear is shown above. Press E on new gear to wear it; the old piece goes in your gear bag.';
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
@@ -2612,7 +2618,10 @@ function renderInventory() {
     const selW = player.weapons[selected];
     const isActive = selected === player.slot;
     const n = ownedCount();
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [TAB]</button>`;
+    const leave = isArmory
+      ? `<button id="inv-close" class="btn btn-ghost">STAY ON THIS FLOOR [ESC]</button><button id="inv-descend" class="btn btn-primary">DESCEND TO DEPTH ${state.wave + 1}</button>`
+      : '<button id="inv-close" class="btn btn-ghost">CLOSE [TAB]</button>';
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn ${isArmory ? 'btn-ghost' : 'btn-primary'}" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button>${leave}`;
   }
 }
 
@@ -2665,10 +2674,12 @@ function handleInventoryAction(id) {
   else if (id === 'inv-equip') {
     if (state.selectedSlot !== player.slot && player.weapons[state.selectedSlot]) {
       equipWeapon(state.selectedSlot, true);
-      closeInventory();
+      if (state.inventoryMode === 'armory') { renderInventory(); ensurePadFocus(); }
+      else closeInventory();
     }
   } else if (id === 'inv-drop') dropSelectedFromInventory();
   else if (id === 'inv-swap') doSwap();
+  else if (id === 'inv-descend') leaveArmory();
 }
 
 // ---------------------------------------------------------------------------
@@ -2794,8 +2805,7 @@ function continueEndless() {
   input.fireJustPressed = false;
   clearKeys();
   audio.ui();
-  descendFloor({ endless: true });
-  requestLock();
+  openArmory();
 }
 
 // ---------------------------------------------------------------------------
@@ -3057,6 +3067,7 @@ function beginFloor(n, seed) {
   state.waveInProgress = true;
   state.floorCleared = false;
   state.gateOpen = false;
+  state.gateDeclined = false;
   state.discovered = new Set();
   state.flowTimer = 0;
   state.pit = { waves: 0, waveIndex: -1, queue: [], nextWaveTimer: 0 };
@@ -3105,8 +3116,30 @@ function beginFloor(n, seed) {
   updateHudDynamic(0);
 }
 
+// The Armory: a stop at the gate to review guns and gear before going deeper.
+function openArmory() {
+  if (state.mode !== 'playing') return;
+  state.mode = 'inventory';
+  state.inventoryMode = 'armory';
+  state.inventoryReturn = 'playing';
+  state.pendingDrop = null;
+  state.selectedSlot = player.slot;
+  releaseControls();
+  els.inventory.classList.remove('hidden');
+  els.inventory.scrollTop = 0;
+  renderInventory();
+  ensurePadFocus(true);
+  audio.ui();
+}
+
+function leaveArmory() {
+  if (state.mode !== 'inventory' || state.inventoryMode !== 'armory') return;
+  closeInventory();
+  descendFloor();
+}
+
 // Leave the cleared floor through the rune gate and generate the next one.
-function descendFloor(opts = {}) {
+function descendFloor() {
   if (state.mode !== 'playing') return;
   const next = state.wave + 1;
   clearFloorEntities();
@@ -3116,7 +3149,7 @@ function descendFloor(opts = {}) {
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
   clearKeys();
-  if (opts.endless || next === 11) showToast('Endless descent. The Choir has no bottom.', 2600);
+  if (next === 11) showToast('Endless descent. The Choir has no bottom.', 2600);
 }
 
 // Mark the player's cell (and the room around it) as mapped.
@@ -3337,7 +3370,10 @@ function updateFloor(dt) {
   if (state.waveInProgress) return;
   // Gate is open: walk into it to go deeper.
   const portal = layout.portal;
-  if (Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z) < 1.5) descendFloor();
+  const gateDistance = Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z);
+  // After "stay on this floor", step away from the gate before it offers the Armory again.
+  if (gateDistance > 2.5) state.gateDeclined = false;
+  else if (gateDistance < 1.5 && !state.gateDeclined) openArmory();
 }
 
 // ---------------------------------------------------------------------------

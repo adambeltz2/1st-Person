@@ -85,7 +85,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 - `updateFloor(dt)`:
   - Dungeons wake packs when the player enters their room or gets within 9 m.
   - Arena floors drive `updatePitFloor()` (queued spawns, next wave, clear check).
-  - Cleared floors: walking within 1.5 m of the portal calls `descendFloor()`.
+  - Cleared floors: walking within 1.5 m of the portal calls `openArmory()`: the Field Arsenal in `armory` mode (`state.mode === 'inventory'`, so nothing ticks). `leaveArmory()` descends; closing it stays on the floor, and `state.gateDeclined` keeps it shut until the player steps 2.5 m away.
 - `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no Herald stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
 - `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, opens the Ash Market stall (`spawnMarketStall`), shows the gate note and banner. Depth 10 schedules the victory screen.
 - `sealFloor()`: ends the run when the clock reaches zero; mode `sealed`, records saved, sealed overlay shown.
