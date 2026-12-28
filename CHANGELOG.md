@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- **Explosive barrels.** Red barrels with yellow bands blow up when shot, or when caught in a blast. They hurt enemies and you, and walls stop the blast.
+
 ### Fixed
 
 - When the Herald falls on a champion floor, any enemies still awake fall with it. They no longer keep attacking on the cleared floor, and shots already in the air are wiped.
