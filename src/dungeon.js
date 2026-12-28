@@ -823,6 +823,29 @@ export function generateLayout(opts = {}) {
     return [dx / l, dz / l];
   }
 
+  // Cursed chest: an optional fight for good loot. It draws from its own random
+  // stream, so the rest of a seeded floor is the same with or without it.
+  let chest = null;
+  if (kind === 'dungeon' && depth >= CHEST_DEPTH && !opts.menu) {
+    const crng = makeRng((seed ^ 0x6c8e944f) >>> 0);
+    const choices = rooms.map((_, i) => i).filter((i) => i !== 0 && i !== exitIdx);
+    if (choices.length && crng() < 0.55) {
+      const ri = choices[Math.floor(crng() * choices.length)];
+      const room = rooms[ri];
+      for (let attempt = 0; attempt < 60 && !chest; attempt++) {
+        const x = room.minX + 2.2 + crng() * Math.max(0, room.w * CELL - 4.4);
+        const z = room.minZ + 2.2 + crng() * Math.max(0, room.h * CELL - 4.4);
+        if (!insideRoom(room, x, z, 1.8) || dist2(x, z, portal.x, portal.z) < 3.5) continue;
+        if (obstacles.some((o) => dist2(x, z, o.x, o.z) < o.r + 2.4)) continue;
+        if (spawns.some((s) => dist2(x, z, s.x, s.z) < 1.8)) continue;
+        const guards = ['stalker', 'stalker', depth >= 4 ? 'bomber' : 'choirman'];
+        if (depth >= 7) guards.push('husk');
+        chest = { x, z, room: ri, guards };
+        addObstacle(x, z, 0.75);
+      }
+    }
+  }
+
   // Ash Clock limit: 0 on the title-screen backdrop, where no run is played.
   const champion = isBoss ? championFor(depth, seed) : null;
   const clockLimit = opts.menu || isPrep ? 0 : ashClockLimit(kind, depth, spawns.length, waves ? waves.length : 0, rooms.length, champion || 'herald');
@@ -832,12 +855,13 @@ export function generateLayout(opts = {}) {
     floor, roomAt, rooms, entryIdx: 0, exitIdx, bossIdx,
     entry, exit,
     portal, walls, obstacles, pillars, crates, barrels, braziers, bones,
-    spawns, waves, roomCount: rooms.length, connections, clockLimit, champion,
+    spawns, waves, roomCount: rooms.length, connections, clockLimit, champion, chest,
     floorAt, cellOf, updateFlow, flowDir, flow, index: idx,
   };
 }
 
 export const BOMBER_DEPTH = 4;
+export const CHEST_DEPTH = 2;
 
 // The red barrels blow up when shot. The other two looks are ordinary cover.
 export const isExplosiveBarrel = (barrel) => barrel.kind === 0;
