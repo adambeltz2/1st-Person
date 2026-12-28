@@ -240,12 +240,15 @@ try {
     window.__pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => [window.__pad];
   });
+  // The game reads the pad once per frame, so wait for frames: a slow machine
+  // can miss a button that is only held for a set time.
+  const frames = () => page(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
   const press = async (i) => {
+    await frames();
     await page((n) => { window.__pad.buttons[n] = { pressed: true, value: 1 }; }, i);
-    await gameSeconds(0.2).catch(() => {});
-    await sleep(300);
+    await frames();
     await page((n) => { window.__pad.buttons[n] = { pressed: false, value: 0 }; }, i);
-    await sleep(300);
+    await frames();
   };
   await press(9); // START
   check('controller START pauses', await page(() => window.__game.state.mode === 'paused'));
