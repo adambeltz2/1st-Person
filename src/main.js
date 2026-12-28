@@ -1009,7 +1009,7 @@ function collectPickup(p) {
 
 function updateInteractPrompt(nearest) {
   const gearHere = nearest && nearest.kind === 'gear' ? nearest.gear : null;
-  const key = nearest ? `${nearest.id}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : ownedCount()}` : 'none';
+  const key = nearest ? `${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : ownedCount()}` : 'none';
   if (state.promptKey === key) return;
   state.promptKey = key;
   if (!nearest) {
@@ -1019,6 +1019,13 @@ function updateInteractPrompt(nearest) {
   if (nearest.kind === 'market') {
     els.interactPrompt.style.setProperty('--rc', '#ffc24a');
     els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>';
+    els.interactPrompt.classList.remove('hidden');
+    return;
+  }
+  if (nearest.kind === 'chest') {
+    const live = state.waveInProgress;
+    els.interactPrompt.style.setProperty('--rc', '#c04bff');
+    els.interactPrompt.innerHTML = `${live ? '<kbd>E</kbd>' : ''}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${live ? 'OPTIONAL · THE CLOCK KEEPS RUNNING' : 'THE CURSE HAS FADED'}</span></div><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Wakes ${nearest.guards.length} enemies · drops a rare gun and rare gear` : 'Open it before the floor is cleared'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
     els.interactPrompt.classList.remove('hidden');
     return;
   }
@@ -1053,6 +1060,12 @@ function updatePickups(dt, t) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
     p.age += dt;
+    if (p.kind === 'chest') {
+      p.seal.rotation.z += dt;
+      const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+      if (state.mode === 'playing' && !p.opened && d < 2.6 && d < nearestD) { nearestD = d; nearest = p; }
+      continue;
+    }
     if (p.kind === 'market' || p.kind === 'bench') {
       const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
       if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
@@ -1128,6 +1141,7 @@ function tryInteract() {
   else if (p.kind === 'gear') pickupGear(p);
   else if (p.kind === 'market') openMarket(p);
   else if (p.kind === 'bench') openInventory('manage');
+  else if (p.kind === 'chest') openChest(p);
   else collectPickup(p);
 }
 
@@ -3406,6 +3420,7 @@ function beginFloor(n, seed) {
   refreshWorldHitMeshes();
   rebuildRayTargets();
   layout.updateFlow(layout.entry.x, layout.entry.z);
+  if (layout.chest) spawnChest(layout.chest);
   player.pos.set(layout.entry.x, 0, layout.entry.z);
   player.vel.set(0, 0, 0);
   player.yaw = layout.entry.yaw;
@@ -3517,6 +3532,54 @@ function spawnBench(x, z) {
   group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
   scene.add(group);
   pickups.push({ id: nextPickupId++, kind: 'bench', group, x, z, y: 0, settled: true, age: 0 });
+}
+
+// Cursed chest: opening it wakes its guards and throws out rare loot.
+function spawnChest(chest) {
+  const group = new THREE.Group();
+  const wood = toonMaterial(0x3b2440), iron = toonMaterial(0x4b454e), gold = toonMaterial(0xd9a43c);
+  group.add(boxMesh(1.3, 0.62, 0.8, wood, { pos: [0, 0.31, 0], ink: 1.05, castShadow: true }));
+  for (const x of [-0.46, 0.46]) group.add(boxMesh(0.12, 0.66, 0.84, iron, { pos: [x, 0.32, 0], ink: 1.06 }));
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.62, -0.4);
+  lid.add(boxMesh(1.34, 0.26, 0.84, wood, { pos: [0, 0.13, 0.4], ink: 1.05, castShadow: true }));
+  for (const x of [-0.46, 0.46]) lid.add(boxMesh(0.12, 0.3, 0.88, iron, { pos: [x, 0.13, 0.4], ink: 1.06 }));
+  lid.add(boxMesh(0.2, 0.22, 0.08, gold, { pos: [0, 0.04, 0.84], ink: 1.12 }));
+  group.add(lid);
+  const seal = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 28), new THREE.MeshBasicMaterial({ color: 0xc04bff, fog: false }));
+  seal.rotation.x = -Math.PI / 2;
+  seal.position.y = 1.35;
+  group.add(seal);
+  group.position.set(chest.x, 0, chest.z);
+  scene.add(group);
+  pickups.push({ id: nextPickupId++, kind: 'chest', group, lid, seal, guards: chest.guards, room: chest.room, x: chest.x, z: chest.z, y: 0, settled: true, age: 0, opened: false });
+}
+
+function openChest(p) {
+  // The curse is only live while the floor still is.
+  if (p.opened || !state.waveInProgress) return;
+  p.opened = true;
+  p.seal.visible = false;
+  p.lid.rotation.x = -1.9;
+  state.promptKey = null;
+  const level = lootLevel();
+  spawnWeaponPickup(generateWeapon({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x - 0.5, p.z + 0.2, { arc: true });
+  spawnGearPickup(generateGear({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x + 0.5, p.z + 0.2, { arc: true });
+  // Guards step out around the chest, on open floor, never on top of the player.
+  let placed = 0;
+  for (let i = 0; i < 16 && placed < p.guards.length; i++) {
+    const a = (i / 16) * Math.PI * 2 * 3 + 0.4;
+    const x = p.x + Math.cos(a) * 3.2, z = p.z + Math.sin(a) * 3.2;
+    const [gx, gz] = state.layout.cellOf(x, z);
+    if (!state.layout.floorAt(gx, gz) || wallBetween(p.x, p.z, x, z) || Math.hypot(x - player.pos.x, z - player.pos.z) < 3) continue;
+    spawnEnemy(p.guards[placed++], x, z);
+  }
+  // A cramped corner still owes the fight.
+  for (; placed < p.guards.length; placed++) spawnEnemy(p.guards[placed], p.x, p.z);
+  audio.bossRoar();
+  shake = Math.max(shake, 0.3);
+  sparks.burst(new THREE.Vector3(p.x, 1, p.z), '#c04bff', 40, { speedMin: 2, speedMax: 8, lifeMin: 0.3, lifeMax: 0.8, gravity: -3 });
+  showBanner('THE CURSE WAKES', 'CURSED CHEST', 'Its guards want it back.', 1800);
 }
 
 // Practice shots are free: fill each gun in the prep room, then put its ammo back on the way out.
