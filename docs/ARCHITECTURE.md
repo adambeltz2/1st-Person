@@ -81,12 +81,12 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 
 ## Input modes
 
-`input.mode` is `kbm` or `gamepad`. `pollGamepad()` reads the first connected pad with `readPad()`. Any stick, trigger or button activity calls `padModeOn()`, which adds `pad-active` to the body (this flips the HUD control hints and shows the focus ring), drops pointer lock without pausing, and focuses the default control of the current overlay. Menus use spatial focus movement over buttons, gun cards and the volume slider. Mouse movement or a key press calls `padModeOff()`; a click on the game view then takes pointer lock again. While `input.mode === 'gamepad'`, `requestLock()` does nothing and pointer-lock loss never opens the pause screen.
+`input.mode` is `kbm` or `gamepad`. `pollGamepad()` reads the first connected pad with `readPad()`. Any stick, trigger or button activity calls `padModeOn()`, which adds `pad-active` to the body (this flips the HUD control hints and shows the focus ring), drops pointer lock without pausing, and focuses the default control of the current overlay. Menus use spatial focus movement over buttons, gun cards and settings sliders. Mouse movement or a key press calls `padModeOff()`; a click on the game view then takes pointer lock again. While `input.mode === 'gamepad'`, `requestLock()` does nothing and pointer-lock loss never opens the pause screen.
 
 | Mode | Buttons |
 | --- | --- |
 | Playing | Left stick move, right stick aim, `RT` shoot, `LT`/`L3` sprint, `A` jump, `B` take loot, `X` reload, `Y`/D-pad right next gun, D-pad left previous gun, `LB` melee, `RB` bomb, `R3` sights, `VIEW` Field Arsenal, `START` pause. |
-| Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on the focused volume slider change the volume. |
+| Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on a focused settings slider change its value. |
 
 ## Run and floor lifecycle
 

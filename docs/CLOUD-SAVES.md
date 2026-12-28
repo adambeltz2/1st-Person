@@ -12,7 +12,7 @@ One Firestore document per player: `players/{uid}`.
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
 | `settings.volume`, `settings.muted` | Sound settings. |
-| `settings` also holds | `ambience`, `effects`, `sensitivity`, `fov`, `invertY`, `reduceShake`, `reduceFlash`. |
+| `settings` also holds | `ambience`, `effects`, `sensitivity`, `fov`, `deadzone`, `controllerAim`, `invertY`, `reduceShake`, `reduceFlash`, `vibration`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 
@@ -82,12 +82,14 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
          function validSettings(s) {
            return s is map
              && s.keys().hasOnly(['volume', 'ambience', 'effects', 'sensitivity', 'fov',
-               'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality'])
+               'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality',
+               'deadzone', 'controllerAim', 'vibration'])
              && amount(s.volume, 0, 1) && amount(s.ambience, 0, 1) && amount(s.effects, 0, 1)
              && amount(s.sensitivity, 0.2, 3) && amount(s.fov, 65, 100)
+             && amount(s.deadzone, 0.05, 0.35) && amount(s.controllerAim, 0.5, 2)
              && s.muted is bool && s.invertY is bool
              && s.reduceShake is bool && s.reduceFlash is bool
-             && s.grain is bool && s.lowQuality is bool;
+             && s.grain is bool && s.lowQuality is bool && s.vibration is bool;
          }
          function validSave(d) {
            return d.keys().hasOnly(['record', 'daily', 'settings', 'updatedAt'])

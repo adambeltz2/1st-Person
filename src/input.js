@@ -158,7 +158,7 @@ export function createInput({
     if (state.mode === 'playing') {
       if (pad.aim) input.padAim = !input.padAim;
       if (pad.sprint) input.padAim = false;
-      const look = settings.sensitivity * lookScale() * dt;
+      const look = settings.sensitivity * settings.controllerAim * lookScale() * dt;
       if (pad.lookX) player.yaw -= pad.lookX * 2.7 * look;
       if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
       if (pad.melee) meleeStrike();
@@ -218,7 +218,7 @@ export function createInput({
   function pollGamepad(dt) {
     let pads = null;
     try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (err) { pads = null; }
-    const pad = readPad(pads, input.padButtons);
+    const pad = readPad(pads, input.padButtons, { deadzone: settings.deadzone });
     if (!pad) {
       if (input.pad) { if (!input.mouseFireHeld) input.fireHeld = false; }
       input.pad = null;

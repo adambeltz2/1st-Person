@@ -3685,6 +3685,7 @@ body.no-grain .fx-grain {
 .comfort-grid input[type='range'] { width: 100%; accent-color: #ff9b28; pointer-events: auto; }
 .comfort-grid button { justify-self: start; }
 .comfort-grid output { text-align: right; color: var(--muted); }
+.comfort-heading { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(240, 225, 200, 0.14); color: var(--gold); letter-spacing: 0.18em; }
 #pause.overlay { overflow-y: auto; }
 
 /* Seed field and Daily Pit on the title screen. */
