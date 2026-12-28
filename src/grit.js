@@ -169,6 +169,8 @@ const InkShader = {
     near: { value: 0.1 },
     far: { value: 400 },
     time: { value: 0 },
+    uGrain: { value: 1 },
+    uHatch: { value: 1 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -180,6 +182,8 @@ const InkShader = {
     uniform float near;
     uniform float far;
     uniform float time;
+    uniform float uGrain;
+    uniform float uHatch;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     vec2 wobble;
@@ -204,10 +208,10 @@ const InkShader = {
       color = 0.18 * pow(max(color, 0.0) / 0.18, vec3(1.13));
       // Pen hatching in the shadows.
       float stroke = smoothstep(0.55, 0.72, fract((px.x + px.y + 2.0 * sin(px.x * 0.05)) / 6.0));
-      color *= 1.0 - 0.3 * stroke * (1.0 - smoothstep(0.008, 0.07, luma));
+      color *= 1.0 - 0.3 * uHatch * stroke * (1.0 - smoothstep(0.008, 0.07, luma));
       color *= 1.0 - 0.96 * ink;
       float grain = hash(px + time);
-      color *= 0.9 + grain * 0.2;
+      color *= mix(1.0, 0.9 + grain * 0.2, uGrain);
       vec2 fromCentre = vUv - 0.5;
       color *= 1.0 - 0.5 * smoothstep(0.12, 0.5, dot(fromCentre, fromCentre));
       gl_FragColor = vec4(color, 1.0);

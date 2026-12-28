@@ -88,7 +88,8 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, 
 composer.setPixelRatio(pixelRatio);
 composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(createInkPass(camera));
+const inkPass = createInkPass(camera);
+composer.addPass(inkPass);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -2633,7 +2634,7 @@ function saveSettings() {
 }
 // Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
 const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100]];
-const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash']];
+const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality']];
 
 function registerSettingControls() {
   for (const [id, key, scale] of SETTING_SLIDERS) {
@@ -2650,8 +2651,33 @@ function registerSettingControls() {
       settings[key] = !settings[key];
       saveSettings();
       syncSettingsUI(false);
+      applyGraphicsSettings();
       audio.ui();
     });
+  }
+}
+
+// The low-quality preset caps resolution. Normal play can use up to MAX_PIXEL_RATIO.
+function maxPixelRatio() {
+  return settings.lowQuality ? Math.min(MAX_PIXEL_RATIO, 1) : MAX_PIXEL_RATIO;
+}
+
+// Film grain and hatching are part of the ink pass; the low-quality preset turns the
+// whole pass and bloom off. Both are applied from settings whenever the UI syncs.
+function applyGraphicsSettings() {
+  const low = !!settings.lowQuality;
+  document.body.classList.toggle('no-grain', low || !settings.grain);
+  inkPass.uniforms.uGrain.value = settings.grain ? 1 : 0;
+  inkPass.uniforms.uHatch.value = settings.grain ? 1 : 0;
+  inkPass.enabled = !low;
+  bloomPass.enabled = !low;
+  const cap = maxPixelRatio();
+  if (pixelRatio > cap) {
+    pixelRatio = cap;
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
   }
 }
 
@@ -2674,6 +2700,7 @@ function syncSettingsUI(showIndicator = false) {
     clearTimeout(muteTimeout);
     muteTimeout = setTimeout(() => els.muteIndicator.classList.add('hidden'), 1300);
   }
+  applyGraphicsSettings();
 }
 function toggleMute() {
   audio.init();
@@ -4135,9 +4162,10 @@ function adaptResolution(raw) {
   const avg = perfTime / perfFrames;
   perfFrames = 0;
   perfTime = 0;
-  let next = pixelRatio;
+  const cap = maxPixelRatio();
+  let next = Math.min(pixelRatio, cap);
   if (avg > 0.034 && pixelRatio > 0.62) next = Math.max(0.62, pixelRatio - 0.18);
-  else if (avg < 0.02 && pixelRatio < MAX_PIXEL_RATIO) next = Math.min(MAX_PIXEL_RATIO, pixelRatio + 0.1);
+  else if (avg < 0.02 && pixelRatio < cap) next = Math.min(cap, pixelRatio + 0.1);
   if (next !== pixelRatio) {
     pixelRatio = next;
     renderer.setPixelRatio(pixelRatio);
@@ -4765,7 +4793,7 @@ function registerEvents() {
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
-  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave,
+  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
