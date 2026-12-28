@@ -158,7 +158,7 @@ All worn stats are summed by `refreshGearMods()` into `player.gearMods` (`shield
 
 - Gear sits on the ground with a colored beam like guns. Walk within reach and press `E` (prompt shows `WEAR` or `SWAP` plus up to three stat lines).
 - Wearing gear replaces the slot. The old piece is thrown out at the pickup's spot, so a swap never loses gear.
-- The Field Arsenal (`TAB`) shows the four worn pieces with their stat lines. There is no gear bag yet.
+- The Field Arsenal (`TAB`) shows the four worn pieces with their stat lines, and the four spare slots in the gear bag. Spares can be worn only when no enemy is awake.
 - Held guns, gear, credits and run progress are not saved in the cloud; records and settings are (see `docs/CLOUD-SAVES.md`).
 
 ## Why it changes play
@@ -199,15 +199,17 @@ First tuning knobs if real play shows problems:
 - **Too much time carried:** lower `CLOCK_CARRY_CAP` or change `clockCarry` from half to a third.
 - **Gear drops too rare / too common:** change the 13% and 50% chances in `spawnDrops`.
 
-## Verification status (1.1.0)
+## Verification status (as of 1.4.3)
 
 Checked by automation:
 
-- `npm run check`: 750 generated floors (kinds, boss schedule, determinism, limit bounds, formula match), grade and carry boundaries, 80 gear pieces across all slots/rarities/levels, legendary fields, 3,000 natural gear rolls for legendary reachability.
-- Browser smoke run: depth 1 starter gear pickup via `E`, HUD clock, Field Arsenal worn gear cards, clear grades and carry text, carried time applied on the next floor, Gate Sealed flow and Try Again, arena clear through the normal wave loop with a rare time cache on walkable floor, legendary gear effects (Warden shield, Hare +0.6 s per kill, Windstep stack, Quickdraw stats). No page errors.
+- `npm run check`: 750 generated floors (kinds, boss schedule, determinism, limit bounds, formula match), grade and carry boundaries, 80 gear pieces across all slots/rarities/levels, legendary fields, 3,000 natural gear rolls for legendary reachability. It also covers later additions: champion variants, seed parsing and the Daily Pit seed, market stock, settings limits, gamepad mapping, cloud save merging and account ownership, static mesh merging, prep-room layout, damage-over-time refresh, ground-soot material flags and the semi-automatic click buffer.
+- Browser runs on the dev server (debug helpers): the 1.1.0 smoke run (depth 1 starter gear pickup via `E`, HUD clock, Field Arsenal worn gear cards, clear grades and carry text, carried time applied on the next floor, Gate Sealed flow and Try Again, arena clear through the normal wave loop with a rare time cache on walkable floor, legendary gear effects: Warden shield, Hare +0.6 s per kill, Windstep stack, Quickdraw stats). Later browser checks covered: the Field Manual with keyboard and controller, mouse-capture retry, one gun per wheel gesture, one count per legendary piece, leftover enemies falling with the Herald, the click buffer, sound pausing in a hidden tab, soot off for guns, loot and enemies, and guest records staying local. No page errors.
 
 Not yet checked:
 
 - Real play balance. The limits were set from layout metrics and expected fight length, not from a human playtest. Expect tuning.
 - Long-run balance past depth 10 (endless) with full gear sets.
-- Sound cues for the clock (only the existing wave-start sound is used at the Last Bell).
+- Clock sound cues by ear: the Last Bell horn, the ticks each second (faster in the last 5 seconds), the clear chime and the gate-sealed grind. Version 1.3.0 added the ticks, chime and grind. The code calls them at the right time and they follow volume and mute, but they have not been checked on real speakers.
+- A live Google sign-in with two accounts sharing one browser, and a live two-device cloud merge (see `docs/CLOUD-SAVES.md`, issues #2 and #44).
+- Real controller hardware, frame rate on a real GPU and tab visibility in a real background tab (see issues #28 and #29).
