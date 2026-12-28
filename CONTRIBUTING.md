@@ -95,6 +95,9 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Gear drop rates | `src/main.js` (`spawnDrops`, `spawnTimeCache`) |
 | New floor kind or arena rules | `src/dungeon.js` (`floorKind`, `generateLayout`) |
 | Guns and gun legendaries | `src/loot.js` (`TYPES`, `MANUFACTURERS`, `LEGENDARIES`) |
+| HUD messages and readouts | `src/hud.js` |
+| Particles and tracers | `src/effects.js` |
+| Minimap | `src/minimap.js` |
 | HUD, menus, manual copy | `index.html`, `src/style.css` |
 | Cloud saves | `src/cloud.js`, `firestore.rules`, `docs/CLOUD-SAVES.md` |
 | Release flow, CI and Pages deploy | `.github/workflows/`, `vite.config.js`, `docs/RELEASING.md` |

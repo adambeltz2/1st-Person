@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Code moved out of `src/main.js` into smaller files. The game plays the same.
+
 ### Added
 
 - A browser smoke test (`npm run smoke`) that CI runs on every pull request. It needs no new packages.
