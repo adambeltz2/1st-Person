@@ -408,6 +408,25 @@ body.no-grain .fx-grain {
   }
 }
 
+.boss-preacher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #cfa987;
+}
+
+.boss-preacher.hidden {
+  display: none;
+}
+
+.boss-track.small {
+  flex: 1;
+  height: 9px;
+}
+
 .boss-sub {
   font-size: 10px;
   font-weight: 700;

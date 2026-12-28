@@ -176,7 +176,9 @@ export function buildPulpit(k, group, parts) {
   k.LATHE(body, [[0.36, 0], [0.42, 0.1], [0.52, 0.56]], wood, [0, 1.3, -0.12], { segments: 8 });
   k.TOR(body, 0.52, 0.055, brass, [0, 1.86, -0.12], { rot: [Math.PI / 2, 0, 0], tubularSegments: 8 });
   skull(body, 0, 1.6, 0.36, 1.3, bone, dark);
-  // The preacher.
+  // The preacher has his own joint: shots can tell him from the giant, and he slumps when killed.
+  // Everything on him is placed in the giant's coordinates and then re-parented.
+  const before = body.children.length;
   k.LATHE(body, [[0.3, 0], [0.24, 0.3], [0.2, 0.58], [0.24, 0.72], [0.09, 0.86]], robe, [0, 1.74, -0.14], { segments: 16, scale: [1, 1, 0.8] });
   k.RB(body, 0.1, 0.7, 0.04, 0.015, brass, [0, 2.14, 0.07], { rot: [-0.08, 0, 0] });
   limb(body, [-0.22, 2.42, -0.14], [-0.56, 2.3, 0.02], 0.09, 0.06, robeDark);
@@ -191,8 +193,12 @@ export function buildPulpit(k, group, parts) {
   k.SPH(core, 0.12, rage, [0, 0, 0], { ink: false });
   k.TOR(core, 0.16, 0.025, brass, [0, 0, 0]);
 
+  const preacher = k.pivot(body, 0, 1.78, -0.14);
+  parts.preacher = preacher;
+  for (const piece of body.children.slice(before, -1)) preacher.attach(piece);
+
   // The preacher's head is the weak spot: shots there hit hardest.
-  const head = k.pivot(body, 0, 2.72, -0.1);
+  const head = k.pivot(preacher, 0, 0.94, 0.04);
   parts.head = head;
   k.SPH(head, 0.2, bone, [0, 0, 0], { scale: [0.95, 1.12, 0.95] });
   for (const side of [-1, 1]) k.SPH(head, 0.034, eye, [side * 0.075, 0.02, 0.19], { ink: false });
@@ -200,4 +206,5 @@ export function buildPulpit(k, group, parts) {
   k.CONE(head, 0.19, 0.5, robe, [0, 0.4, -0.02], { seg: 4 });
   k.RB(head, 0.028, 0.2, 0.03, 0.008, brass, [0, 0.36, 0.14], { rot: [-0.3, 0, 0], ink: false });
   k.RB(head, 0.12, 0.028, 0.03, 0.008, brass, [0, 0.38, 0.135], { rot: [-0.3, 0, 0], ink: false });
+  preacher.traverse((o) => { o.userData.preacher = true; });
 }
