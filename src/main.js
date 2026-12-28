@@ -1852,7 +1852,6 @@ function updatePlayer(dt, t) {
 
 function fireWeapon(w) {
   if (!w) return;
-  const dm = damageMultiplierFor(w);
   if (!w.infinite) w.mag = Math.max(0, w.mag - 1);
   camera.updateMatrixWorld(true);
   const muzzlePos = tmpV1;
@@ -1893,7 +1892,7 @@ function fireWeapon(w) {
     const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : dir.clone().negate();
     if (enemy && !enemy.dead) {
       anyHit = true;
-      let dmg = w.stats.damage * dm;
+      let dmg = w.stats.damage;
       if (w.stats.falloff > 0) dmg *= clamp(1.15 - hit.distance / 34, 0.32, 1);
       const isHead = !!hit.object.userData.head;
       const isCrit = isHead || Math.random() < 0.055;
@@ -1929,11 +1928,6 @@ function fireWeapon(w) {
   audio.shoot(w.type);
   if (!w.infinite && w.mag <= 0 && w.reserve > 0) startReload();
   updateHudWeapons();
-}
-
-// Legendary custom names keep their hand-tuned stats; this hook leaves room for future tuning.
-function damageMultiplierFor(w) {
-  return 1;
 }
 
 function tryJump() {
@@ -2104,12 +2098,28 @@ function saveRecord() {
   writeStorage(RECORD_KEY, record);
   pushCloudSave();
 }
+// Add whatever this run has not yet counted toward the lifetime totals.
+function bankRunTotals() {
+  const run = state.run;
+  record.totalKills += run.kills - (run.bankedKills || 0);
+  record.legendaries += run.legendaryFound - (run.bankedLegendaries || 0);
+  run.bankedKills = run.kills;
+  run.bankedLegendaries = run.legendaryFound;
+}
+
+// A closed tab must not lose the run. The run can still go on if the page comes back.
+function saveOnLeave() {
+  if (state.mode === 'menu' || state.runRecorded || !state.run.startedAt) return;
+  bankRunTotals();
+  record.bestWave = Math.max(record.bestWave, state.wave);
+  saveRecord();
+}
+
 function commitRunRecord(final = true) {
   if (final) {
     if (state.runRecorded || !state.run.startedAt) return;
     state.runRecorded = true;
-    record.totalKills += state.run.kills;
-    record.legendaries += state.run.legendaryFound;
+    bankRunTotals();
   }
   record.bestWave = Math.max(record.bestWave, state.wave);
   saveRecord();
@@ -2592,7 +2602,13 @@ function updateClock(dt) {
   }
   if (!c.active || !state.waveInProgress) return;
   if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
+  const before = c.left;
   c.left = Math.max(0, c.left - dt);
+  // One tick a second for the last ten, two a second for the last five.
+  if (c.left > 0 && c.left <= 10) {
+    const step = c.left <= 5 ? 2 : 1;
+    if (Math.ceil(c.left * step) < Math.ceil(before * step)) audio.clockTick(c.left <= 5);
+  }
   if (!c.lastBell && c.left <= 10) {
     c.lastBell = true;
     showBanner('LAST BELL', '10 SECONDS', 'Clear the floor. The gate is about to seal.', 1700, true);
@@ -2706,7 +2722,7 @@ function sealFloor() {
   renderEndStats(els.sealedStats);
   els.sealed.classList.remove('hidden');
   ensurePadFocus();
-  audio.shieldBreak();
+  audio.gateSealed();
 }
 
 function clearFloorEntities() {
@@ -2938,6 +2954,7 @@ function endFloor() {
   addCredits(Math.round(creditPay * gradeMult));
   addXp(xpPay);
   if (res) {
+    audio.clockChime(res.grade);
     spawnTimeCache(res, layout);
     showToast(`ASH CLOCK · ${GRADE_LABEL[res.grade]} · cleared in ${formatDuration(res.used)}${res.carry > 0 ? ` · +${res.carry}s carried` : ''}`, 2800);
   }
@@ -3889,6 +3906,7 @@ function registerEvents() {
     input.fireHeld = false;
     showPadIndicator('GAMEPAD DISCONNECTED');
   });
+  window.addEventListener('pagehide', saveOnLeave);
   document.addEventListener('pointerlockchange', handlePointerLockChange);
   document.addEventListener('pointerlockerror', lockUnavailable);
   document.addEventListener('mousemove', onMouseMove);
@@ -3903,7 +3921,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
-window.__game = {
+if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, localSaveData, getCloudStatus, mergeSave,

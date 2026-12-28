@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- **Ash Clock sounds.** A tick each second for the last ten, a faster pulse for the last five, a chime on a clear and a gate-sealed sound.
+
+### Fixed
+
+- Closing the tab mid-run keeps your kills, legendaries and best depth.
+- The debug helpers (`window.__game`) are now only in the dev server, not the live game.
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
