@@ -4,7 +4,7 @@ A single-player, browser-playable, cel-shaded wasteland FPS with random floors, 
 
 You are only human: 100 health, no shield, the same legs. Gear is your power. Descend into the Pit, clear each random floor before the Ash Clock runs out, and take what the Ashen Choir leaves behind.
 
-Current version: **1.3.0** — see [CHANGELOG.md](CHANGELOG.md).
+Current version: **1.4.0** — see [CHANGELOG.md](CHANGELOG.md).
 
 **Play the game:** [https://adambeltz2.github.io/1st-Person/](https://adambeltz2.github.io/1st-Person/) (live after GitHub Pages is turned on in the repository settings).
 
