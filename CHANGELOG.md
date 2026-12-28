@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Post-processing now multisamples only the scene render. The ink, bloom and output passes use plain one-sample buffers, which cuts render time on weaker computers.
 - Code moved out of `src/main.js` into smaller files. The game plays the same.
 
 ### Added

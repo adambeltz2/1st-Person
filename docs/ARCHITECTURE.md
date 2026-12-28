@@ -25,12 +25,12 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/hud.js` | Banners, toasts, floaters, loot feed and HUD readouts. |
 | `src/effects.js` | Particles and tracers. |
 | `src/minimap.js` | The corner map. |
-| `src/main.js` | Boot, renderer/camera, post-processing (bloom), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, Ash Clock runtime, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
+| `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, Ash Clock runtime, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
-| `src/grit.js` | The look: `GrittyToonMaterial` (procedural grime sheet, projected in object space; used by `toonMaterial()`; ground soot is on for level geometry and off with `soot: false` for creatures, viewmodels and loot) and `createInkPass()` (depth-based ink lines, shadow hatching, grade and film grain; `uGrain` and `uHatch` turn grain and hatching off; needs a depth texture on the composer target). |
+| `src/grit.js` | The look: `GrittyToonMaterial` (procedural grime sheet, projected in object space; used by `toonMaterial()`; ground soot is on for level geometry and off with `soot: false` for creatures, viewmodels and loot) and `createInkPass()` (depth-based ink lines, shadow hatching, grade and film grain; `uGrain` and `uHatch` turn grain and hatching off; reads the depth texture from the scene render target passed to it). |
 | `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. Each kind is built and merged once, then cloned (see Enemy models and hit testing). |
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
 | `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
@@ -70,7 +70,7 @@ Only `playing` runs the simulation (`updatePlaying` inside the `animate` loop). 
 1. Clamp `dt` to 0.05 s; advance `state.time` (not while paused, in the arsenal or in the market); adapt render resolution (`adaptResolution`); poll the gamepad (`pollGamepad`).
 2. `playing`: `updatePlaying(dt, t)` runs `updatePlayer` → `updateViewmodel` → `updateWeapon` → `revealAroundPlayer` → `updateFloor` → `updateClock` → `updateEnemies` → `updateBolts` → `updatePickups` → `updateHudDynamic`.
 3. Menu states run the slow orbit camera.
-4. Update world, particles, tracers; redraw enemy health bars and minimap while a run is on screen; render through the `EffectComposer` (scene pass → bloom → output pass).
+4. Update world, particles, tracers; redraw enemy health bars and minimap while a run is on screen; render through the `EffectComposer` (scene pass into one 4x multisampled target → ink pass, which reads colour and depth from it → bloom pass → output pass). Only the scene target is multisampled; the composer buffers, bloom and output passes use one sample per pixel. In low quality the ink and bloom passes are off, so the scene target is copied straight into a buffer for the output pass.
 
 HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM writes so text/classes change only when needed.
 
