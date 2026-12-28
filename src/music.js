@@ -5,7 +5,7 @@
 //   fight   the full kit and the riff
 //   boss    faster and harder, with a siren over it
 
-const BPM = { calm: 124, explore: 138, fight: 150, boss: 162 };
+const BPM = { calm: 135, explore: 158, fight: 174, boss: 188 };
 // Bass roots per bar (A minor, F, G, E) and the notes of each chord above them.
 const ROOTS = [55, 43.65, 49, 41.2];
 const CHORDS = [[0, 3, 7, 12], [0, 4, 7, 12], [0, 4, 7, 12], [0, 4, 7, 10]];
@@ -32,7 +32,7 @@ export class Music {
     // Bass, riff and stabs are overdriven for bite.
     this.grit = ctx.createWaveShaper();
     const curve = new Float32Array(512);
-    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 3) * 0.5;
+    for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 6) * 0.5;
     this.grit.curve = curve;
     this.grit.oversample = '2x';
     const tame = ctx.createBiquadFilter();
@@ -40,6 +40,17 @@ export class Music {
     tame.frequency.value = 6500;
     this.grit.connect(tame);
     tame.connect(this.duck);
+    // The kick has its own, clipped harder, so it punches through everything.
+    this.punch = ctx.createWaveShaper();
+    const hit = new Float32Array(512);
+    for (let i = 0; i < hit.length; i++) hit[i] = Math.tanh(((i / (hit.length - 1)) * 2 - 1) * 5) * 0.62;
+    this.punch.curve = hit;
+    this.punch.oversample = '2x';
+    const thick = ctx.createBiquadFilter();
+    thick.type = 'lowpass';
+    thick.frequency.value = 3200;
+    this.punch.connect(thick);
+    thick.connect(this.out);
     this.space = ctx.createGain();
     this.space.gain.value = 0.35;
     this.space.connect(reverb);
@@ -117,10 +128,13 @@ export class Music {
   }
 
   kick(t, gain, hard) {
-    this.voice('sine', hard ? 190 : 150, t, 0.34, gain, { to: 42, bus: this.out, attack: 0.002 });
-    if (hard) this.voice('square', 95, t, 0.1, gain * 0.18, { to: 40, cutoff: 600, bus: this.out });
-    this.duck.gain.setTargetAtTime(0.3, t, 0.006);
-    this.duck.gain.setTargetAtTime(1, t + 0.05, 0.07);
+    this.voice('sine', hard ? 230 : 160, t, 0.24, gain * (hard ? 1.5 : 1), { to: 45, bus: hard ? this.punch : this.out, attack: 0.002 });
+    if (hard) {
+      this.voice('triangle', 420, t, 0.05, gain * 0.6, { to: 70, bus: this.punch, attack: 0.002 });
+      this.voice('sine', 58, t + 0.09, 0.16, gain * 0.5, { to: 36, bus: this.punch, attack: 0.03 });
+    }
+    this.duck.gain.setTargetAtTime(0.25, t, 0.005);
+    this.duck.gain.setTargetAtTime(1, t + 0.05, 0.05);
   }
 
   play(step, t) {
@@ -153,7 +167,9 @@ export class Music {
       return;
     }
 
-    if (s % 4 === 0) this.kick(t, mood === 'explore' ? 0.55 : mood === 'boss' ? 0.95 : 0.85, mood !== 'explore');
+    if (s % 4 === 0) this.kick(t, mood === 'explore' ? 0.6 : mood === 'boss' ? 1 : 0.9, mood !== 'explore');
+    // Extra kicks push into the next bar.
+    if (loud && (s === 14 || (mood === 'boss' && (s === 7 || s === 15)))) this.kick(t, 0.55, true);
 
     // The driving bass.
     const note = BASS_LINE[s];
