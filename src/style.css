@@ -1351,6 +1351,17 @@ kbd {
   white-space: nowrap;
 }
 
+.bomb-status {
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(12, 8, 14, 0.78);
+  color: #8d7f86;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+.bomb-status.ready { color: #ffa13a; }
+
 .weapon-slots {
   display: flex;
   gap: 6px;

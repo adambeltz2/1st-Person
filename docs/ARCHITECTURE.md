@@ -73,7 +73,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 
 | Mode | Buttons |
 | --- | --- |
-| Playing | Left stick move, right stick aim, `RT` shoot, `LT`/`L3` sprint, `A` jump, `B` take loot, `X` reload, `Y`/`RB`/D-pad right next gun, `LB`/D-pad left previous gun, `VIEW` Field Arsenal, `START` pause. |
+| Playing | Left stick move, right stick aim, `RT` shoot, `LT`/`L3` sprint, `A` jump, `B` take loot, `X` reload, `Y`/D-pad right next gun, D-pad left previous gun, `LB` melee, `RB` bomb, `R3` sights, `VIEW` Field Arsenal, `START` pause. |
 | Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on the focused volume slider change the volume. |
 
 ## Run and floor lifecycle
