@@ -58,6 +58,55 @@ function grime() {
     ctx.fillStyle = gray(rnd() < 0.75 ? 55 : 250, 0.5);
     ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2);
   }
+  for (let i = 0; i < 16; i++) { // jagged cracks with a chipped, pale lip
+    let x = rnd() * size, y = rnd() * size, a = rnd() * Math.PI * 2;
+    const points = [[x, y]];
+    for (let k = 4 + Math.floor(rnd() * 7); k > 0; k--) {
+      a += (rnd() - 0.5) * 1.5;
+      x += Math.cos(a) * (8 + rnd() * 26);
+      y += Math.sin(a) * (8 + rnd() * 26);
+      points.push([x, y]);
+    }
+    const w = 1.6 + rnd() * 2.6;
+    wrap(() => {
+      for (const [color, offset, width] of [[gray(245, 0.55), 2, w * 0.6], [gray(12, 0.95), 0, w]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        points.forEach(([px, py], k) => (k ? ctx.lineTo(px + offset, py + offset) : ctx.moveTo(px + offset, py + offset)));
+        ctx.stroke();
+      }
+    });
+  }
+  // Green channel: where rust and filth have run. Blotches with drips falling from them.
+  const mask = document.createElement('canvas');
+  mask.width = mask.height = size;
+  const rust = mask.getContext('2d');
+  rust.fillStyle = '#000';
+  rust.fillRect(0, 0, size, size);
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * size, y = rnd() * size, r = 10 + rnd() * 34;
+    const drips = Array.from({ length: 3 + Math.floor(rnd() * 5) }, () => ({ dx: (rnd() - 0.5) * r * 1.6, len: 20 + rnd() * 110, w: 1.5 + rnd() * 4 }));
+    const dots = Array.from({ length: 26 }, () => ({ dx: (rnd() - 0.5) * r * 2, dy: (rnd() - 0.5) * r * 1.3, s: 2 + rnd() * r * 0.35 }));
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        rust.fillStyle = 'rgba(255,255,255,0.5)';
+        for (const d of dots) { rust.beginPath(); rust.arc(x + ox + d.dx, y + oy + d.dy, d.s, 0, Math.PI * 2); rust.fill(); }
+        for (const d of drips) {
+          // Canvas down is down the wall once the texture is flipped onto it.
+          const g = rust.createLinearGradient(0, y + oy, 0, y + oy + d.len);
+          g.addColorStop(0, 'rgba(255,255,255,0.9)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          rust.fillStyle = g;
+          rust.fillRect(x + ox + d.dx, y + oy, d.w, d.len);
+        }
+      }
+    }
+  }
+  const pixels = ctx.getImageData(0, 0, size, size);
+  const rustPixels = rust.getImageData(0, 0, size, size).data;
+  for (let i = 0; i < pixels.data.length; i += 4) pixels.data[i + 1] = rustPixels[i];
+  ctx.putImageData(pixels, 0, 0);
   grimeTexture = new THREE.CanvasTexture(canvas);
   grimeTexture.wrapS = grimeTexture.wrapT = THREE.RepeatWrapping;
   grimeTexture.anisotropy = 4;
@@ -71,21 +120,28 @@ export class GrittyToonMaterial extends THREE.MeshToonMaterial {
   onBeforeCompile(shader) {
     shader.uniforms.uGrime = { value: grime() };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGritPos;\nvarying vec3 vGritNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGritPos = position;\nvGritNormal = normal;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGritPos;\nvarying vec3 vGritNormal;\nvarying float vGritHeight;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGritPos = position;\nvGritNormal = normal;\nvGritHeight = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uGrime;
 varying vec3 vGritPos;
 varying vec3 vGritNormal;
-float gritAt(vec3 p, vec3 w) {
-  return texture2D(uGrime, p.zy).r * w.x + texture2D(uGrime, p.xz).r * w.y + texture2D(uGrime, p.xy).r * w.z;
+varying float vGritHeight;
+vec2 gritAt(vec3 p, vec3 w) {
+  return texture2D(uGrime, p.zy).rg * w.x + texture2D(uGrime, p.xz).rg * w.y + texture2D(uGrime, p.xy).rg * w.z;
 }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 vec3 gritW = pow(abs(normalize(vGritNormal)), vec3(4.0));
 gritW /= gritW.x + gritW.y + gritW.z;
-float gritShade = gritAt(vGritPos * 0.31, gritW) * 0.6 + gritAt(vGritPos * 1.43 + 0.37, gritW) * 0.4;
-diffuseColor.rgb *= clamp((gritShade - 0.71) * 1.9 + 1.0, 0.3, 1.45);`);
+vec2 gritBig = gritAt(vGritPos * 0.31, gritW);
+vec2 gritSmall = gritAt(vGritPos * 1.43 + 0.37, gritW);
+float gritShade = gritBig.r * 0.6 + gritSmall.r * 0.4;
+diffuseColor.rgb *= clamp((gritShade - 0.71) * 2.7 + 0.98, 0.16, 1.6);
+float rustAmount = clamp(gritBig.g * 0.85 + gritSmall.g * 0.3, 0.0, 1.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.055, 0.018), rustAmount * 0.62);
+// Soot and splashed mud climb from the ground.
+diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 1.5, vGritHeight + (gritShade - 0.7) * 1.6)) * (1.0 - gritW.y);`);
   }
 
   customProgramCacheKey() { return 'gritty-toon'; }
@@ -114,22 +170,35 @@ const InkShader = {
     uniform float far;
     uniform float time;
     varying vec2 vUv;
-    float depthAt(vec2 offset) { return texture2D(tDepth, vUv + offset * texel).x; }
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    vec2 wobble;
+    float depthAt(vec2 offset) { return texture2D(tDepth, vUv + (offset + wobble) * texel).x; }
     void main() {
       vec3 color = texture2D(tDiffuse, vUv).rgb;
+      // A hand never draws a ruled line: nudge the samples in small patches.
+      // Smooth waves, not random blocks, so lines waver without breaking into squares.
+      vec2 px = vUv / texel;
+      wobble = vec2(sin(px.y * 0.19) + sin(px.y * 0.057 + px.x * 0.02), sin(px.x * 0.17) + sin(px.x * 0.063 + px.y * 0.02)) * 0.6;
+      // Whole pixels only: in-between samples read unevenly and ink flat floors by mistake.
+      wobble = floor(wobble + 0.5);
       float c = depthAt(vec2(0.0));
-      float w = 1.25; // line weight in pixels
+      float w = floor(2.0 + 0.6 * sin(px.x * 0.031 + px.y * 0.047) + 0.5); // line weight in pixels, swelling and thinning
       float across = abs(depthAt(vec2(w, 0.0)) + depthAt(vec2(-w, 0.0)) - 2.0 * c);
       float up = abs(depthAt(vec2(0.0, w)) + depthAt(vec2(0.0, -w)) - 2.0 * c);
       float dist = near * far / (far - c * (far - near));
       float edge = (across + up) * (far - near) / (near * far) * dist;
-      float ink = smoothstep(0.006, 0.02, edge) * (1.0 - smoothstep(35.0, 80.0, dist));
-      color *= 1.0 - 0.9 * ink;
+      float ink = smoothstep(0.005, 0.016, edge) * (1.0 - smoothstep(35.0, 80.0, dist));
       float luma = dot(color, vec3(0.299, 0.587, 0.114));
-      color = mix(vec3(luma), color, 0.9);
-      color = 0.18 * pow(max(color, 0.0) / 0.18, vec3(1.07));
-      float grain = fract(sin(dot(vUv / texel + time, vec2(12.9898, 78.233))) * 43758.5453);
-      color *= 0.94 + grain * 0.12;
+      color = mix(vec3(luma), color, 0.8);
+      color = 0.18 * pow(max(color, 0.0) / 0.18, vec3(1.13));
+      // Pen hatching in the shadows.
+      float stroke = smoothstep(0.55, 0.72, fract((px.x + px.y + 2.0 * sin(px.x * 0.05)) / 6.0));
+      color *= 1.0 - 0.3 * stroke * (1.0 - smoothstep(0.008, 0.07, luma));
+      color *= 1.0 - 0.96 * ink;
+      float grain = hash(px + time);
+      color *= 0.9 + grain * 0.2;
+      vec2 fromCentre = vUv - 0.5;
+      color *= 1.0 - 0.5 * smoothstep(0.12, 0.5, dot(fromCentre, fromCentre));
       gl_FragColor = vec4(color, 1.0);
     }`,
 };
