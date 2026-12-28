@@ -60,6 +60,7 @@ npm run dev -- --port 3000 --strictPort
 | `W A S D` | Move |
 | Mouse | Aim |
 | `LMB` | Shoot |
+| Hold `RMB` | Aim down sights |
 | `R` | Reload |
 | `1–4` / wheel | Swap gun |
 | `E` | Swap a gun or gear, open the bench or market |
@@ -78,6 +79,7 @@ Plug in a standard-mapping controller (Xbox, PlayStation, 8BitDo or similar) and
 | Left stick | Move |
 | Right stick | Aim |
 | `RT` | Shoot |
+| `R3` (click right stick) | Sights on or off |
 | `LT` / `L3` | Sprint |
 | `A` | Jump; pick in menus |
 | `B` | Take a gun or wear gear; go back |

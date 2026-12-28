@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Aim down sights.** Hold the right mouse button, or click the right stick, to zoom in and shoot straighter. Snipers get a scope. You walk slower while aiming.
 - **Explosive barrels.** Red barrels with yellow bands blow up when shot, or when caught in a blast. They hurt enemies and you, and walls stop the blast.
 
 ### Fixed
