@@ -1971,9 +1971,9 @@ function pickupGear(pickup) {
   if (state.mode === 'inventory') renderInventory();
 }
 
-// Bag swaps are for quiet moments: no enemy may be awake.
+// Bag swaps are for quiet moments: no enemy may be awake. Practice targets never count.
 function inCombat() {
-  return enemies.some((e) => !e.dead) || state.pit.queue.length > 0;
+  return enemies.some((e) => !e.dead && !e.dummy) || state.pit.queue.length > 0;
 }
 function wearFromBag(i) {
   const g = player.bag[i];
