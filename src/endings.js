@@ -1,6 +1,6 @@
 // The death and victory screens, run stats and the copyable summary.
 import { RARITIES } from './loot.js';
-import { runSummary } from './run.js';
+import { runSummary, seedLinkText } from './run.js';
 
 export function createEndings({
   player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock,
@@ -48,12 +48,20 @@ export function createEndings({
       gun: best ? best.name : null, seconds: elapsed / 1000, grades: state.run.grades,
     });
     for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';
+    for (const button of document.querySelectorAll('.btn-seed-link')) button.textContent = 'COPY SEED LINK';
   }
 
   function copySummary(button) {
     const done = (ok) => { button.textContent = ok ? 'COPIED' : 'COULD NOT COPY'; };
     if (!navigator.clipboard || !state.summary) { done(false); return; }
     navigator.clipboard.writeText(state.summary).then(() => done(true), () => done(false));
+  }
+
+  function copySeedLink(button) {
+    const link = seedLinkText(state.seed.label, window.location.href);
+    const done = (ok) => { button.textContent = ok ? 'LINK COPIED' : 'COULD NOT COPY'; };
+    if (!navigator.clipboard || !link) { done(false); return; }
+    navigator.clipboard.writeText(link).then(() => done(true), () => done(false));
   }
 
   // Results screens ignore keys and pad buttons briefly, so a reload or jump pressed
@@ -146,5 +154,5 @@ export function createEndings({
     requestLock();
   }
 
-  return { die, renderEndStats, showVictory, copySummary, continueEndless, endScreenReady };
+  return { die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady };
 }

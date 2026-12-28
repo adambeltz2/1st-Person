@@ -37,7 +37,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
 | `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
-| `src/run.js` | Run seeds, per-floor seeds and the Daily Pit best. Layouts, enemies and champions follow the seed; loot does not. |
+| `src/run.js` | Run seeds, per-floor seeds, seed share links and the Daily Pit best. Layouts, enemies and champions follow the seed; loot does not. |
 | `src/market.js` | Ash Market stock and prices. The stall and its screen are in `pickups.js`. |
 | `src/status.js` | Damage-over-time refresh (`refreshDot`) for burn and corrode: keeps the gun that set the strongest active effect. |
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. Only untextured parts with matching materials merge; the rest keep their own mesh. Checked by `npm run check`. |

@@ -1,5 +1,7 @@
 // Run seeds and the Daily Pit. A seed fixes every floor of a run: layout, enemies
 // and champions. Loot drops stay random.
+export const GAME_URL = 'https://adambeltz2.github.io/1st-Person/';
+
 const hash = (text) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
@@ -29,6 +31,28 @@ export function floorSeed(runSeed, depth) {
   return hash(`${runSeed >>> 0}:${depth}`);
 }
 
+// Build a shareable link that opens the game with a seed filled in.
+export function seedLinkText(label, baseUrl = GAME_URL) {
+  const parsed = parseSeed(label);
+  if (!parsed) return '';
+  let url;
+  try { url = new URL(baseUrl); } catch { url = new URL(GAME_URL); }
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('seed', parsed.label);
+  return url.toString();
+}
+
+// Read a seed link's query string. Returns null when there is no seed parameter,
+// { ok: false } when the seed is empty or too long, and { ok: true, label } when valid.
+export function readSeedLink(search = '') {
+  const params = new URLSearchParams(search);
+  if (!params.has('seed')) return null;
+  const clean = String(params.get('seed') ?? '').trim().replace(/\s+/g, ' ');
+  if (!clean || clean.length > 32 || /[\u0000-\u001f\u007f]/.test(clean)) return { ok: false, label: '' };
+  return { ok: true, label: parseSeed(clean).label };
+}
+
 // Best result for one day's Daily Pit: deeper wins, then more kills.
 export function betterDaily(best, result) {
   if (!best || best.date !== result.date) return result;
@@ -46,7 +70,7 @@ export function runSummary({ outcome, depth, kills, seed, dailyDate, gun, second
     `Swift ${g.swift || 0} / Steady ${g.steady || 0} / Scraped ${g.scraped || 0}`,
     `Best gun: ${gun || 'none'}`,
     `Seed: ${seed}`,
-    'https://adambeltz2.github.io/1st-Person/',
+    GAME_URL,
   ].join('\n');
 }
 

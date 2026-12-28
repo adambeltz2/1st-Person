@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - Continue a run after closing or reloading the page. It restarts from the floor you were on, or the prep room. The Daily Pit cannot be continued (#95).
+- Seed share links: copy a seed link from any end screen, or open the game with `?seed=...` to fill the seed field. Bad links fall back to random floors (#110).
 
 ## [1.5.2] - 2026-12-28
 
