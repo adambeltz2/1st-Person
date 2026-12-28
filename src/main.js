@@ -3409,14 +3409,33 @@ function endFloor() {
   showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Walk into the gold gate to go down.', 2300, false);
 }
 
+// Breaking the Herald ends the floor. Any enemy still awake falls with it, without
+// loot or kill credit, and shots in the air are wiped so the cleared floor is safe.
+function clearBossLeftovers() {
+  for (const e of enemies) {
+    if (e.dead || e.dummy) continue;
+    e.dead = true;
+    e.hp = 0;
+    e.state = 'dying';
+    e.deathT = 0;
+    e.attacking = false;
+    e.attack = null;
+    if (e.barEl) { e.barEl.remove(); e.barEl = null; }
+  }
+  for (const b of bolts) scene.remove(b.group);
+  bolts.length = 0;
+  rebuildRayTargets();
+}
+
 function maybeEndFloor() {
   if (state.mode !== 'playing' || !state.waveInProgress) return;
   const layout = state.layout;
-  // Champion floors: breaking the Herald ends the floor. The rest of the pack is left behind.
+  // Champion floors: breaking the Herald ends the floor. Leftover enemies fall with it.
   if (layout && layout.isBoss) {
     if (bossStanding()) return;
     state.floorSpawns = [];
     state.pit.queue.length = 0;
+    clearBossLeftovers();
     endFloor();
     return;
   }
