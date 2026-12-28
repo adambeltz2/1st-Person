@@ -12,6 +12,7 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, CELL, GRID, ORIGIN } from './dungeon.js';
 import { generateWeapon, generateGear, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
+import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
@@ -81,10 +82,12 @@ scene.add(camera);
 const world = createWorld(scene, renderer);
 
 // Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
-const composer = new EffectComposer(renderer);
+// The composer draws off screen, so it needs its own multisampling to smooth edges.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
 composer.setPixelRatio(pixelRatio);
 composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
+composer.addPass(createInkPass(camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());

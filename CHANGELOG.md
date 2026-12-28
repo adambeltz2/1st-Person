@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- **A grittier comic look.** Ink lines on every edge, hand-painted grime on every surface, a washed-out grainy finish, rounded walls and props, and smoothed edges.
+
+### Fixed
+
+- The version badge no longer covers the Featured Loot heading on short windows.
+
 ### Added
 
 - An on-screen reminder during play that **Esc** frees the mouse and pauses.

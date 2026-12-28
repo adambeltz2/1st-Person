@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
+import { softBox, toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -1044,19 +1044,19 @@ export function buildDungeon(layout, renderer) {
 
   const stoneMat = toonMaterial(0x3a2c35);
   const stoneTopMat = toonMaterial(0x54404a);
-  const ochreMat = toonMaterial(0x8a5a2c, { flatShading: true });
-  const darkStone = toonMaterial(0x241c25, { flatShading: true });
-  const pillarMat = toonMaterial(0x4c3c46, { flatShading: true });
-  const pillarLight = toonMaterial(0x6c5962, { flatShading: true });
-  const bandMat = toonMaterial(0x8a5629, { flatShading: true });
+  const ochreMat = toonMaterial(0x8a5a2c);
+  const darkStone = toonMaterial(0x241c25);
+  const pillarMat = toonMaterial(0x4c3c46);
+  const pillarLight = toonMaterial(0x6c5962);
+  const bandMat = toonMaterial(0x8a5629);
   const runeMat = new THREE.MeshBasicMaterial({ color: 0xffa13a, fog: false });
-  const crateWood = toonMaterial(0x5a3b2c, { flatShading: true });
-  const crateMetal = toonMaterial(0x4b454e, { flatShading: true });
-  const crateEdge = toonMaterial(0x8b5b2c, { flatShading: true });
-  const boneMat = toonMaterial(0x9b8b78, { flatShading: true });
-  const boneLight = toonMaterial(0xc0ae93, { flatShading: true });
-  const ironMat = toonMaterial(0x28212b, { flatShading: true });
-  const brassMat = toonMaterial(0x9a6a2c, { flatShading: true });
+  const crateWood = toonMaterial(0x5a3b2c);
+  const crateMetal = toonMaterial(0x4b454e);
+  const crateEdge = toonMaterial(0x8b5b2c);
+  const boneMat = toonMaterial(0x9b8b78);
+  const boneLight = toonMaterial(0xc0ae93);
+  const ironMat = toonMaterial(0x28212b);
+  const brassMat = toonMaterial(0x9a6a2c);
   const deadMat = new THREE.MeshBasicMaterial({ color: 0x120a10, fog: false });
 
   const registerHits = (root) => {
@@ -1076,35 +1076,35 @@ export function buildDungeon(layout, renderer) {
   // --- Walls (merged edge segments) ----------------------------------------
   const baseH = WALL_H - 1.05;
   for (const w of layout.walls) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(w.w, baseH, w.d), stoneMat);
+    const base = new THREE.Mesh(softBox(w.w, baseH, w.d, 1), stoneMat);
     base.position.set(w.x, baseH / 2, w.z);
     base.receiveShadow = true;
     ink(base, 1.016);
     group.add(base);
     // Plinth, carved course lines and a cornice break up the long wall faces.
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.16, 0.6, w.d + 0.16), darkStone);
+    const plinth = new THREE.Mesh(softBox(w.w + 0.16, 0.6, w.d + 0.16, 1), darkStone);
     plinth.position.set(w.x, 0.3, w.z);
     plinth.receiveShadow = true;
     ink(plinth, 1.03);
     group.add(plinth);
-    const courseA = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.06, 0.055, w.d + 0.06), darkStone);
+    const courseA = new THREE.Mesh(softBox(w.w + 0.06, 0.055, w.d + 0.06, 1), darkStone);
     courseA.position.set(w.x, 1.52, w.z);
     group.add(courseA);
-    const courseB = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.06, 0.055, w.d + 0.06), darkStone);
+    const courseB = new THREE.Mesh(softBox(w.w + 0.06, 0.055, w.d + 0.06, 1), darkStone);
     courseB.position.set(w.x, 2.78, w.z);
     group.add(courseB);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.3, 1.05, w.d + 0.3), stoneTopMat);
+    const top = new THREE.Mesh(softBox(w.w + 0.3, 1.05, w.d + 0.3, 1), stoneTopMat);
     top.position.set(w.x, baseH + 0.525, w.z);
     top.receiveShadow = true;
     ink(top, 1.035);
     group.add(top);
-    const cornice = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.24, 0.2, w.d + 0.24), darkStone);
+    const cornice = new THREE.Mesh(softBox(w.w + 0.24, 0.2, w.d + 0.24, 1), darkStone);
     cornice.position.set(w.x, baseH - 0.02, w.z);
     cornice.receiveShadow = true;
     ink(cornice, 1.035);
     group.add(cornice);
     // A thin ochre line under the cap gives the walls a worn painted band.
-    const band = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.1, 0.16, w.d + 0.1), ochreMat);
+    const band = new THREE.Mesh(softBox(w.w + 0.1, 0.16, w.d + 0.1, 1), ochreMat);
     band.position.set(w.x, baseH - 0.28, w.z);
     group.add(band);
     // Carved pilasters along long walls give scale and a rhythm of light and shade.
@@ -1165,7 +1165,7 @@ export function buildDungeon(layout, renderer) {
     p.add(capMould);
     p.add(cylMesh(1.58, 1.5, 0.4, pillarMat, { pos: [0, 5.6, 0], segments: 8, castShadow: true, ink: 1.035 }));
     // A broken crown stone sits on the abacus to catch the moonlight.
-    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), pillarLight);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 2), pillarLight);
     crown.position.set(0.16, 5.92, 0.08);
     crown.scale.set(0.98, 0.46, 0.9);
     crown.rotation.set(0.25, 0.4, 0.15);
@@ -1213,7 +1213,7 @@ export function buildDungeon(layout, renderer) {
   }
 
   // --- Barrels --------------------------------------------------------------
-  const barrelMats = [toonMaterial(0x7a352c, { flatShading: true }), toonMaterial(0x3f5c50, { flatShading: true }), toonMaterial(0x8a6c2f, { flatShading: true })];
+  const barrelMats = [toonMaterial(0x7a352c), toonMaterial(0x3f5c50, { flatShading: true }), toonMaterial(0x8a6c2f, { flatShading: true })];
   for (const b of layout.barrels) {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
@@ -1253,7 +1253,7 @@ export function buildDungeon(layout, renderer) {
     g.add(bowlRim);
     const coalsMat = glowMaterial(0xffa23a);
     for (const [cx, cz, cr] of [[-0.3, 0.14, 0.11], [0.22, -0.16, 0.13], [0.36, 0.2, 0.09], [-0.12, -0.28, 0.1], [0.02, 0.3, 0.08]]) {
-      g.add(mesh(new THREE.DodecahedronGeometry(cr * s, 0), coalsMat, { pos: [cx * s, poleH + 0.53 * s, cz * s], ink: false }));
+      g.add(mesh(new THREE.SphereGeometry(cr * s, 8, 6), coalsMat, { pos: [cx * s, poleH + 0.53 * s, cz * s], ink: false }));
     }
     // Painted flame sprites (dark outline + hot core) instead of plain cones.
     const outerMat = new THREE.SpriteMaterial({ map: flameTex, transparent: true, opacity: 0.96, depthWrite: false, fog: false });
@@ -1285,7 +1285,7 @@ export function buildDungeon(layout, renderer) {
   }
 
   // --- Bone piles -----------------------------------------------------------
-  const pileGeo = new THREE.DodecahedronGeometry(0.28, 0);
+  const pileGeo = new THREE.SphereGeometry(0.26, 10, 8);
   for (const b of layout.bones) {
     const pile = new THREE.Mesh(pileGeo, boneMat);
     pile.position.set(b.x, 0.13 * b.s, b.z);

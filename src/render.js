@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GrittyToonMaterial } from './grit.js';
 
 // Shared cel-shading kit. A tiny 4-step gradient map gives every surface hard light bands.
-const gradientData = new Uint8Array([26, 74, 150, 255]);
+const gradientData = new Uint8Array([34, 88, 168, 255]);
 export const toonGradient = new THREE.DataTexture(gradientData, gradientData.length, 1, THREE.RedFormat);
 toonGradient.minFilter = THREE.NearestFilter;
 toonGradient.magFilter = THREE.NearestFilter;
@@ -15,7 +16,7 @@ export const outlineMaterial = new THREE.MeshBasicMaterial({
 });
 
 export function toonMaterial(color, options = {}) {
-  return new THREE.MeshToonMaterial({
+  return new GrittyToonMaterial({
     color,
     gradientMap: toonGradient,
     ...options,
@@ -48,12 +49,18 @@ export function mesh(geometry, material, options = {}) {
   return m;
 }
 
+// Boxes have rounded edges so the world does not read as stacked blocks.
+export function softBox(w, h, d, segments = 2) {
+  const radius = Math.min(0.16, Math.min(w, h, d) * 0.3);
+  return new RoundedBoxGeometry(w, h, d, segments, radius);
+}
+
 export function boxMesh(w, h, d, material, options = {}) {
-  return mesh(new THREE.BoxGeometry(w, h, d), material, options);
+  return mesh(softBox(w, h, d), material, options);
 }
 
 export function cylMesh(rTop, rBottom, h, material, options = {}) {
-  return mesh(new THREE.CylinderGeometry(rTop, rBottom, h, options.segments || 8, 1, options.open || false), material, options);
+  return mesh(new THREE.CylinderGeometry(rTop, rBottom, h, Math.max(18, options.segments || 0), 1, options.open || false), material, options);
 }
 
 // Soft-edged kit for creatures and hands: rounded blocks, capsules, spheres, rings and lathe profiles.
