@@ -123,6 +123,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/hud.js` | Banners, toasts, damage numbers, loot feed and HUD readouts. |
 | `src/effects.js` | Spark and dust particles and shot tracers. |
 | `src/minimap.js` | The corner map. |
+| `src/input.js` | Keyboard, mouse, gamepad and pointer lock. |
 | `src/dungeon.js` | Random floor generation (dungeons, arenas, boss floors), props, clock limits and grades. |
 | `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |

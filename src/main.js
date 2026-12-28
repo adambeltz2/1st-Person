@@ -27,6 +27,7 @@ import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle,
 import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
+import { createInput } from './input.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -232,7 +233,6 @@ let nextEnemyId = 1;
 let nextPickupId = 1;
 let shake = 0;
 let hurtFlash = 0;
-let lockTimer = null;
 let muteTimeout = null;
 let lastEnemyShotSound = 0;
 
@@ -3938,295 +3938,21 @@ function animate(now) {
   composer.render();
 }
 
-// ---------------------------------------------------------------------------
-// Input and pointer lock (with a fallback for embedded browsers)
-// ---------------------------------------------------------------------------
-let padIndicatorTimeout = null;
-function showPadIndicator(text, ms = 2200) {
-  if (!els.padIndicator) return;
-  els.padIndicator.textContent = text;
-  els.padIndicator.classList.remove('hidden');
-  clearTimeout(padIndicatorTimeout);
-  padIndicatorTimeout = setTimeout(() => els.padIndicator.classList.add('hidden'), ms);
-}
 
-// The overlay that currently takes input, or null while playing.
-function visibleScreen() {
-  switch (state.mode) {
-    case 'menu': return state.manualOpen ? els.manual : els.menu;
-    case 'paused': return els.pause;
-    case 'inventory': return els.inventory;
-    case 'market': return els.market;
-    case 'dead': return els.death;
-    case 'sealed': return els.sealed;
-    case 'victory': return els.victory;
-    default: return null;
-  }
-}
 
-// Buttons, gun cards and the volume slider that a controller can reach on the active screen.
-function padFocusable(root = visibleScreen()) {
-  if (!root) return [];
-  return [...root.querySelectorAll('button:not([disabled]), .loot-card[data-slot], input[type="range"]')]
-    .filter((el) => el.getClientRects().length > 0);
-}
 
-function ensurePadFocus(force = false) {
-  const root = visibleScreen();
-  if (!root) return;
-  const cands = padFocusable(root);
-  if (!cands.length) return;
-  if (!force && cands.includes(document.activeElement)) return;
-  const pick = (state.mode === 'inventory' && root.querySelector('.loot-card.selected'))
-    || root.querySelector('.btn-primary:not([disabled])') || cands[0];
-  if (pick) pick.focus({ preventScroll: true });
-}
 
-// Move the focus ring with the stick or D-pad. Left and right adjust a focused slider.
-function movePadFocus(dx, dy) {
-  const root = visibleScreen();
-  if (!root) return;
-  const list = padFocusable(root);
-  if (!list.length) return;
-  const cur = document.activeElement;
-  if (!list.includes(cur)) { ensurePadFocus(); return; }
-  if (cur.matches('input[type="range"]') && dx !== 0) {
-    // Use the slider's own limits: Aim Speed runs 20..300, while volume stops at 100.
-    const min = Number(cur.min) || 0;
-    const max = Number(cur.max) || 100;
-    cur.value = String(clamp(Number(cur.value) + dx * 5, min, max));
-    cur.dispatchEvent(new Event('input', { bubbles: true }));
-    return;
-  }
-  const cr = cur.getBoundingClientRect();
-  const ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
-  const inDir = (r) => (dx > 0 ? r.left >= cr.right - 4 : dx < 0 ? r.right <= cr.left + 4 : dy > 0 ? r.top >= cr.bottom - 4 : r.bottom <= cr.top + 4);
-  let pool = list.filter((el) => el !== cur && inDir(el.getBoundingClientRect()));
-  if (!pool.length) pool = list.filter((el) => el !== cur);
-  let best = null, bestScore = Infinity;
-  for (const el of pool) {
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const mainD = dx !== 0 ? Math.abs(cx - ccx) : Math.abs(cy - ccy);
-    const crossD = dx !== 0 ? Math.abs(cy - ccy) : Math.abs(cx - ccx);
-    const score = mainD + crossD * 2.4;
-    if (score < bestScore) { best = el; bestScore = score; }
-  }
-  if (best) {
-    best.focus({ preventScroll: true });
-    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-}
 
-// Press the focused element. After a re-render, put the focus back on the same control or card.
-function padActivate() {
-  const root = visibleScreen();
-  if (!root) return;
-  let cands = padFocusable(root);
-  if (!cands.includes(document.activeElement)) { ensurePadFocus(true); cands = padFocusable(root); }
-  const el = document.activeElement;
-  if (!el || !cands.includes(el) || el.matches('input[type="range"]')) return;
-  const key = el.id ? `#${el.id}` : el.dataset.slot !== undefined ? `.loot-card[data-slot="${el.dataset.slot}"]` : null;
-  el.click();
-  if (key) {
-    requestAnimationFrame(() => {
-      const r2 = visibleScreen();
-      const next = r2 && r2.querySelector(key);
-      if (next && !next.disabled && next.getClientRects().length) next.focus({ preventScroll: true });
-      else ensurePadFocus(true);
-    });
-  }
-}
 
-function padMenuNav(dt, pad) {
-  let dx = 0, dy = 0;
-  if (pad.navY) dy = pad.navY;
-  else if (pad.navX) dx = pad.navX;
-  if (!dx && !dy) { input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0; return; }
-  const changed = dx !== input.padNavX || dy !== input.padNavY;
-  input.padNavX = dx; input.padNavY = dy;
-  if (changed) { movePadFocus(dx, dy); input.padNavTimer = 0.36; return; }
-  input.padNavTimer -= dt;
-  if (input.padNavTimer <= 0) { movePadFocus(dx, dy); input.padNavTimer = 0.13; }
-}
 
-function padModeOn() {
-  if (input.mode === 'gamepad') return;
-  input.mode = 'gamepad';
-  document.body.classList.add('pad-active');
-  state.pointerFallback = false;
-  els.lookNote.classList.add('hidden');
-  if (state.mode === 'playing') {
-    // Controller play never takes pointer lock. Drop the mouse lock without pausing.
-    state.prevHadLock = false;
-    if (document.pointerLockElement === els.canvas) {
-      try { document.exitPointerLock(); } catch (err) { /* ignore */ }
-    }
-    state.locked = false;
-    document.body.classList.remove('playing-cursor');
-    input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
-  } else {
-    ensurePadFocus();
-  }
-}
 
-function padModeOff() {
-  if (input.mode !== 'gamepad') return;
-  input.mode = 'kbm';
-  document.body.classList.remove('pad-active');
-}
 
-function handlePadInput(dt, pad) {
-  if (state.mode === 'playing') {
-    if (pad.aim) input.padAim = !input.padAim;
-    if (pad.sprint) input.padAim = false;
-    const look = settings.sensitivity * lookScale() * dt;
-    if (pad.lookX) player.yaw -= pad.lookX * 2.7 * look;
-    if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
-    if (pad.melee) meleeStrike();
-    if (pad.bomb) throwBomb();
-    if (pad.next) cycleWeapon(1);
-    if (pad.prev) cycleWeapon(-1);
-    if (pad.interact) tryInteract();
-    if (pad.reload) startReload();
-    if (pad.jump) tryJump();
-    if (pad.fire) {
-      if (pad.fireJust) input.fireJustPressed = true;
-      input.fireHeld = true;
-    } else if (!input.mouseFireHeld) {
-      input.fireHeld = false;
-    }
-    if (state.mode !== 'playing') return;
-    if (pad.pause) { openPause(); return; }
-    if (pad.arsenal) { openInventory('manage'); return; }
-    return;
-  }
-  // Field manual: the stick or D-pad scrolls the text. A presses the Close button, B or START goes back.
-  if (state.mode === 'menu' && state.manualOpen) {
-    if (pad && (pad.back || pad.pause)) { closeManual(); return; }
-    if (pad && pad.navY && els.manualScroll) els.manualScroll.scrollTop += pad.navY * 640 * dt;
-    if (pad && pad.confirm) padActivate();
-    input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
-    return;
-  }
-  if (pad && (pad.navX || pad.navY)) padMenuNav(dt, pad);
-  else { input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0; }
-  if (state.mode === 'menu') {
-    if (pad && pad.confirm) padActivate();
-    return;
-  }
-  if (state.mode === 'paused') {
-    if (pad && (pad.pause || pad.back)) { resumeGame(); return; }
-    if (pad && pad.confirm) padActivate();
-    return;
-  }
-  if (state.mode === 'market') {
-    if (pad && (pad.back || pad.pause)) { closeMarket(); return; }
-    if (pad && pad.confirm) padActivate();
-    return;
-  }
-  if (state.mode === 'inventory') {
-    if (pad && (pad.arsenal || pad.pause || pad.back)) { closeInventory(); return; }
-    if (pad && pad.confirm) padActivate();
-    return;
-  }
-  if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory') {
-    if (!endScreenReady()) return;
-    if (pad && pad.back) { quitToTitle(); return; }
-    if (pad && pad.confirm) padActivate();
-  }
-}
 
-function pollGamepad(dt) {
-  let pads = null;
-  try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (err) { pads = null; }
-  const pad = readPad(pads, input.padButtons);
-  if (!pad) {
-    if (input.pad) { if (!input.mouseFireHeld) input.fireHeld = false; }
-    input.pad = null;
-    input.padButtons = [];
-    return;
-  }
-  if (pad.any) padModeOn();
-  input.padButtons = pad.buttons;
-  if (input.mode === 'gamepad') {
-    input.pad = pad;
-    handlePadInput(dt, pad);
-  } else {
-    input.pad = null;
-  }
-}
 
-function clearKeys() {
-  for (const k in input.keys) delete input.keys[k];
-}
 
-function lockUnavailable() {
-  if (state.mode !== 'playing' || state.locked || state.pointerFallback) return;
-  clearTimeout(lockTimer);
-  state.pointerFallback = true;
-  els.lookNote.classList.remove('hidden');
-  document.body.classList.add('playing-cursor');
-  showToast('Mouse capture is blocked here. Move the mouse over the screen to aim. Press P to pause.', 3500);
-}
 
-function requestLock() {
-  if (state.mode !== 'playing' || input.mode === 'gamepad') return;
-  state.pointerFallback = false;
-  els.lookNote.classList.add('hidden');
-  let promise = null;
-  try {
-    promise = els.canvas.requestPointerLock();
-  } catch (err) {
-    lockUnavailable();
-    return;
-  }
-  if (promise && typeof promise.catch === 'function') {
-    promise.catch(() => lockUnavailable());
-  }
-  clearTimeout(lockTimer);
-  lockTimer = setTimeout(() => {
-    if (state.mode === 'playing' && !state.locked) lockUnavailable();
-  }, 800);
-}
 
-// In fallback aim mode, a click on the game view tries the mouse lock again. If the
-// browser still refuses, the fallback stays on and the click still fires.
-function retryPointerLock() {
-  if (state.mode !== 'playing' || state.locked || input.mode === 'gamepad') return;
-  try {
-    const promise = els.canvas.requestPointerLock();
-    if (promise && typeof promise.catch === 'function') promise.catch(() => {});
-  } catch (err) { /* stay in fallback aim mode */ }
-}
 
-function handlePointerLockChange() {
-  const isLocked = document.pointerLockElement === els.canvas;
-  state.locked = isLocked;
-  if (isLocked) {
-    if (state.mode !== 'playing') {
-      document.body.classList.remove('playing-cursor');
-      try { document.exitPointerLock(); } catch (err) { /* ignore */ }
-      return;
-    }
-    clearTimeout(lockTimer);
-    state.pointerFallback = false;
-    state.prevHadLock = true;
-    els.lookNote.classList.add('hidden');
-    document.body.classList.add('playing-cursor');
-  } else if (state.mode === 'playing' && state.prevHadLock) {
-    state.prevHadLock = false;
-    // A controller takes over without pausing: it never uses pointer lock.
-    if (input.mode === 'gamepad') {
-      state.locked = false;
-      document.body.classList.remove('playing-cursor');
-      return;
-    }
-    openPause();
-  } else if (state.mode !== 'playing') {
-    state.prevHadLock = false;
-  }
-}
 
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -4238,187 +3964,12 @@ function onResize() {
   camera.updateProjectionMatrix();
 }
 
-function onMouseMove(e) {
-  if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
-  if (state.mode !== 'playing') return;
-  if (!state.locked && !state.pointerFallback) return;
-  const sens = 0.0021 * (state.locked ? 1 : 1.2) * settings.sensitivity * lookScale();
-  player.yaw -= (e.movementX || 0) * sens;
-  player.pitch = clamp(player.pitch - (e.movementY || 0) * sens * (settings.invertY ? -1 : 1), -1.48, 1.48);
-}
 
-function onMouseDown(e) {
-  padModeOff();
-  if (state.mode !== 'playing' || state.time < (state.fireGuardUntil || 0)) return;
-  const onGui = e.target === els.canvas || e.target === document.body;
-  const active = state.locked || (state.pointerFallback && onGui);
-  if (!active) {
-    // A click on the game view takes the mouse back after controller play.
-    if (onGui) requestLock();
-    return;
-  }
-  // A refused lock request (often just after Esc) must not turn capture off for good.
-  if (state.pointerFallback && onGui) retryPointerLock();
-  if (e.button === 0) {
-    input.mouseFireHeld = true;
-    input.fireHeld = true;
-    input.fireJustPressed = true;
-    e.preventDefault();
-  } else if (e.button === 2) {
-    input.mouseAim = true;
-    e.preventDefault();
-  }
-}
 
-function onMouseUp(e) {
-  if (e.button === 2) input.mouseAim = false;
-  if (e.button === 0) {
-    input.mouseFireHeld = false;
-    input.fireHeld = !!(input.pad && input.pad.fire);
-  }
-}
 
-function onWheel(e) {
-  padModeOff();
-  if (state.mode !== 'playing') return;
-  // Normalise to pixels (lines and pages become a pixel amount).
-  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-  const dy = e.deltaY * unit;
-  const dx = e.deltaX * unit;
-  // Trackpads also send sideways swipes, which must not change the gun.
-  if (Math.abs(dy) < 0.5 || Math.abs(dy) <= Math.abs(dx)) return;
-  e.preventDefault();
-  const now = performance.now();
-  // One gesture (or one mouse notch) moves one gun: a short quiet gap starts a new gesture,
-  // and the rest of the same swipe, including its inertial tail, is ignored.
-  if (now - input.wheelAt > 180) { input.wheelAcc = 0; input.wheelSwitched = false; }
-  input.wheelAt = now;
-  if (input.wheelSwitched) return;
-  input.wheelAcc += dy;
-  if (Math.abs(input.wheelAcc) < 20) return;
-  const dir = input.wheelAcc > 0 ? 1 : -1;
-  input.wheelAcc = 0;
-  input.wheelSwitched = true;
-  cycleWeapon(dir);
-}
 
-function keyCodeOf(e) {
-  if (e.code) return e.code;
-  const k = e.key || '';
-  if (k.length === 1) {
-    if (k >= '0' && k <= '9') return `Digit${k}`;
-    if (k >= 'a' && k <= 'z') return `Key${k.toUpperCase()}`;
-    if (k >= 'A' && k <= 'Z') return `Key${k}`;
-    if (k === ' ') return 'Space';
-  }
-  if (k === 'Esc') return 'Escape';
-  return k;
-}
 
-function onKeyDown(e) {
-  padModeOff();
-  const code = keyCodeOf(e);
-  if (state.mode === 'playing') {
-    if (code === 'Tab') { e.preventDefault(); openInventory('manage'); return; }
-    if (code === 'Escape') {
-      if (document.pointerLockElement === els.canvas) { try { document.exitPointerLock(); } catch (err) { /* ignore */ } }
-      else { e.preventDefault(); openPause(); }
-      return;
-    }
-    if (code === 'KeyP') { e.preventDefault(); if (!e.repeat) openPause(); return; }
-    if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
-    if (code === 'KeyR') { e.preventDefault(); if (!e.repeat) startReload(); return; }
-    if (code === 'KeyE') { e.preventDefault(); if (!e.repeat) tryInteract(); return; }
-    if (code === 'KeyV') { e.preventDefault(); if (!e.repeat) meleeStrike(); return; }
-    if (code === 'KeyG') { e.preventDefault(); if (!e.repeat) throwBomb(); return; }
-    if (code.startsWith('Digit')) {
-      const n = Number(code.slice(5));
-      if (n >= 1 && n <= 4 && !e.repeat) switchWeapon(n - 1);
-      return;
-    }
-    if (code === 'Space') {
-      e.preventDefault();
-      if (!e.repeat) tryJump();
-      return;
-    }
-    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') e.preventDefault();
-    input.keys[code] = true;
-    return;
-  }
-  if (state.mode === 'paused') {
-    if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); resumeGame(); return; }
-    if (code === 'Tab') { e.preventDefault(); openInventory('manage'); return; }
-    if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
-    return;
-  }
-  if (state.mode === 'market') {
-    if (code === 'Escape' || (code === 'KeyE' && !e.repeat)) { e.preventDefault(); closeMarket(); }
-    return;
-  }
-  if (state.mode === 'inventory') {
-    if (code === 'Escape') { e.preventDefault(); closeInventory(); return; }
-    if (code === 'Tab') { e.preventDefault(); if (state.inventoryMode === 'manage') closeInventory(); return; }
-    if (code === 'KeyE' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
-    if (code.startsWith('Digit')) {
-      const n = Number(code.slice(5));
-      if (n >= 1 && n <= 4 && player.weapons[n - 1]) {
-        state.selectedSlot = n - 1;
-        renderInventory();
-        audio.ui();
-      }
-    }
-    return;
-  }
-  const onEndScreen = state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory';
-  if (onEndScreen && (e.repeat || !endScreenReady())) {
-    e.preventDefault(); // also stops Space or Enter from pressing the focused button
-    return;
-  }
-  if (state.mode === 'dead') {
-    if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
-    if (code === 'Escape') quitToTitle();
-    return;
-  }
-  if (state.mode === 'sealed') {
-    if (code === 'Enter' || code === 'KeyR') { e.preventDefault(); restartRun(); return; }
-    if (code === 'Escape') quitToTitle();
-    return;
-  }
-  if (state.mode === 'victory') {
-    if (code === 'Enter') { e.preventDefault(); continueEndless(); return; }
-    if (code === 'Escape') quitToTitle();
-    return;
-  }
-  // Title screen and field manual.
-  if (state.manualOpen) {
-    if (code === 'Escape') { e.preventDefault(); closeManual(); return; }
-    // Let readers scroll the manual. Space would otherwise click the focused Close button.
-    if (els.manualScroll) {
-      const page = els.manualScroll.clientHeight * 0.85;
-      let delta = 0;
-      if (code === 'ArrowDown') delta = 70;
-      else if (code === 'ArrowUp') delta = -70;
-      else if (code === 'PageDown' || code === 'Space') delta = e.shiftKey ? -page : page;
-      else if (code === 'PageUp') delta = -page;
-      else if (code === 'Home') delta = -Infinity;
-      else if (code === 'End') delta = Infinity;
-      if (delta !== 0) {
-        e.preventDefault();
-        if (delta === -Infinity) els.manualScroll.scrollTop = 0;
-        else if (delta === Infinity) els.manualScroll.scrollTop = els.manualScroll.scrollHeight;
-        else els.manualScroll.scrollTop += delta;
-      }
-    }
-    return;
-  }
-  if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
-    startGame();
-  }
-}
 
-function onKeyUp(e) {
-  delete input.keys[keyCodeOf(e)];
-}
 
 function refreshMenuLootCards() {
   try {
@@ -4536,6 +4087,12 @@ const {
   addLootFeed, showToast, updateCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
 } = createHud({
   els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
+});
+
+const {
+  ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
+} = createInput({
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 });
 
 // ---------------------------------------------------------------------------

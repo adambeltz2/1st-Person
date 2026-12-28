@@ -211,6 +211,55 @@ try {
   const prep = await page(() => ({ mode: window.__game.state.mode, hp: window.__game.player.hp, bombs: window.__game.bombs.length }));
   check('no bomb in the prep room', prep.mode === 'playing' && prep.hp === 1 && prep.bombs === 0, JSON.stringify(prep));
 
+  // Keyboard, mouse and controller.
+  await page(() => { window.__game.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60); window.__from = window.__game.player.pos.clone(); });
+  const hold = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);
+  await hold('keyDown', 'KeyW', 'w');
+  await gameSeconds(0.4);
+  await hold('keyUp', 'KeyW', 'w');
+  check('W walks', await page(() => window.__game.player.pos.distanceTo(window.__from) > 0.3));
+  await key('KeyP', 'p');
+  check('P pauses', await page(() => window.__game.state.mode === 'paused'));
+  await key('Escape', 'Escape');
+  check('Esc resumes', await page(() => window.__game.state.mode === 'playing'));
+  await key('Tab', 'Tab');
+  check('Tab opens the arsenal', await page(() => window.__game.state.mode === 'inventory'));
+  await key('Escape', 'Escape');
+  await until(() => window.__game.state.mode === 'playing', 'the arsenal to close');
+  await gameSeconds(0.5);
+  const mouse = (type, button) => page(([t, b]) => document.body.dispatchEvent(new MouseEvent(t, { button: b, bubbles: true })), [type, button]);
+  await mouse('mousedown', 2);
+  await gameSeconds(0.4);
+  check('right mouse aims', await page(() => window.__game.player.aim > 0.5));
+  await mouse('mouseup', 2);
+  await gameSeconds(0.4);
+  check('letting go stops aiming', await page(() => window.__game.player.aim < 0.5));
+
+  // A stand-in controller: press a button for one moment.
+  await page(() => {
+    window.__pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad];
+  });
+  // The game reads the pad once per frame, so wait for frames: a slow machine
+  // can miss a button that is only held for a set time.
+  const frames = () => page(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  const press = async (i) => {
+    await frames();
+    await page((n) => { window.__pad.buttons[n] = { pressed: true, value: 1 }; }, i);
+    await frames();
+    await page((n) => { window.__pad.buttons[n] = { pressed: false, value: 0 }; }, i);
+    await frames();
+  };
+  await press(9); // START
+  check('controller START pauses', await page(() => window.__game.state.mode === 'paused'));
+  await press(9);
+  await until(() => window.__game.state.mode === 'playing', 'the controller to resume');
+  check('controller START resumes', true);
+  await press(11); // R3
+  await gameSeconds(0.4);
+  check('controller R3 aims', await page(() => window.__game.player.aim > 0.5));
+  await page(() => { navigator.getGamepads = () => []; });
+
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (err) {
   check('the script finishes', false, `${err.message}${errors.length ? ` | page: ${errors[0]}` : ''}`);
