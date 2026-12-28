@@ -706,7 +706,7 @@ function spawnWeaponPickup(w, x, z, opts = {}) {
   group.position.set(x, arc ? 0.8 : 0, z);
   scene.add(group);
   const p = {
-    id: nextPickupId++, kind: 'weapon', weapon: w, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
+    id: nextPickupId++, kind: 'weapon', manual: !!opts.manual, weapon: w, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
     x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
     settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
   };
@@ -777,7 +777,7 @@ function spawnGearPickup(g, x, z, opts = {}) {
   group.position.set(x, arc ? 0.8 : 0, z);
   scene.add(group);
   const p = {
-    id: nextPickupId++, kind: 'gear', gear: g, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
+    id: nextPickupId++, kind: 'gear', manual: !!opts.manual, gear: g, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
     x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
     settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
   };
@@ -1057,6 +1057,11 @@ function updatePickups(dt, t) {
     const lootable = p.kind === 'weapon' || p.kind === 'gear';
     if (!lootable && d < 1.7 * reach && player.pos.y < 1.3) {
       collectPickup(p);
+      continue;
+    }
+    if (lootable && d < 1.7 * reach && player.pos.y < 1.3 && canAutoTake(p)) {
+      if (p.kind === 'weapon') pickupWeapon(p, true);
+      else pickupGear(p);
       continue;
     }
     if (lootable && d < 3.1 * reach && d < nearestD) {
@@ -1901,6 +1906,13 @@ function ownedCount() {
 }
 
 // --- Gear: stat totals, equip and pickup ------------------------------------
+// Walking over a gun or gear takes it when there is a free slot for it. Anything the
+// player put down themselves stays put until they press E.
+function canAutoTake(p) {
+  if (p.manual || !p.settled || p.age < 0.5) return false;
+  return p.kind === 'weapon' ? player.weapons.some((w) => !w) : !player.gear[p.gear.slot];
+}
+
 // Re-add all worn gear into player.gearMods and resize health and shield.
 function refreshGearMods() {
   const m = emptyGearMods();
@@ -1954,7 +1966,7 @@ function pickupGear(pickup) {
   onGearPicked(g);
   // The old piece goes in the gear bag. With a full bag it drops where the new one lay.
   if (old && player.bag.length < GEAR_BAG_SIZE) player.bag.push(old);
-  else if (old) spawnGearPickup(old, x, z, { arc: true, silent: true });
+  else if (old) spawnGearPickup(old, x, z, { arc: true, silent: true, manual: true });
   state.promptKey = '';
   if (state.mode === 'inventory') renderInventory();
 }
@@ -1978,7 +1990,7 @@ function dropFromBag(i) {
   if (!g) return;
   player.bag.splice(i, 1);
   const x = player.pos.x - Math.sin(player.yaw) * 1.8, z = player.pos.z - Math.cos(player.yaw) * 1.8;
-  spawnGearPickup(g, x, z, { arc: true, silent: true });
+  spawnGearPickup(g, x, z, { arc: true, silent: true, manual: true });
   renderInventory();
   audio.ui();
 }
@@ -2266,7 +2278,8 @@ function onWeaponPicked(w) {
   }
 }
 
-function pickupWeapon(pickup) {
+// `auto` is a walk-over pickup: the gun goes in a free slot without changing what you hold.
+function pickupWeapon(pickup, auto = false) {
   if (!pickup || pickup.kind !== 'weapon' || !pickups.includes(pickup)) return;
   const w = pickup.weapon;
   const free = player.weapons.findIndex((x) => !x);
@@ -2274,7 +2287,8 @@ function pickupWeapon(pickup) {
     removePickupAt(pickup);
     player.weapons[free] = w;
     lendAmmo(w);
-    equipWeapon(free, false);
+    if (!auto || !activeWeapon()) equipWeapon(free, false);
+    else updateHudWeapons();
     onWeaponPicked(w);
     state.promptKey = '';
   } else {
@@ -2644,7 +2658,7 @@ function dropSelectedFromInventory() {
   player.weapons[idx] = null;
   const dx = -Math.sin(player.yaw) * 2.0 + Math.cos(player.yaw) * 0.9;
   const dz = -Math.cos(player.yaw) * 2.0 - Math.sin(player.yaw) * 0.9;
-  spawnWeaponPickup(w, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true });
+  spawnWeaponPickup(w, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true, manual: true });
   if (idx === player.slot) {
     cancelReload();
     const next = player.weapons.findIndex((x) => x);
@@ -2676,7 +2690,7 @@ function doSwap() {
   if (old) {
     const dx = -Math.sin(player.yaw) * 2.0 + Math.cos(player.yaw) * 0.9;
     const dz = -Math.cos(player.yaw) * 2.0 - Math.sin(player.yaw) * 0.9;
-    spawnWeaponPickup(old, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true });
+    spawnWeaponPickup(old, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true, manual: true });
   }
   closeInventory();
 }
@@ -3122,7 +3136,7 @@ function beginFloor(n, seed) {
     const fx = layout.entry.x + (dx / dl) * 3.2, fz = layout.entry.z + (dz / dl) * 3.2;
     spawnGearPickup(generateGear({ slot: 'plating', rarity: 'common', level: 1 }), fx + 1.1, fz, { arc: false, silent: true });
     spawnGearPickup(generateGear({ slot: 'boots', rarity: 'common', level: 1 }), fx - 1.1, fz, { arc: false, silent: true });
-    showToast('You are only human. Your gear is the difference. Take the plating and boots (E).', 3200);
+    showToast('You are only human. Your gear is the difference. Walk over the plating and boots.', 3200);
   }
   audio.waveStart();
   updateVitalsHud();
@@ -3134,7 +3148,7 @@ function beginFloor(n, seed) {
 // carried in, the Ash Market and an arsenal bench. Its gate leads down.
 function enterPrep() {
   if (state.mode !== 'playing' || state.prep) return;
-  const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear }));
+  const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear, manual: p.manual }));
   clearFloorEntities();
   state.prep = true;
   const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
@@ -3164,8 +3178,8 @@ function enterPrep() {
   loot.forEach((item, i) => {
     const x = room.minX + 2.2 + (i % 3) * 2.4;
     const z = room.cz - 7 + (Math.floor(i / 3) % 6) * 2.4;
-    if (item.weapon) spawnWeaponPickup(item.weapon, x, z, { arc: false, silent: true });
-    else spawnGearPickup(item.gear, x, z, { arc: false, silent: true });
+    if (item.weapon) spawnWeaponPickup(item.weapon, x, z, { arc: false, silent: true, manual: item.manual });
+    else spawnGearPickup(item.gear, x, z, { arc: false, silent: true, manual: item.manual });
   });
   spawnMarketStall(layout, [room.minX + 3.2, room.maxZ - 4]);
   spawnBench(room.maxX - 3.2, room.maxZ - 4);
