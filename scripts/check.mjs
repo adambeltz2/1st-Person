@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
-import { mergeSave, mergeIntoCloud, localRecordForAccount } from '../src/cloud.js';
+import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary } from '../src/run.js';
 import { marketStock } from '../src/market.js';
@@ -160,6 +160,21 @@ check('records from another account stay behind', localRecordForAccount(save(8, 
 check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
 check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
 check('a browser with no cloud user keeps its records', localRecordForAccount(save(8, 0.5, 1), 'acct-a', '').record.bestWave === 8);
+
+// The Daily Pit best syncs with the cloud save.
+const daily = (date, depth, kills) => ({ date, depth, kills });
+const withDaily = (d, best = 5, updatedAt = 1) => ({ ...save(best, 0.5, updatedAt), daily: d });
+check('daily best keeps the deeper score for the same day', mergeSave(withDaily(daily('2026-12-28', 4, 20)), withDaily(daily('2026-12-28', 6, 3))).daily.depth === 6);
+check('daily best keeps more kills on the same depth and day', mergeSave(withDaily(daily('2026-12-28', 6, 10)), withDaily(daily('2026-12-28', 6, 8))).daily.kills === 10);
+check('daily best takes the cloud score when the device has none', mergeSave(save(1, 0.3, 1), withDaily(daily('2026-12-28', 3, 4))).daily.depth === 3);
+check('daily best stays local when the cloud has none', mergeSave(withDaily(daily('2026-12-28', 3, 4)), save(1, 0.3, 1)).daily.depth === 3);
+check('the later day wins for a stale cloud daily best', mergeDaily(daily('2026-12-28', 2, 5), daily('2026-12-27', 9, 40)).date === '2026-12-28');
+check('the later day wins for a stale local daily best', mergeDaily(daily('2026-12-27', 9, 40), daily('2026-12-28', 2, 5)).date === '2026-12-28');
+check('a junk daily best is dropped', mergeSave(withDaily(daily('yesterday', 3, 4)), null).daily === null);
+check('daily bests from another account stay behind', localRecordForAccount(withDaily(daily('2026-12-28', 3, 4)), 'acct-a', 'acct-b').daily === null);
+stored = withDaily(daily('2026-12-28', 9, 30), 12, 50);
+const syncedDaily = await mergeIntoCloud(fakeStore, {}, withDaily(daily('2026-12-28', 5, 12), 4, 10));
+check('a sync writes the merged daily best and never lowers it', stored.daily.depth === 9 && syncedDaily.daily.depth === 9 && syncedDaily.daily.kills === 30);
 
 // Ground soot belongs to level geometry; creatures, hands, guns and loot turn it off.
 const levelMat = toonMaterial(0xffffff);
