@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- Damage over time starts fresh after it ends, so a weaker burn or corrode no longer uses an old, stronger value. Lifesteal counts toward the gun that set the active effect.
+
 ## [1.4.1] - 2026-12-28
 
 ### Changed

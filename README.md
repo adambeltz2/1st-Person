@@ -119,6 +119,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/settings.js` | Player setting defaults and limits. |
 | `src/run.js` | Run seeds and the Daily Pit. |
 | `src/market.js` | Ash Market stock and prices. |
+| `src/status.js` | Damage-over-time refresh helper for burn and corrode. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |
 | `src/audio.js` | WebAudio sound engine. |
 | `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |

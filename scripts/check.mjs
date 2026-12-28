@@ -6,6 +6,7 @@ import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
 import { marketStock } from '../src/market.js';
+import { refreshDot } from '../src/status.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -169,6 +170,18 @@ for (let i = 0; i < 60; i++) {
   const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
 }
+
+const dot = { time: 0, dps: 0, weapon: null };
+const strongGun = { name: 'strong' };
+const weakGun = { name: 'weak' };
+refreshDot(dot, 40, strongGun, 3.2);
+refreshDot(dot, 5, weakGun, 3.2);
+check('a weaker effect keeps the stronger gun', dot.weapon === strongGun && dot.dps === 40 && dot.time === 3.2);
+refreshDot(dot, 50, weakGun, 3.2);
+check('a stronger effect takes over', dot.weapon === weakGun && dot.dps === 50);
+dot.time = 0;
+refreshDot(dot, 5, strongGun, 3.2);
+check('an ended effect starts fresh', dot.weapon === strongGun && dot.dps === 5);
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
