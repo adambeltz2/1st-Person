@@ -14,11 +14,11 @@ Current version: **1.4.0** — see [CHANGELOG.md](CHANGELOG.md).
 
 | | |
 | --- | --- |
-| ![Boss arena with the Herald of Ash, Bone Husk, Choir Gunner and Ash Stalker](docs/screenshots/boss-arena.png) | ![Gameplay with controller hints, carved walls, flame braziers and a legendary rifle](docs/screenshots/gameplay.png) |
+| ![Boss arena with the Herald of Ash, Bone Husk, Choir Gunner and Ash Stalker](docs/screenshots/boss-arena.png) | ![Gameplay among carved pillars with a legendary rifle](docs/screenshots/gameplay.png) |
 | ![The four enemy models: Ash Stalker, Choir Gunner, Bone Husk and Herald of Ash](docs/screenshots/enemies.png) | ![All five gun types with the gloved first-person hands](docs/screenshots/weapons.png) |
 | ![Pause screen with keyboard, mouse and gamepad controls](docs/screenshots/pause.png) | ![Field Manual with controls, enemies, loot and the Ash Clock](docs/screenshots/field-manual.png) |
 
-Screenshots are taken from the dev server at version 1.1.0. They live in `docs/screenshots/`.
+Screenshots are taken from the dev server at version 1.4.0. They live in `docs/screenshots/`.
 
 ## Quick start
 

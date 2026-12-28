@@ -14,6 +14,10 @@ import * as THREE from 'three';
 import { createEnemyModel, animateEnemy } from '/src/enemies.js';
 import { buildWeaponModel } from '/src/viewmodel.js';
 import { toonMaterial } from '/src/render.js';
+import { createInkPass } from '/src/grit.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode') || 'enemies';
@@ -97,13 +101,19 @@ if (mode === 'enemies') {
 }
 
 window.__gallery = { scene, camera, renderer };
+// Same ink and grain finish as the game.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) }));
+composer.setSize(window.innerWidth, window.innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(createInkPass(camera));
+composer.addPass(new OutputPass());
 let t0 = performance.now();
 function frame(now) {
   const t = (now - t0) / 1000;
   for (const { m, phase } of models) {
     if (m.parts) animateEnemy(m, 0.016, t + (phase || 0), { move: 0.55 });
   }
-  renderer.render(scene, camera);
+  composer.render();
   window.__frames = (window.__frames || 0) + 1;
   requestAnimationFrame(frame);
 }
