@@ -4548,7 +4548,12 @@ function registerEvents() {
   document.addEventListener('contextmenu', (e) => { if (state.mode === 'playing') e.preventDefault(); });
   document.addEventListener('wheel', onWheel, { passive: false });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && state.mode === 'playing') openPause();
+    if (document.hidden) {
+      audio.suspend();
+      if (state.mode === 'playing') openPause();
+    } else {
+      audio.resume();
+    }
   });
 }
 
