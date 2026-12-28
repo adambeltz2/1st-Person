@@ -126,6 +126,12 @@ check('RB throws and keeps the gun', throwPad && throwPad.bomb && !throwPad.next
 const kindsAt = (depth) => Array.from({ length: 40 }, (_, i) => generateLayout({ depth, seed: i + 1 })).flatMap((l) => (l.waves ? l.waves.flat() : l.spawns).map((e) => e.kind));
 check('no Powder Penitents above depth 4', !kindsAt(3).includes('bomber'));
 check('Powder Penitents appear from depth 4', kindsAt(4).includes('bomber'));
+const floors = Array.from({ length: 80 }, (_, i) => generateLayout({ depth: 3, seed: i + 1 }));
+const withChest = floors.filter((l) => l.chest);
+check('some dungeon floors hold a cursed chest', withChest.length > 0 && withChest.length < floors.length, `${withChest.length}`);
+check('chests stay out of the entry and exit rooms', withChest.every((l) => l.kind === 'dungeon' && l.chest.room !== 0 && l.chest.room !== l.exitIdx));
+check('a seed places the same chest', withChest.every((l) => JSON.stringify(generateLayout({ depth: 3, seed: l.seed }).chest) === JSON.stringify(l.chest)));
+check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);
 check('run summary has no email', !summary.includes('@'));
