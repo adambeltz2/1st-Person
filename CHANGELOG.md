@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - Change the keyboard keys on the pause screen and reset them to defaults. Hints and the Field Manual use the chosen keys. The choice is saved (#97).
+- Short first-run tips show each main action at the moment it matters. Skip them on the pause screen and they stay off (#98).
 
 ## [1.6.0] - 2026-12-28
 

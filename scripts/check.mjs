@@ -5,6 +5,7 @@ import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGEN
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
+import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -170,6 +171,7 @@ check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settin
 const freshSettings = normalizeSettings({});
 check('grain starts on and the low-quality preset starts off', freshSettings.grain === true && freshSettings.lowQuality === false);
 check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
+check('the tutorial starts on and remembers when skipped', freshSettings.tutorialDone === false && normalizeSettings({ tutorialDone: true }).tutorialDone === true);
 
 // --- Key bindings ------------------------------------------------------------
 check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
@@ -187,6 +189,18 @@ check('held keys follow the chosen keys', isActionDown({ ShiftRight: true }, DEF
 check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W A S D' && bindingHint(DEFAULT_BINDINGS, 'pause') === 'P / ESC' && bindingHint(DEFAULT_BINDINGS, 'pause-key') === 'P' && bindingHint({ ...DEFAULT_BINDINGS, interact: 'KeyF' }, 'interact') === 'F' && actionKeyLabel(swapKeys, 'back') === 'W');
 const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
 check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
+
+// --- First-run tutorial -----------------------------------------------------
+const tip = (id) => TUTORIAL_STEPS.find((s) => s.id === id);
+const tipCtx = (moved = 0) => ({ moved, elapsed: 0 });
+const noTipEvents = new Set();
+check('the tutorial covers each main action in order', ['move', 'gear', 'shoot', 'reload', 'fight', 'clock', 'gate', 'arsenal'].every((id, i) => TUTORIAL_STEPS[i] && TUTORIAL_STEPS[i].id === id) && TUTORIAL_STEPS.every((s) => !!s.title && !!s.text && s.min > 0 && s.auto >= s.min && typeof s.trigger === 'function' && typeof s.done === 'function'));
+check('the move tip ends when the player walks', tip('move').trigger({}) && tip('move').done({}, tipCtx(1.6)) && !tip('move').done({}, tipCtx(0.4)));
+check('the gear tip comes near starter gear and ends when worn', tip('gear').trigger({ nearGear: true }) && !tip('gear').trigger({ wave: 1 }) && tip('gear').done({ hasGear: true }) && !tip('gear').done({ hasGear: false }));
+check('the shoot tip waits for an enemy and ends on a shot', tip('shoot').trigger({ enemyAwake: true }) && !tip('shoot').trigger({ enemyAwake: false }) && tip('shoot').done({}, tipCtx(), new Set(['shoot'])) && !tip('shoot').done({}, tipCtx(), noTipEvents));
+check('the reload tip waits for a low magazine and ends on reload', tip('reload').trigger({ magLow: true }) && !tip('reload').trigger({ magLow: false }) && tip('reload').done({}, tipCtx(), new Set(['reload'])) && !tip('reload').done({}, tipCtx(), noTipEvents));
+check('the fight tip comes with the first fight and ends on melee or bomb', tip('fight').trigger({ enemyNear: true }) && tip('fight').trigger({ enemyAwake: true }) && !tip('fight').trigger({ enemyNear: false, enemyAwake: false }) && tip('fight').done({}, tipCtx(), new Set(['melee'])) && tip('fight').done({}, tipCtx(), new Set(['bomb'])) && !tip('fight').done({}, tipCtx(), noTipEvents));
+check('the clock, gate and arsenal tips follow progress', tip('clock').trigger({ clockStarted: true }) && tip('gate').trigger({ gateOpen: true, prep: false }) && !tip('gate').trigger({ gateOpen: true, prep: true }) && tip('gate').done({ prep: true }) && tip('arsenal').trigger({ prep: true }) && tip('arsenal').done({}, tipCtx(), new Set(['arsenal'])));
 check('records from another account stay behind', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-b').record.bestWave === 0);
 check('records stay local for the same account', localRecordForAccount(save(8, 0.5, 1), 'acct-a', 'acct-a').record.bestWave === 8);
 check('guest records can join the first account', localRecordForAccount(save(8, 0.5, 1), '', 'acct-a').record.bestWave === 8);
