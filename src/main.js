@@ -17,6 +17,7 @@ import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
+import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave } from './cloud.js';
@@ -42,6 +43,7 @@ const els = {
   crosshair: $('crosshair'), reloadIndicator: $('reload-indicator'), reloadFill: $('reload-fill'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
+  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'),
@@ -145,6 +147,7 @@ const state = {
   prevHadLock: false,
   lockedBeforePause: false,
   wave: 0,
+  seed: { seed: 0, label: '', kind: 'random' },
   waveInProgress: false,
   floorCleared: false,
   gateOpen: false,
@@ -223,6 +226,9 @@ function angleLerp(a, b, t) {
 function pickRandom(list) { return list[Math.floor(Math.random() * list.length)]; }
 function randInt(min, max) { return Math.floor(min + Math.random() * (max - min + 1)); }
 
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 function disposeMaterials(root) {
   root.traverse((obj) => {
     if (obj.isMesh && obj.material && obj.material !== outlineMaterial) {
@@ -2122,7 +2128,22 @@ function saveOnLeave() {
   if (state.mode === 'menu' || state.runRecorded || !state.run.startedAt) return;
   bankRunTotals();
   record.bestWave = Math.max(record.bestWave, state.wave);
+  saveDailyResult();
   saveRecord();
+}
+
+// The Daily Pit keeps its own best for the day, on this device.
+const DAILY_KEY = 'dust-and-bone-daily-v1';
+function saveDailyResult() {
+  const s = state.seed;
+  if (s.kind !== 'daily' || !state.run.startedAt) return;
+  const result = { date: s.date, depth: state.wave, kills: state.run.kills };
+  writeStorage(DAILY_KEY, betterDaily(readStorage(DAILY_KEY, null), result));
+}
+function refreshDailyUI() {
+  const best = readStorage(DAILY_KEY, null);
+  const today = dailySeed().date;
+  els.dailyBest.textContent = best && best.date === today ? `TODAY'S BEST: DEPTH ${best.depth} · ${best.kills} KILLS` : 'NOT PLAYED TODAY';
 }
 
 function commitRunRecord(final = true) {
@@ -2132,8 +2153,10 @@ function commitRunRecord(final = true) {
     bankRunTotals();
   }
   record.bestWave = Math.max(record.bestWave, state.wave);
+  saveDailyResult();
   saveRecord();
   refreshRecordUI();
+  refreshDailyUI();
 }
 
 function saveSettings() {
@@ -2238,7 +2261,8 @@ function renderPauseStats() {
     <div class="ps-cell"><span>DEPTH</span><b>${state.wave}</b></div>
     <div class="ps-cell"><span>KILLS</span><b>${state.run.kills}</b></div>
     <div class="ps-cell"><span>CREDITS</span><b>${state.credits}</b></div>
-    <div class="ps-cell"><span>LEVEL</span><b>${player.level}</b></div>`;
+    <div class="ps-cell"><span>LEVEL</span><b>${player.level}</b></div>
+    <div class="ps-cell seed"><span>SEED</span><b>${escapeHTML(state.seed.label)}</b></div>`;
 }
 
 function openPause() {
@@ -2463,6 +2487,7 @@ function renderEndStats(container) {
     ['TIME IN THE PIT', `${mins}:${String(secs).padStart(2, '0')}`, ''],
     ['DAMAGE DEALT', Math.round(state.run.damageDealt).toLocaleString('en-US'), ''],
     ['SWIFT / STEADY / SCRAPED', gradesText(state.run.grades), ''],
+    ['SEED', escapeHTML(state.seed.label), 'seed'],
   ];
   container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
 }
@@ -2807,7 +2832,7 @@ function clearFloorEntities() {
 
 // Build a fresh random floor, move the player to its entry pad and arm the ambushes.
 function beginFloor(n, seed) {
-  const layout = generateLayout({ depth: n, seed });
+  const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n) });
   state.layout = layout;
   state.wave = n;
   state.waveInProgress = true;
@@ -3010,6 +3035,7 @@ function endFloor() {
   updateVitalsHud();
   updateClockHud();
   record.bestWave = Math.max(record.bestWave, cleared);
+  saveDailyResult();
   saveRecord();
   refreshRecordUI();
 
@@ -3175,8 +3201,28 @@ function resetRun() {
   beginFloor(1);
 }
 
-function startGame() {
+// The seed for a new run: the Daily Pit, whatever is typed on the title screen, or random.
+function chooseSeed(daily = false) {
+  if (daily) return { ...dailySeed(), kind: 'daily' };
+  const typed = parseSeed(els.seedInput.value);
+  return typed ? { ...typed, kind: 'seeded' } : { ...randomSeed(), kind: 'random' };
+}
+
+function copySeed() {
+  const text = els.seedInput.value.trim() || state.seed.label;
+  if (!text) return;
+  const done = (ok) => {
+    els.btnSeedCopy.textContent = ok ? 'COPIED' : 'COPY FAILED';
+    setTimeout(() => { els.btnSeedCopy.textContent = 'COPY'; }, 1400);
+  };
+  if (!navigator.clipboard) { done(false); return; }
+  navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+}
+
+function startGame(opts = {}) {
   audio.init();
+  state.seed = chooseSeed(!!opts.daily);
+  document.activeElement?.blur();
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
   els.pause.classList.add('hidden');
@@ -3200,6 +3246,8 @@ function restartRun() {
   els.victory.classList.add('hidden');
   els.sealed.classList.add('hidden');
   els.hud.classList.remove('hidden');
+  // A chosen or daily seed replays the same floors; a random run rolls new ones.
+  if (state.seed.kind === 'random') state.seed = { ...randomSeed(), kind: 'random' };
   resetRun();
   requestLock();
 }
@@ -3236,6 +3284,8 @@ function quitToTitle() {
   camera.fov = 66;
   camera.updateProjectionMatrix();
   refreshRecordUI();
+  refreshDailyUI();
+  els.seedInput.placeholder = state.seed.label ? `LAST: ${state.seed.label}` : 'SEED (OPTIONAL)';
   ensurePadFocus();
 }
 
@@ -3874,7 +3924,7 @@ function onKeyDown(e) {
     if (code === 'Escape') { e.preventDefault(); closeManual(); }
     return;
   }
-  if (code === 'Enter' && state.mode === 'menu' && document.activeElement === document.body) {
+  if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
     startGame();
   }
 }
@@ -3894,6 +3944,8 @@ function refreshMenuLootCards() {
 
 function registerEvents() {
   els.btnStart.addEventListener('click', () => { audio.init(); startGame(); });
+  els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
+  els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
   els.btnManualClose.addEventListener('click', () => { closeManual(); });
   els.btnResume.addEventListener('click', () => { resumeGame(); });
@@ -4026,6 +4078,7 @@ function boot() {
   els.hudWaveTotal.textContent = '∞';
   refreshMenuLootCards();
   refreshRecordUI();
+  refreshDailyUI();
   syncSettingsUI(false);
   registerEvents();
   initAccount();

@@ -1,0 +1,37 @@
+// Run seeds and the Daily Pit. A seed fixes every floor of a run: layout, enemies
+// and champions. Loot drops stay random.
+const hash = (text) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+};
+
+// Accept whatever a player types. Returns null for an empty field.
+export function parseSeed(text) {
+  const label = String(text ?? '').trim().replace(/\s+/g, ' ').toUpperCase().slice(0, 32);
+  if (!label) return null;
+  const seed = /^\d{1,10}$/.test(label) ? Number(label) >>> 0 : hash(label);
+  return { seed, label };
+}
+
+export function randomSeed() {
+  const seed = (Math.random() * 0xffffffff) >>> 0;
+  return { seed, label: String(seed) };
+}
+
+// The same for everyone on a given UTC day.
+export function dailySeed(now = new Date()) {
+  const date = now.toISOString().slice(0, 10);
+  return { ...parseSeed(`DAILY ${date}`), date };
+}
+
+export function floorSeed(runSeed, depth) {
+  return hash(`${runSeed >>> 0}:${depth}`);
+}
+
+// Best result for one day's Daily Pit: deeper wins, then more kills.
+export function betterDaily(best, result) {
+  if (!best || best.date !== result.date) return result;
+  if (result.depth !== best.depth) return result.depth > best.depth ? result : best;
+  return result.kills > best.kills ? result : best;
+}

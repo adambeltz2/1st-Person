@@ -4,6 +4,7 @@ import { generateLayout, floorKind, ashClockLimit, clockGrade, clockCarry, CLOCK
 import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
+import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -143,6 +144,15 @@ check('a sync keeps the newer settings and their time', stored.settings.volume =
 const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
 check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
 check('old saves gain the new settings', mergeSave(save(1, 0.3, 1), null).settings.fov === 78);
+
+check('seeds ignore case and spaces', parseSeed('  Ash  Pit ').seed === parseSeed('ash pit').seed && parseSeed('  ') === null);
+check('number seeds are kept', parseSeed('12345').seed === 12345);
+const day = dailySeed(new Date('2030-01-02T23:00:00Z'));
+check('the daily seed can be typed back', day.date === '2030-01-02' && parseSeed(day.label).seed === day.seed);
+const sameFloor = () => JSON.stringify(generateLayout({ depth: 4, seed: floorSeed(day.seed, 4) }).spawns);
+check('a seed replays its floors', sameFloor() === sameFloor() && floorSeed(1, 2) !== floorSeed(1, 3));
+const a1 = { date: 'd', depth: 4, kills: 9 };
+check('daily best keeps the deeper run', betterDaily(a1, { date: 'd', depth: 3, kills: 50 }) === a1 && betterDaily(a1, { date: 'e', depth: 1, kills: 0 }).date === 'e');
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
