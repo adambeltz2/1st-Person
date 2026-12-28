@@ -118,6 +118,8 @@ const faceB = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.B])], []);
 check('B takes loot and goes back', faceB && faceB.interact && faceB.back && !faceB.jump);
 const stick = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.R3])], []);
 check('R3 toggles aim once per press', stick && stick.aim && !readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.R3])], stick.buttons).aim);
+const bumper = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.LB])], []);
+check('LB strikes and keeps the gun', bumper && bumper.melee && !bumper.prev && !bumper.next);
 const faceX = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.X])], []);
 check('X reloads', faceX && faceX.reload);
 const shoulder = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.RB])], []);

@@ -64,6 +64,7 @@ npm run dev -- --port 3000 --strictPort
 | `R` | Reload |
 | `1–4` / wheel | Swap gun |
 | `E` | Swap a gun or gear, open the bench or market |
+| `V` | Melee strike |
 | `SHIFT` | Sprint |
 | `SPACE` | Jump |
 | `TAB` | Field arsenal (loadout) |
@@ -85,7 +86,8 @@ Plug in a standard-mapping controller (Xbox, PlayStation, 8BitDo or similar) and
 | `B` | Take a gun or wear gear; go back |
 | `X` | Reload |
 | `Y` / `RB` | Next gun |
-| `LB` / D-pad left | Previous gun |
+| `LB` | Melee strike |
+| D-pad left | Previous gun |
 | D-pad right | Next gun |
 | `VIEW` (Back) | Field arsenal |
 | `START` | Pause and resume |

@@ -206,6 +206,7 @@ const player = {
   bloom: 0, recoilPitch: 0, recoilYaw: 0, fovKick: 0,
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
   aim: 0, // 0 = from the hip, 1 = down the sights
+  meleeCooldown: 0,
   lastHurt: -20, shieldRecharging: false, swapTimer: 0,
 };
 const input = {
@@ -435,7 +436,7 @@ const lookScale = () => Math.min(1, halfTan(camera.fov) / halfTan(settings.fov))
 const vmRoot = new THREE.Group();
 camera.add(vmRoot);
 vmRoot.visible = false;
-const vm = { model: null, basePos: new THREE.Vector3(), kick: 0, flash: 0, swap: 0, sprintBlend: 0 };
+const vm = { model: null, basePos: new THREE.Vector3(), kick: 0, flash: 0, swap: 0, sprintBlend: 0, strike: 0 };
 
 function setViewmodel(weapon) {
   if (vm.model) {
@@ -501,6 +502,15 @@ function updateViewmodel(dt, t) {
     THREE.MathUtils.lerp(py, vm.basePos.y - 0.015 + bobY * 0.2 - vm.swap * 0.3 - reloadArc * 0.24, a),
     pz);
   vm.model.rotation.set(rx, ry * still, rz * still);
+  // A strike throws the gun forward and across, then pulls it back.
+  vm.strike = Math.max(0, vm.strike - dt);
+  if (vm.strike > 0) {
+    const s = Math.sin(Math.PI * (1 - vm.strike / MELEE_SWING));
+    vm.model.position.x -= s * 0.16;
+    vm.model.position.z -= s * 0.22;
+    vm.model.rotation.y += s * 0.75;
+    vm.model.rotation.x -= s * 0.2;
+  }
   // The gun hangs off the camera, so undo the zoom to keep it the same size on screen.
   const k = lookScale();
   vmRoot.scale.set(k, k, 1);
@@ -1397,6 +1407,52 @@ function explodeAt(point, damage, radius, primary, w) {
     }
   }
   return killedAny;
+}
+
+// --- Melee strike ------------------------------------------------------------
+const MELEE_RANGE = 2.4; // past the enemy's own radius
+const MELEE_ARC = 0.5; // cosine of half the swing: about 60 degrees each side
+const MELEE_DAMAGE = 40; // at depth 1; grows with enemy health
+const MELEE_COOLDOWN = 0.9;
+const MELEE_SWING = 0.28;
+
+// Knock the fight out of an enemy. Big ones shrug off more of it.
+function staggerEnemy(e, nx, nz) {
+  if (e.kind === 'herald' || e.dummy) return;
+  const heavy = e.kind === 'husk';
+  e.staggerT = 1;
+  if (!heavy) { e.attacking = false; e.attack = null; e.burstLeft = 0; }
+  e.attackCooldown = Math.max(e.attackCooldown, heavy ? 0.4 : 0.9);
+  const push = heavy ? 0.3 : 0.9;
+  e.x += nx * push;
+  e.z += nz * push;
+  resolveEnemyCircle(e, e.radius);
+}
+
+function meleeStrike() {
+  if (state.mode !== 'playing' || player.meleeCooldown > 0) return;
+  player.meleeCooldown = MELEE_COOLDOWN;
+  vm.strike = MELEE_SWING;
+  audio.swing();
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const damage = MELEE_DAMAGE * enemyScaling(Math.max(1, state.wave)).hp;
+  let landed = false, killed = false;
+  for (const e of [...enemies]) {
+    if (e.dead || e.spawning) continue;
+    const dx = e.x - player.pos.x, dz = e.z - player.pos.z;
+    const d = Math.hypot(dx, dz) || 0.0001;
+    if (d > MELEE_RANGE + e.radius || (dx * fx + dz * fz) / d < MELEE_ARC) continue;
+    if (wallBetween(player.pos.x, player.pos.z, e.x, e.z)) continue;
+    landed = true;
+    const res = applyDamage(e, damage, { hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+    if (res.killed) killed = true;
+    else staggerEnemy(e, dx / d, dz / d);
+  }
+  if (landed) {
+    audio.hit(false);
+    triggerHitmarker(killed);
+    shake = Math.max(shake, 0.18);
+  }
 }
 
 // --- Explosive barrels -------------------------------------------------------
@@ -2302,6 +2358,7 @@ function cancelReload() {
 
 function updateWeapon(dt, t) {
   player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+  player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
   if (player.swapTimer > 0) player.swapTimer -= dt;
   // A click that captures the mouse or leaves a menu must not fire a round.
   if (state.time < (state.fireGuardUntil || 0)) { input.fireJustPressed = false; return; }
@@ -4167,6 +4224,7 @@ function handlePadInput(dt, pad) {
     const look = settings.sensitivity * lookScale() * dt;
     if (pad.lookX) player.yaw -= pad.lookX * 2.7 * look;
     if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
+    if (pad.melee) meleeStrike();
     if (pad.next) cycleWeapon(1);
     if (pad.prev) cycleWeapon(-1);
     if (pad.interact) tryInteract();
@@ -4411,6 +4469,7 @@ function onKeyDown(e) {
     if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
     if (code === 'KeyR') { e.preventDefault(); if (!e.repeat) startReload(); return; }
     if (code === 'KeyE') { e.preventDefault(); if (!e.repeat) tryInteract(); return; }
+    if (code === 'KeyV') { e.preventDefault(); if (!e.repeat) meleeStrike(); return; }
     if (code.startsWith('Digit')) {
       const n = Number(code.slice(5));
       if (n >= 1 && n <= 4 && !e.repeat) switchWeapon(n - 1);
@@ -4604,7 +4663,7 @@ function registerEvents() {
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
-  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
+  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
