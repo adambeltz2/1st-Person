@@ -19,7 +19,7 @@ import { mergeStatic } from './merge.js';
 import { readPad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { marketStock, MARKET_TIME } from './market.js';
-import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick } from './run.js';
+import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick, runSummary } from './run.js';
 import { refreshDot } from './status.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -2977,6 +2977,19 @@ function renderEndStats(container) {
     ['SEED', escapeHTML(state.seed.label), 'seed'],
   ];
   container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
+  state.summary = runSummary({
+    outcome: state.mode === 'victory' ? 'Won' : state.mode === 'sealed' ? 'Sealed in' : 'Fell',
+    depth: state.wave, kills: state.run.kills, seed: state.seed.label,
+    dailyDate: state.seed.kind === 'daily' ? state.seed.date : null,
+    gun: best ? best.name : null, seconds: elapsed / 1000, grades: state.run.grades,
+  });
+  for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';
+}
+
+function copySummary(button) {
+  const done = (ok) => { button.textContent = ok ? 'COPIED' : 'COULD NOT COPY'; };
+  if (!navigator.clipboard || !state.summary) { done(false); return; }
+  navigator.clipboard.writeText(state.summary).then(() => done(true), () => done(false));
 }
 
 // Results screens ignore keys and pad buttons briefly, so a reload or jump pressed
@@ -4651,6 +4664,7 @@ function refreshMenuLootCards() {
 
 function registerEvents() {
   els.btnStart.addEventListener('click', () => { audio.init(); startGame(); });
+  for (const button of document.querySelectorAll('.btn-summary')) button.addEventListener('click', () => copySummary(button));
   els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });

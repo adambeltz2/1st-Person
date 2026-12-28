@@ -36,6 +36,20 @@ export function betterDaily(best, result) {
   return result.kills > best.kills ? result : best;
 }
 
+// Plain text a player can paste anywhere. It holds nothing about the player.
+export function runSummary({ outcome, depth, kills, seed, dailyDate, gun, seconds, grades }) {
+  const g = grades || {};
+  const time = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
+  return [
+    `DUST & BONE${dailyDate ? ` · Daily Pit ${dailyDate}` : ''}`,
+    `${outcome} at depth ${depth} · ${kills} kills · ${time}`,
+    `Swift ${g.swift || 0} / Steady ${g.steady || 0} / Scraped ${g.scraped || 0}`,
+    `Best gun: ${gun || 'none'}`,
+    `Seed: ${seed}`,
+    'https://adambeltz2.github.io/1st-Person/',
+  ].join('\n');
+}
+
 // Fast clicking on a semi-automatic gun: a click that lands just before the gun is
 // ready waits this long for the next shot instead of being thrown away.
 export const FIRE_BUFFER_MS = 120;
