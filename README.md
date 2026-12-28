@@ -123,6 +123,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/hud.js` | Banners, toasts, damage numbers, loot feed and HUD readouts. |
 | `src/effects.js` | Spark and dust particles and shot tracers. |
 | `src/minimap.js` | The corner map. |
+| `src/crash.js` | The message shown when the game breaks. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Loot on the floor, pickups and the Ash Market stall. |
 | `src/endings.js` | Death and victory screens, run stats and run summary. |

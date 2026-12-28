@@ -1,3 +1,4 @@
+import { gameStarted, guardLoop } from './crash.js'; // keep first: it catches start-up errors
 import '@fontsource/bangers/latin-400.css';
 import '@fontsource/rajdhani/latin-500.css';
 import '@fontsource/rajdhani/latin-600.css';
@@ -3200,8 +3201,7 @@ function adaptResolution(raw) {
   }
 }
 
-function animate(now) {
-  requestAnimationFrame(animate);
+const animate = guardLoop((now) => {
   const raw = (now - lastTime) / 1000;
   lastTime = now;
   const dt = Math.min(0.05, raw > 0.0001 ? raw : 1 / 60);
@@ -3228,7 +3228,7 @@ function animate(now) {
     drawMinimap(dt);
   }
   composer.render();
-}
+});
 
 
 
@@ -3489,4 +3489,5 @@ function boot() {
 }
 
 boot();
+gameStarted(() => { openPause(); audio.suspend(); });
 

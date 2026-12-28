@@ -19,6 +19,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | --- | --- |
 | `index.html` | Every overlay and HUD layer: menu, HUD (vitals, depth chip, Ash Clock, boss bar, gate note, minimap, weapon panel, prompts), pause, Field Arsenal (`#inventory`), death, sealed, victory, Field Manual. |
 | `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
+| `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |
 | `src/endings.js` | Death and victory screens and the run summary. |
