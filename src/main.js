@@ -4128,6 +4128,16 @@ function requestLock() {
   }, 800);
 }
 
+// In fallback aim mode, a click on the game view tries the mouse lock again. If the
+// browser still refuses, the fallback stays on and the click still fires.
+function retryPointerLock() {
+  if (state.mode !== 'playing' || state.locked || input.mode === 'gamepad') return;
+  try {
+    const promise = els.canvas.requestPointerLock();
+    if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+  } catch (err) { /* stay in fallback aim mode */ }
+}
+
 function handlePointerLockChange() {
   const isLocked = document.pointerLockElement === els.canvas;
   state.locked = isLocked;
@@ -4185,6 +4195,8 @@ function onMouseDown(e) {
     if (onGui) requestLock();
     return;
   }
+  // A refused lock request (often just after Esc) must not turn capture off for good.
+  if (state.pointerFallback && onGui) retryPointerLock();
   if (e.button === 0) {
     input.mouseFireHeld = true;
     input.fireHeld = true;

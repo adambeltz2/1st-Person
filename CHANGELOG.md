@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- A click on the game view tries to capture the mouse again when the browser refused an earlier request. If capture stays blocked, the fallback aim mode still works.
 - The Field Manual now scrolls with the arrow keys, Page Up/Down and Space, and with a controller's stick or D-pad. Space no longer closes it by accident, and reopening starts at the top.
 
 ## [1.4.3] - 2026-12-28
