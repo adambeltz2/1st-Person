@@ -3491,7 +3491,7 @@ const {
 const {
   drawMinimap,
 } = createMinimap({
-  els, state, enemies, player,
+  els, state, enemies, player, pickups,
 });
 
 const {
