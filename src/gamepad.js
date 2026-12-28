@@ -78,6 +78,7 @@ export function readPad(pads, prevButtons = []) {
     interact: just(PAD_BUTTONS.B),
     prev: just(PAD_BUTTONS.LEFT) || just(PAD_BUTTONS.LB),
     next: just(PAD_BUTTONS.RIGHT) || just(PAD_BUTTONS.RB) || just(PAD_BUTTONS.Y),
+    aim: just(PAD_BUTTONS.R3),
     arsenal: just(PAD_BUTTONS.BACK),
     pause: just(PAD_BUTTONS.START),
     confirm: just(PAD_BUTTONS.A),
