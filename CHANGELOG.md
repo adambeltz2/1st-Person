@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
 ### Added
 
 - **Cloud save validation.** `firestore.rules` now allows only the fields the game writes (`record`, `daily`, `settings`, `updatedAt`) and checks their types, ranges and shapes. The account email is no longer stored in the save document; the account bar reads it from Google sign-in.
