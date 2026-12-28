@@ -721,6 +721,11 @@ function spawnWeaponPickup(w, x, z, opts = {}) {
   return p;
 }
 
+// Loot on the floor keeps its own colours: ground soot is for level geometry only.
+function lootMaterial(color, options = {}) {
+  return toonMaterial(color, { ...options, soot: false });
+}
+
 function spawnGearPickup(g, x, z, opts = {}) {
   const { arc = true, silent = false } = opts;
   const rc = rarityOf(g);
@@ -728,8 +733,8 @@ function spawnGearPickup(g, x, z, opts = {}) {
   const group = new THREE.Group();
   const holder = new THREE.Group();
   group.add(holder);
-  const bodyMat = toonMaterial(0x3a333d);
-  const trimMat = toonMaterial(0x6b5c70);
+  const bodyMat = lootMaterial(0x3a333d);
+  const trimMat = lootMaterial(0x6b5c70);
   const gemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rc.color), fog: false });
   if (g.slot === 'plating') {
     holder.add(boxMesh(0.62, 0.72, 0.26, bodyMat, { ink: 1.07, castShadow: true }));
@@ -800,20 +805,20 @@ function spawnPickup(kind, x, z, opts = {}) {
   const holder = new THREE.Group();
   group.add(holder);
   if (isHealth) {
-    holder.add(boxMesh(0.64, 0.42, 0.48, toonMaterial(0xebe1cf), { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.36, 0.11, 0.05, toonMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
-    holder.add(boxMesh(0.11, 0.36, 0.05, toonMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
-    holder.add(boxMesh(0.36, 0.04, 0.11, toonMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
-    holder.add(boxMesh(0.11, 0.04, 0.36, toonMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
-    holder.add(boxMesh(0.66, 0.1, 0.5, toonMaterial(0x3c333d), { pos: [0, -0.17, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.28, 0.08, 0.1, toonMaterial(0x3c333d), { pos: [0, 0.26, 0], ink: 1.08 }));
+    holder.add(boxMesh(0.64, 0.42, 0.48, lootMaterial(0xebe1cf), { ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.36, 0.11, 0.05, lootMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
+    holder.add(boxMesh(0.11, 0.36, 0.05, lootMaterial(0xe3373f), { pos: [0, 0, 0.25], ink: 1.1 }));
+    holder.add(boxMesh(0.36, 0.04, 0.11, lootMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
+    holder.add(boxMesh(0.11, 0.04, 0.36, lootMaterial(0xe3373f), { pos: [0, 0.22, 0], ink: 1.1 }));
+    holder.add(boxMesh(0.66, 0.1, 0.5, lootMaterial(0x3c333d), { pos: [0, -0.17, 0], ink: 1.07 }));
+    holder.add(boxMesh(0.28, 0.08, 0.1, lootMaterial(0x3c333d), { pos: [0, 0.26, 0], ink: 1.08 }));
   } else {
-    holder.add(boxMesh(0.68, 0.42, 0.5, toonMaterial(0x82742f), { ink: 1.07, castShadow: true }));
-    holder.add(boxMesh(0.7, 0.09, 0.52, toonMaterial(0x403a45), { pos: [0, 0.13, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.7, 0.09, 0.52, toonMaterial(0x403a45), { pos: [0, -0.13, 0], ink: 1.07 }));
-    holder.add(boxMesh(0.3, 0.16, 0.05, toonMaterial(0xd9b23c), { pos: [0, 0, 0.26], ink: 1.1 }));
+    holder.add(boxMesh(0.68, 0.42, 0.5, lootMaterial(0x82742f), { ink: 1.07, castShadow: true }));
+    holder.add(boxMesh(0.7, 0.09, 0.52, lootMaterial(0x403a45), { pos: [0, 0.13, 0], ink: 1.07 }));
+    holder.add(boxMesh(0.7, 0.09, 0.52, lootMaterial(0x403a45), { pos: [0, -0.13, 0], ink: 1.07 }));
+    holder.add(boxMesh(0.3, 0.16, 0.05, lootMaterial(0xd9b23c), { pos: [0, 0, 0.26], ink: 1.1 }));
     for (let i = 0; i < 3; i++) {
-      holder.add(cylMesh(0.05, 0.05, 0.26, toonMaterial(0xe0b94a), { pos: [-0.17 + i * 0.17, 0.31, 0], rot: [0, 0, 0.25], segments: 6, ink: 1.1 }));
+      holder.add(cylMesh(0.05, 0.05, 0.26, lootMaterial(0xe0b94a), { pos: [-0.17 + i * 0.17, 0.31, 0], rot: [0, 0, 0.25], segments: 6, ink: 1.1 }));
     }
   }
   // A small colored core makes both kits readable from a distance.

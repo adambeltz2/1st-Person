@@ -38,7 +38,8 @@ function buildModel(kind) {
   const parts = { kind, armBase: {}, armZ: {} };
   const flashMats = [];
   const toon = (color, opts = {}) => {
-    const m = toonMaterial(color, opts);
+    // Enemy legs stay readable against the floor: ground soot is for level geometry only.
+    const m = toonMaterial(color, { ...opts, soot: false });
     flashMats.push(m);
     return m;
   };

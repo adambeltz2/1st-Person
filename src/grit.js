@@ -117,14 +117,25 @@ function grime() {
 // coordinates. It follows the object's own space, so it sticks to things that move.
 // A subclass, not a patched instance, so material.clone() keeps the effect.
 export class GrittyToonMaterial extends THREE.MeshToonMaterial {
+  // Level geometry gets ground soot by default. Creatures, hands, guns and loot turn it off.
+  soot = true;
+
+  copy(source) {
+    super.copy(source);
+    this.soot = source.soot;
+    return this;
+  }
+
   onBeforeCompile(shader) {
     shader.uniforms.uGrime = { value: grime() };
+    shader.uniforms.uSoot = { value: this.soot ? 1 : 0 };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGritPos;\nvarying vec3 vGritNormal;\nvarying float vGritHeight;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGritPos = position;\nvGritNormal = normal;\nvGritHeight = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uGrime;
+uniform float uSoot;
 varying vec3 vGritPos;
 varying vec3 vGritNormal;
 varying float vGritHeight;
@@ -140,11 +151,11 @@ float gritShade = gritBig.r * 0.6 + gritSmall.r * 0.4;
 diffuseColor.rgb *= clamp((gritShade - 0.71) * 2.7 + 0.98, 0.16, 1.6);
 float rustAmount = clamp(gritBig.g * 0.85 + gritSmall.g * 0.3, 0.0, 1.0);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.055, 0.018), rustAmount * 0.62);
-// Soot and splashed mud climb from the ground.
-diffuseColor.rgb *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 1.5, vGritHeight + (gritShade - 0.7) * 1.6)) * (1.0 - gritW.y);`);
+// Soot and splashed mud climb from the ground on level geometry only.
+diffuseColor.rgb *= 1.0 - 0.42 * uSoot * (1.0 - smoothstep(0.0, 1.5, vGritHeight + (gritShade - 0.7) * 1.6)) * (1.0 - gritW.y);`);
   }
 
-  customProgramCacheKey() { return 'gritty-toon'; }
+  customProgramCacheKey() { return this.soot ? 'gritty-toon' : 'gritty-toon-clean'; }
 }
 
 // Ink lines wherever the depth buffer breaks or folds, then a washed-out, grainy grade.
