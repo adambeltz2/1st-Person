@@ -224,8 +224,41 @@ try {
   check('W walks', await page(() => window.__game.player.pos.distanceTo(window.__from) > 0.3));
   await key('KeyP', 'p');
   check('P pauses', await page(() => window.__game.state.mode === 'paused'));
+  await page(() => document.querySelector('#keybind-grid button[data-action="jump"]').click());
+  await key('Escape', 'Escape');
+  const captureCancel = await page(() => ({ mode: window.__game.state.mode, label: document.querySelector('#keybind-grid button[data-action="jump"]').textContent }));
+  check('Esc cancels a key change and keeps the pause screen', captureCancel.mode === 'paused' && captureCancel.label === 'SPACE', JSON.stringify(captureCancel));
+  await page(() => document.querySelector('#keybind-grid button[data-action="jump"]').click());
+  await key('KeyJ', 'j');
+  const rebound = await page(() => ({
+    mode: window.__game.state.mode,
+    button: document.querySelector('#keybind-grid button[data-action="jump"]').textContent,
+    hud: document.querySelector('#kbm-mini [data-key="jump"]').textContent,
+    manual: document.querySelector('#manual [data-key="jump"]').textContent,
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').bindings?.jump,
+    cloud: window.__game.localSaveData().settings.bindings.jump,
+  }));
+  check('a key can be changed and the hints follow it', rebound.mode === 'paused' && rebound.button === 'J' && rebound.hud === 'J' && rebound.manual === 'J' && rebound.stored === 'KeyJ' && rebound.cloud === 'KeyJ', JSON.stringify(rebound));
   await key('Escape', 'Escape');
   check('Esc resumes', await page(() => window.__game.state.mode === 'playing'));
+  await gameSeconds(0.1);
+  await key('Space', ' ');
+  await gameSeconds(0.1);
+  check('the old jump key stops working', await page(() => window.__game.player.grounded && window.__game.player.pos.y === 0));
+  await key('KeyJ', 'j');
+  await until(() => window.__game.player.pos.y > 0.02 || !window.__game.player.grounded, 'a jump with the new key', 20);
+  check('the new key works in play', true);
+  await key('KeyP', 'p');
+  await page(() => document.querySelector('#btn-key-reset').click());
+  const keyReset = await page(() => ({
+    button: document.querySelector('#keybind-grid button[data-action="jump"]').textContent,
+    hud: document.querySelector('#kbm-mini [data-key="jump"]').textContent,
+    manual: document.querySelector('#manual [data-key="jump"]').textContent,
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').bindings?.jump,
+  }));
+  check('Reset keys restores the defaults', keyReset.button === 'SPACE' && keyReset.hud === 'SPACE' && keyReset.manual === 'SPACE' && keyReset.stored === 'Space', JSON.stringify(keyReset));
+  await key('Escape', 'Escape');
+  await until(() => window.__game.state.mode === 'playing', 'the game to resume after resetting keys');
   await key('Tab', 'Tab');
   check('Tab opens the arsenal', await page(() => window.__game.state.mode === 'inventory'));
   await key('Escape', 'Escape');

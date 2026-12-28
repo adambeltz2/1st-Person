@@ -7,8 +7,9 @@ import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
 import { marketStock, MARKET_TIME } from './market.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest, interactKey,
 }) {
+  const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
   // Loot drops: beams, physical pickups, auto-collected health and ammo
   // ---------------------------------------------------------------------------
@@ -362,20 +363,20 @@ export function createPickups({
     }
     if (nearest.kind === 'market') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
-      els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>';
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }
     if (nearest.kind === 'chest') {
       const live = state.waveInProgress;
       els.interactPrompt.style.setProperty('--rc', '#c04bff');
-      els.interactPrompt.innerHTML = `${live ? '<kbd>E</kbd>' : ''}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${live ? 'OPTIONAL · THE CLOCK KEEPS RUNNING' : 'THE CURSE HAS FADED'}</span></div><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Wakes ${nearest.guards.length} enemies · drops a rare gun and rare gear` : 'Open it before the floor is cleared'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
+      els.interactPrompt.innerHTML = `${live ? interactKbd() : ''}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${live ? 'OPTIONAL · THE CLOCK KEEPS RUNNING' : 'THE CURSE HAS FADED'}</span></div><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Wakes ${nearest.guards.length} enemies · drops a rare gun and rare gear` : 'Open it before the floor is cleared'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }
     if (nearest.kind === 'bench') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
-      els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>';
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }
@@ -386,7 +387,7 @@ export function createPickups({
       const has = !!player.gear[g.slot];
       const lines = info.statKeys.filter((k) => g.stats[k]).slice(0, 3).map((k) => gearStatText(k, g.stats[k])).join(' · ');
       els.interactPrompt.style.setProperty('--rc', grc.color);
-      els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }
@@ -394,7 +395,7 @@ export function createPickups({
     const rc = rarityOf(w);
     const el = elementOf(w);
     els.interactPrompt.style.setProperty('--rc', rc.color);
-    els.interactPrompt.innerHTML = `<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div></div><span class="ip-hint">${ownedCount() >= 4 ? 'SWAP' : 'PICK UP'}</span>`;
+    els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div></div><span class="ip-hint">${ownedCount() >= 4 ? 'SWAP' : 'PICK UP'}</span>`;
     els.interactPrompt.classList.remove('hidden');
   }
 

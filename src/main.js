@@ -20,6 +20,7 @@ import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
+import { BINDABLE_ACTIONS, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
 import { marketStock, MARKET_TIME } from './market.js';
 import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily, bufferedClick, runSummary, readSeedLink } from './run.js';
 import { refreshDot } from './status.js';
@@ -65,6 +66,7 @@ const els = {
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
+  keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
   death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
@@ -1436,8 +1438,8 @@ function updatePlayer(dt, t) {
     player.windstep.timer -= dt;
     if (player.windstep.timer <= 0) { player.windstep.timer = 0; player.windstep.stacks = 0; }
   }
-  let fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  let str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let fwd = (isActionDown(keys, settings.bindings, 'forward') ? 1 : 0) - (isActionDown(keys, settings.bindings, 'back') ? 1 : 0);
+  let str = (isActionDown(keys, settings.bindings, 'right') ? 1 : 0) - (isActionDown(keys, settings.bindings, 'left') ? 1 : 0);
   const pad = input.pad;
   if (pad) { fwd += -pad.moveY; str += pad.moveX; }
   const len = Math.hypot(fwd, str);
@@ -1446,7 +1448,7 @@ function updatePlayer(dt, t) {
   const moveX = -sinY * fwd + cosY * str;
   const moveZ = -cosY * fwd - sinY * str;
   player.strafeAmt = str;
-  const wantSprint = (keys.ShiftLeft || keys.ShiftRight || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
+  const wantSprint = (isActionDown(keys, settings.bindings, 'sprint') || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
   // Boots move the legs; Windstep stacks add more speed for a few seconds after kills.
@@ -1773,6 +1775,9 @@ function applyCloudSave(save) {
   refreshRecordUI();
   refreshDailyUI();
   syncSettingsUI(false);
+  keyCapture = null;
+  renderKeybinds();
+  updateHudWeapons();
 }
 function saveRecord() {
   writeStorage(RECORD_KEY, record);
@@ -1856,6 +1861,87 @@ function registerSettingControls() {
   }
 }
 
+// Key bindings on the pause screen. Click a key, press the new key, and the
+// hints across the HUD and Field Manual update. ESC cancels the change.
+const KEYBIND_HELP = 'Click a key, then press the new key. ESC cancels.';
+let keyCapture = null;
+
+function applyKeyLabels() {
+  for (const el of document.querySelectorAll('[data-key]')) {
+    const text = bindingHint(settings.bindings, el.dataset.key);
+    if (el.textContent !== text) el.textContent = text;
+  }
+}
+
+function renderKeybinds() {
+  if (!els.keybindGrid) return;
+  const rows = BINDABLE_ACTIONS.map(({ id, label }) => {
+    const capturing = keyCapture === id;
+    return `<div><button type="button" class="keybind-btn${capturing ? ' capturing' : ''}" data-action="${id}" aria-label="Change the key for ${label}">${capturing ? 'PRESS A KEY' : keyLabel(settings.bindings[id])}</button><span>${label}</span></div>`;
+  });
+  rows.push(
+    '<div><kbd>MOUSE</kbd><span>Aim</span></div>',
+    '<div><kbd>LMB</kbd><span>Shoot</span></div>',
+    '<div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>',
+    '<div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>'
+  );
+  els.keybindGrid.innerHTML = rows.join('');
+}
+
+function focusKeybind(action) {
+  if (!els.keybindGrid) return;
+  const btn = els.keybindGrid.querySelector(`[data-action="${action}"]`);
+  if (btn) btn.focus({ preventScroll: true });
+}
+
+function startKeyCapture(action) {
+  keyCapture = action;
+  renderKeybinds();
+  if (els.keybindNote) els.keybindNote.textContent = 'Press the new key now. ESC cancels.';
+  focusKeybind(action);
+}
+
+function onKeyCapture(e) {
+  if (!keyCapture || state.mode !== 'paused') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.repeat || e.isComposing) return;
+  const code = e.code || '';
+  const action = keyCapture;
+  if (code === 'Escape') {
+    keyCapture = null;
+    if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
+    renderKeybinds();
+    focusKeybind(action);
+    return;
+  }
+  if (!isBindableCode(code)) {
+    if (els.keybindNote) els.keybindNote.textContent = 'That key cannot be used. Press another key, or ESC to cancel.';
+    return;
+  }
+  settings.bindings = setBinding(settings.bindings, action, code);
+  keyCapture = null;
+  if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
+  saveSettings();
+  syncSettingsUI(false);
+  renderKeybinds();
+  updateHudWeapons();
+  focusKeybind(action);
+  audio.ui();
+}
+
+function resetKeybindings() {
+  settings.bindings = normalizeBindings({});
+  keyCapture = null;
+  saveSettings();
+  syncSettingsUI(false);
+  renderKeybinds();
+  updateHudWeapons();
+  if (els.keybindNote) els.keybindNote.textContent = 'Keys reset to defaults.';
+  if (els.btnKeyReset) els.btnKeyReset.focus({ preventScroll: true });
+  audio.ui();
+}
+
 // The low-quality preset caps resolution. Normal play can use up to MAX_PIXEL_RATIO.
 function maxPixelRatio() {
   return settings.lowQuality ? Math.min(MAX_PIXEL_RATIO, 1) : MAX_PIXEL_RATIO;
@@ -1900,6 +1986,7 @@ function syncSettingsUI(showIndicator = false) {
     clearTimeout(muteTimeout);
     muteTimeout = setTimeout(() => els.muteIndicator.classList.add('hidden'), 1300);
   }
+  applyKeyLabels();
   applyGraphicsSettings();
 }
 function toggleMute() {
@@ -1998,6 +2085,9 @@ function openPause() {
   els.reloadIndicator.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
   renderPauseStats();
+  keyCapture = null;
+  renderKeybinds();
+  if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
   els.pause.classList.remove('hidden');
   ensurePadFocus();
   audio.ui();
@@ -2005,6 +2095,7 @@ function openPause() {
 
 function resumeGame() {
   if (state.mode !== 'paused') return;
+  keyCapture = null;
   els.pause.classList.add('hidden');
   state.mode = 'playing';
   state.fireGuardUntil = state.time + 0.25;
@@ -2088,7 +2179,7 @@ function renderInventory() {
   els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
   els.invSub.textContent = isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-    : 'Click a gun to inspect and equip it. Your worn gear is shown above. Press E on new gear to wear it; the old piece goes in your gear bag.';
+    : `Click a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
   if (els.invGear) {
     els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
@@ -2114,7 +2205,7 @@ function renderInventory() {
     const selW = player.weapons[selected];
     const isActive = selected === player.slot;
     const n = ownedCount();
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [TAB]</button>`;
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button><button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [${actionKeyLabel(settings, 'arsenal')}]</button>`;
   }
 }
 
@@ -3006,6 +3097,7 @@ function applySeedLink() {
 
 function startGame(opts = {}) {
   audio.init();
+  keyCapture = null;
   const saved = opts.saved || null;
   state.seed = saved ? saved.seed : chooseSeed(!!opts.daily);
   document.activeElement?.blur();
@@ -3027,6 +3119,7 @@ function startGame(opts = {}) {
 
 function restartRun() {
   if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
+  keyCapture = null;
   commitRunRecord(true);
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
@@ -3043,6 +3136,7 @@ function restartRun() {
 
 function quitToTitle() {
   if (state.mode === 'menu') return;
+  keyCapture = null;
   commitRunRecord(true);
   state.mode = 'menu';
   els.pause.classList.add('hidden');
@@ -3321,6 +3415,14 @@ function registerEvents() {
     syncSettingsUI(false);
   });
   els.btnMuteToggle.addEventListener('click', () => { toggleMute(); });
+  if (els.keybindGrid) {
+    els.keybindGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (btn) startKeyCapture(btn.dataset.action);
+    });
+  }
+  if (els.btnKeyReset) els.btnKeyReset.addEventListener('click', resetKeybindings);
+  document.addEventListener('keydown', onKeyCapture, true);
   registerSettingControls();
   if (els.accountBtn) {
     els.accountBtn.addEventListener('click', () => {
@@ -3409,7 +3511,7 @@ const {
 const {
   addLootFeed, showToast, updateCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
 } = createHud({
-  els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
+  els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1, settings,
 });
 
 const resume = createResume({
@@ -3428,7 +3530,7 @@ function enterFromTitle() {
 const {
   spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest, interactKey: () => actionKeyLabel(settings, 'interact'),
 });
 
 const {
@@ -3522,6 +3624,7 @@ function boot() {
   refreshDailyUI();
   resume.refreshButton();
   syncSettingsUI(false);
+  renderKeybinds();
   showTouchNote();
   registerEvents();
   applySeedLink();

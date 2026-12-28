@@ -104,16 +104,16 @@
         <div class="hud-bottom-left">
           <div class="controls-mini kbm-mini" id="kbm-mini">
             <span class="mini-exit"><kbd>ESC</kbd> Free mouse / pause</span>
-            <span><kbd>WASD</kbd> Move</span>
-            <span><kbd>SHIFT</kbd> Sprint</span>
-            <span><kbd>SPACE</kbd> Jump</span>
+            <span><kbd data-key="move">W A S D</kbd> Move</span>
+            <span><kbd data-key="sprint">SHIFT</kbd> Sprint</span>
+            <span><kbd data-key="jump">SPACE</kbd> Jump</span>
             <span><kbd>RMB</kbd> Aim</span>
-            <span><kbd>R</kbd> Reload</span>
-            <span><kbd>E</kbd> Loot</span>
-            <span><kbd>V</kbd> Strike</span>
-            <span><kbd>G</kbd> Bomb</span>
-            <span><kbd>TAB</kbd> Arsenal</span>
-            <span><kbd>M</kbd> Mute</span>
+            <span><kbd data-key="reload">R</kbd> Reload</span>
+            <span><kbd data-key="interact">E</kbd> Loot</span>
+            <span><kbd data-key="melee">V</kbd> Strike</span>
+            <span><kbd data-key="bomb">G</kbd> Bomb</span>
+            <span><kbd data-key="arsenal">TAB</kbd> Arsenal</span>
+            <span><kbd data-key="mute">M</kbd> Mute</span>
           </div>
           <div class="controls-mini pad-mini" id="pad-mini">
             <span><kbd>LS</kbd> Move</span>
@@ -139,7 +139,7 @@
         </div>
 
         <div id="mute-indicator" class="mute-indicator hidden">SOUND OFF</div>
-        <div id="look-note" class="look-note hidden">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd>P</kbd> PAUSE</div>
+        <div id="look-note" class="look-note hidden">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd data-key="pause-key">P</kbd> PAUSE</div>
       </div>
       <div id="pad-indicator" class="pad-indicator hidden" aria-live="polite"></div>
 
@@ -189,18 +189,18 @@
 
         <div class="menu-footer">
           <div class="menu-controls">
-            <span><kbd>WASD</kbd> Move</span>
+            <span><kbd data-key="move">W A S D</kbd> Move</span>
             <span><kbd>MOUSE</kbd> Aim</span>
             <span><kbd>LMB</kbd> Shoot</span>
             <span><kbd>RMB</kbd> Aim sights</span>
-            <span><kbd>V</kbd> Strike</span>
-            <span><kbd>G</kbd> Bomb</span>
-            <span><kbd>R</kbd> Reload</span>
+            <span><kbd data-key="melee">V</kbd> Strike</span>
+            <span><kbd data-key="bomb">G</kbd> Bomb</span>
+            <span><kbd data-key="reload">R</kbd> Reload</span>
             <span><kbd>1–4</kbd> Swap gun</span>
-            <span><kbd>E</kbd> Pick up</span>
-            <span><kbd>TAB</kbd> Arsenal</span>
-            <span><kbd>SHIFT</kbd> Sprint</span>
-            <span><kbd>SPACE</kbd> Jump</span>
+            <span><kbd data-key="interact">E</kbd> Pick up</span>
+            <span><kbd data-key="arsenal">TAB</kbd> Arsenal</span>
+            <span><kbd data-key="sprint">SHIFT</kbd> Sprint</span>
+            <span><kbd data-key="jump">SPACE</kbd> Jump</span>
             <span><kbd>PAD</kbd> Plug in and play</span>
           </div>
           <div class="menu-note">KEYBOARD + MOUSE OR GAMEPAD · HEADPHONES RECOMMENDED</div>
@@ -217,7 +217,7 @@
             <div class="pause-stats" id="pause-stats"></div>
             <div class="pause-actions">
               <button id="btn-resume" class="btn btn-primary">RESUME <span class="btn-arrow">→</span></button>
-              <button id="btn-pause-inventory" class="btn btn-ghost">FIELD ARSENAL <kbd>TAB</kbd></button>
+              <button id="btn-pause-inventory" class="btn btn-ghost">FIELD ARSENAL <kbd data-key="arsenal">TAB</kbd></button>
               <button id="btn-pause-restart" class="btn btn-ghost">RESTART RUN</button>
               <button id="btn-pause-quit" class="btn btn-ghost danger">ABANDON RUN</button>
             </div>
@@ -259,21 +259,10 @@
           <div class="overlay-card controls-card">
             <div class="overlay-kicker">HOW TO SURVIVE</div>
             <h3 class="controls-heading">CONTROLS</h3>
-            <div class="controls-grid">
-              <div><kbd>W A S D</kbd><span>Move</span></div>
-              <div><kbd>MOUSE</kbd><span>Aim</span></div>
-              <div><kbd>LMB</kbd><span>Shoot</span></div>
-              <div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>
-              <div><kbd>R</kbd><span>Reload</span></div>
-              <div><kbd>V</kbd><span>Melee strike</span></div>
-              <div><kbd>G</kbd><span>Throw a bomb</span></div>
-              <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
-              <div><kbd>E</kbd><span>Take loot</span></div>
-              <div><kbd>SHIFT</kbd><span>Sprint</span></div>
-              <div><kbd>SPACE</kbd><span>Jump</span></div>
-              <div><kbd>TAB</kbd><span>Field arsenal</span></div>
-              <div><kbd>M</kbd><span>Mute sound</span></div>
-              <div><kbd>P / ESC</kbd><span>Pause</span></div>
+            <div id="keybind-grid" class="controls-grid keybind-grid"></div>
+            <div class="keybind-bar">
+              <button id="btn-key-reset" class="chip-btn" type="button">RESET KEYS</button>
+              <p id="keybind-note" class="keybind-hint" role="status">Click a key, then press the new key. ESC cancels.</p>
             </div>
             <h3 class="controls-heading controls-subheading">GAMEPAD</h3>
             <div class="controls-grid controls-grid-pad">
@@ -330,7 +319,7 @@
           <h2 class="overlay-title">ASH MARKET</h2>
           <p class="overlay-sub">You carry <b id="market-credits">$0</b>. One of each, this floor only.</p>
           <div id="market-items" class="market-items"></div>
-          <button id="btn-market-leave" class="btn btn-primary" type="button">LEAVE <kbd>E</kbd></button>
+          <button id="btn-market-leave" class="btn btn-primary" type="button">LEAVE <kbd data-key="interact">E</kbd></button>
         </div>
       </section>
 
@@ -399,7 +388,7 @@
               <h3>THE JOB</h3>
               <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to reach the <b>prep room</b>, where you try guns on targets and look over your loot with no clock. Its gate leads down. Every fifth depth holds a champion. Break The Pulpit on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore.</p>
               <h3>LOOT</h3>
-              <p>Enemies drop guns and gear. Walk over a drop to take it if you have a free slot for it. You carry four guns; if all four slots are full, press <kbd>E</kbd> and choose one to throw away. Something you dropped yourself stays put until you press <kbd>E</kbd>. Walk over a health kit or ammo crate to pick it up. It stays on the floor if you are already full.</p>
+              <p>Enemies drop guns and gear. Walk over a drop to take it if you have a free slot for it. You carry four guns; if all four slots are full, press <kbd data-key="interact">E</kbd> and choose one to throw away. Something you dropped yourself stays put until you press <kbd data-key="interact">E</kbd>. Walk over a health kit or ammo crate to pick it up. It stays on the floor if you are already full.</p>
               <div class="rarity-legend">
                 <span class="r-chip r-common">COMMON</span>
                 <span class="r-chip r-uncommon">UNCOMMON</span>
@@ -417,19 +406,19 @@
               <h3>AIMING</h3>
               <p>Hold the right mouse button, or press the right stick, to look down your sights. You see closer and shoot straighter, but walk slower and cannot sprint. A sniper gets a scope.</p>
               <h3>BOMBS</h3>
-              <p>Press <kbd>G</kbd> or the right bumper to throw a bomb. It blows up when it hits an enemy, or a moment after it lands. The blast hurts you too, and sets off red barrels. Pillars and walls stop the bomb and its blast. You cannot throw one in the prep room. A new one is ready after 9 seconds. Gear does not change it.</p>
+              <p>Press <kbd data-key="bomb">G</kbd> or the right bumper to throw a bomb. It blows up when it hits an enemy, or a moment after it lands. The blast hurts you too, and sets off red barrels. Pillars and walls stop the bomb and its blast. You cannot throw one in the prep room. A new one is ready after 9 seconds. Gear does not change it.</p>
               <h3>MELEE</h3>
-              <p>Press <kbd>V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
+              <p>Press <kbd data-key="melee">V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
               <h3>CURSED CHEST</h3>
-              <p>From depth 2, some dungeon floors hide a purple chest. Press <kbd>E</kbd> to open it: it drops a rare gun and rare gear, and wakes enemies to fight. The Ash Clock keeps running. Open it before you kill the last enemy, or the curse fades and it stays shut. You can walk past it.</p>
+              <p>From depth 2, some dungeon floors hide a purple chest. Press <kbd data-key="interact">E</kbd> to open it: it drops a rare gun and rare gear, and wakes enemies to fight. The Ash Clock keeps running. Open it before you kill the last enemy, or the curse fades and it stays shut. You can walk past it.</p>
               <h3>RED BARRELS</h3>
               <p>Red barrels with yellow bands explode when shot. The blast hurts enemies and you, and sets off other red barrels close by. Walls stop it. The other barrels are just cover.</p>
               <h3>THE ASH CLOCK</h3>
               <p>You are only human: 100 health, no shield, the same legs. Your gear is your power. Every floor burns an Ash Clock. Clear the floor before it runs out, or the gate turns to stone and the run ends. Clear it fast to earn a grade: <b>SWIFT</b>, <b>STEADY</b> or <b>SCRAPED</b>. Fast clears pay more credits and drop a time cache of gear by the gate. Half of your spare time, up to 15 seconds, carries to the next floor.</p>
               <h3>THE ASH MARKET</h3>
-              <p>A stall waits in the prep room between depths. Press <kbd>E</kbd> to spend credits on healing, a gun, gear or 15 more seconds for the next floor. You can walk past it.</p>
+              <p>A stall waits in the prep room between depths. Press <kbd data-key="interact">E</kbd> to spend credits on healing, a gun, gear or 15 more seconds for the next floor. You can walk past it.</p>
               <h3>GEAR</h3>
-              <p>Gear comes in four slots: <b>plating</b> (shield), <b>boots</b> (speed), <b>mask</b> (reload and swap speed) and <b>sigil</b> (extra time, luck and credits). Walking over gear wears it if that slot is empty; otherwise press <kbd>E</kbd> to swap. The old piece goes into your gear bag, which holds four spares; with a full bag it drops. Swap spares from the field arsenal when no enemy is awake. Two pieces of one set (Ash, Bone or Choir) add a bonus. Depth 1 gives you a plating and boots. Legendary gear is orange with red text and a real effect.</p>
+              <p>Gear comes in four slots: <b>plating</b> (shield), <b>boots</b> (speed), <b>mask</b> (reload and swap speed) and <b>sigil</b> (extra time, luck and credits). Walking over gear wears it if that slot is empty; otherwise press <kbd data-key="interact">E</kbd> to swap. The old piece goes into your gear bag, which holds four spares; with a full bag it drops. Swap spares from the field arsenal when no enemy is awake. Two pieces of one set (Ash, Bone or Choir) add a bonus. Depth 1 gives you a plating and boots. Legendary gear is orange with red text and a real effect.</p>
             </article>
             <article class="manual-card">
               <h3>ELEMENTS</h3>
@@ -450,22 +439,22 @@
             </article>
             <article class="manual-card">
               <h3>CONTROLS</h3>
-              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back.</p>
+              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys.</p>
               <div class="controls-grid manual-controls">
-                <div><kbd>W A S D</kbd><span>Move</span></div>
+                <div><kbd data-key="move">W A S D</kbd><span>Move</span></div>
                 <div><kbd>MOUSE</kbd><span>Aim</span></div>
                 <div><kbd>LMB</kbd><span>Shoot</span></div>
                 <div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>
-                <div><kbd>R</kbd><span>Reload</span></div>
-                <div><kbd>V</kbd><span>Melee strike</span></div>
-                <div><kbd>G</kbd><span>Throw a bomb</span></div>
+                <div><kbd data-key="reload">R</kbd><span>Reload</span></div>
+                <div><kbd data-key="melee">V</kbd><span>Melee strike</span></div>
+                <div><kbd data-key="bomb">G</kbd><span>Throw a bomb</span></div>
                 <div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>
-                <div><kbd>E</kbd><span>Take loot</span></div>
-                <div><kbd>SHIFT</kbd><span>Sprint</span></div>
-                <div><kbd>SPACE</kbd><span>Jump</span></div>
-                <div><kbd>TAB</kbd><span>Field arsenal</span></div>
-                <div><kbd>M</kbd><span>Mute sound</span></div>
-                <div><kbd>P / ESC</kbd><span>Pause</span></div>
+                <div><kbd data-key="interact">E</kbd><span>Take loot</span></div>
+                <div><kbd data-key="sprint">SHIFT</kbd><span>Sprint</span></div>
+                <div><kbd data-key="jump">SPACE</kbd><span>Jump</span></div>
+                <div><kbd data-key="arsenal">TAB</kbd><span>Field arsenal</span></div>
+                <div><kbd data-key="mute">M</kbd><span>Mute sound</span></div>
+                <div><kbd data-key="pause">P / ESC</kbd><span>Pause</span></div>
               </div>
               <h3 class="manual-subheading">GAMEPAD</h3>
               <div class="controls-grid manual-controls">
@@ -487,7 +476,7 @@
               </div>
               <div class="tip-box">
                 <b>IF MOUSE CAPTURE IS BLOCKED</b>
-                <p>Some embedded browsers block mouse capture. The game still runs: move the mouse over the screen to aim, click to shoot, and press <kbd>P</kbd> to pause.</p>
+                <p>Some embedded browsers block mouse capture. The game still runs: move the mouse over the screen to aim, click to shoot, and press <kbd data-key="pause-key">P</kbd> to pause.</p>
               </div>
             </article>
           </div>

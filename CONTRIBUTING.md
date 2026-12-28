@@ -90,6 +90,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Champion variants | `src/dungeon.js` (`CHAMPIONS`), `src/main.js` (`applyChampion`, `damageHealth`, `summonAdds`) |
 | Ash Market stock and prices | `src/market.js`, screen in `src/pickups.js` and `index.html` |
 | Settings | `src/settings.js`, pause screen in `index.html`, `registerSettingControls` in `src/main.js` |
+| Key bindings | `src/keys.js`, `src/input.js`, pause screen in `index.html`, `onKeyCapture` in `src/main.js` |
 | Seeds and Daily Pit | `src/run.js` |
 | Gear effects in play | `src/main.js` (`refreshGearMods`, `updatePlayer`, `killEnemy`, `beginFloor`) |
 | Gear drop rates | `src/main.js` (`spawnDrops`, `spawnTimeCache`) |

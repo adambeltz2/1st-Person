@@ -55,9 +55,11 @@ npm run dev -- --port 3000 --strictPort
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
 - **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits.
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
-- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and effects and ambience volume. The game also follows the system "reduce motion" setting.
+- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and effects and ambience volume. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. The game also follows the system "reduce motion" setting.
 
 ### Controls
+
+These are the default keyboard keys. Change them on the pause screen; the HUD hints and Field Manual use your keys.
 
 | Input | Action |
 | --- | --- |

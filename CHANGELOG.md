@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Two new champions replace the Herald of Ash: the Bell Tyrant at depth 5 and The Pulpit at depth 10, taking turns after that (#122).
 
+### Added
+
+- Change the keyboard keys on the pause screen and reset them to defaults. Hints and the Field Manual use the chosen keys. The choice is saved (#97).
+
 ## [1.6.0] - 2026-12-28
 
 ### Added
