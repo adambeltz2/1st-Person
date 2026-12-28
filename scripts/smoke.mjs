@@ -369,6 +369,19 @@ try {
   await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
   check('Enter starts again', true);
 
+  // Both champions turn up on their floors and can be beaten.
+  for (const [depth, kind, name] of [[5, 'tyrant', 'BELL TYRANT'], [10, 'pulpit', 'THE PULPIT']]) {
+    await page((d) => { window.__game.killAll(); window.__game.beginFloor(d, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; }, depth);
+    await page((k) => { window.__boss = k; }, kind);
+    await until(() => window.__game.enemies.some((e) => e.kind === window.__boss && !e.spawning && !e.dead), `the ${name}`);
+    check(`depth ${depth} brings ${name}`, await page(() => document.querySelector('#boss-name').textContent) === name);
+    await page(() => { const g = window.__game, e = g.enemies.find((x) => x.kind === window.__boss); g.applyDamage(e, 1e7, { hitPoint: e.group.position.clone() }); });
+    await gameSeconds(0.3);
+    check(`${name} can be killed`, await page(() => !window.__game.enemies.some((e) => e.kind === window.__boss && !e.dead)));
+  }
+
+  await page(() => { window.__game.openPause(); window.__game.restartRun(); }); // clear the champions' loot away
+
   // Leaving the page and coming back carries the run on.
   const reload = async () => {
     await send('Page.reload', {}, sessionId);

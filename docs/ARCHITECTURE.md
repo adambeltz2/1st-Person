@@ -21,6 +21,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
 | `src/resume.js` | Saves the run at each floor and in the prep room, and continues it after a reload. Not for the Daily Pit, and not synced to the cloud. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
+| `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |
 | `src/endings.js` | Death and victory screens and the run summary. |
@@ -44,7 +45,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/status.js` | Damage-over-time refresh (`refreshDot`) for burn and corrode: keeps the gun that set the strongest active effect. |
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. Only untextured parts with matching materials merge; the rest keep their own mesh. Checked by `npm run check`. |
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
-| `tools/model-gallery.html` | Dev-only page (not in the build) that stages the four enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=herald`, `&view=front`. |
+| `tools/model-gallery.html` | Dev-only page (not in the build) that stages the enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=tyrant`, `&view=front`. |
 | `src/audio.js` | `AudioEngine`: WebAudio synthesis for weapons, hits, UI, pickups, Ash Clock cues and ambience. Master volume, with separate effects and ambience levels under it. |
 | `src/cloud.js` | `cloudReady`, save normalization and merge, Firebase lazy init, Google sign-in, transactional sync, status callbacks. |
 | `src/style.css` | All styling. Sections are grouped by screen; the Ash Clock, gear row and sealed screen blocks are at the end. |
@@ -100,7 +101,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
   - Arena floors drive `updatePitFloor()` (queued spawns, next wave, clear check).
   - Cleared floors: walking within 1.5 m of the portal calls `enterPrep()`; in the prep room the same check calls `descendFloor()`.
 - Prep room (`state.prep`, `generateLayout({ prep: true })`): no clock or spawns. Holds dummy enemies (`e.dummy`: no AI, no health loss, and they never lock the gear bag), the floor's uncollected loot, the market stall and an arsenal bench pickup (`kind: 'bench'`). `lendAmmo()` fills guns for practice and `clearFloorEntities()` gives the real ammo back.
-- `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no Herald stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
+- `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no champion stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
 - `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, shows the gate note and banner. Depth 10 schedules the victory screen.
 - `sealFloor()`: ends the run when the clock reaches zero; mode `sealed`, records saved, sealed overlay shown.
 - `descendFloor()` → `clearFloorEntities()` → `beginFloor(depth + 1)`. The clock's `carryNext` from the previous floor is consumed by the new floor's `startFloorClock()`.
@@ -124,7 +125,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
    ├─ spawnGearPickup(gear, x, z)   // pickups.js: 3D model, beam, pickup entry { kind: 'gear', gear }
    │      └─ E near it → pickupGear(pickup) → equipGear(slot, gear) → refreshGearMods()
    │                       └─ old piece goes to player.bag (4 slots), or re-spawns at the spot if full
-   └─ drops: spawnDrops(enemy) (herald/husk/normal), spawnTimeCache() (grade reward), depth-1 starter
+   └─ drops: spawnDrops(enemy) (boss/husk/normal), spawnTimeCache() (grade reward), depth-1 starter
 ```
 
 `refreshGearMods()` sums all worn pieces and any active set bonus into `player.gearMods` and resizes `maxHp` / `maxShield`. Gameplay code reads `player.gearMods.*` (`updatePlayer`, `startReload`, `equipWeapon`, `killEnemy`, `spawnDrops`, `endFloor`, `beginFloor` for Warden's Oath, `updatePickups` for reach). The HUD and Field Arsenal read `player.gear` and `player.gearMods`.
