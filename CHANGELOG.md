@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-28
+
 ### Added
 
 - A message with a reload button if the game cannot start, stops working or loses the graphics (#96).
