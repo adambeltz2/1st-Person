@@ -7,7 +7,7 @@ import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
 import { marketStock, MARKET_TIME } from './market.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openInventory, openChest, interactKey,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, interactKey,
 }) {
   const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
@@ -485,7 +485,7 @@ export function createPickups({
     if (p.kind === 'weapon') pickupWeapon(p);
     else if (p.kind === 'gear') pickupGear(p);
     else if (p.kind === 'market') openMarket(p);
-    else if (p.kind === 'bench') openInventory('manage');
+    else if (p.kind === 'bench') openBench();
     else if (p.kind === 'chest') openChest(p);
     else collectPickup(p);
   }

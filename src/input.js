@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeBench, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 }) {
   let lockTimer = null;
 
@@ -28,6 +28,7 @@ export function createInput({
       case 'paused': return els.pause;
       case 'inventory': return els.inventory;
       case 'market': return els.market;
+      case 'bench': return els.bench;
       case 'dead': return els.death;
       case 'sealed': return els.sealed;
       case 'victory': return els.victory;
@@ -104,7 +105,7 @@ export function createInput({
     if (!cands.includes(document.activeElement)) { ensurePadFocus(true); cands = padFocusable(root); }
     const el = document.activeElement;
     if (!el || !cands.includes(el) || el.matches('input[type="range"]')) return;
-    const key = el.id ? `#${el.id}` : el.dataset.slot !== undefined ? `.loot-card[data-slot="${el.dataset.slot}"]` : null;
+    const key = el.id ? `#${el.id}` : el.dataset.slot !== undefined ? `.loot-card[data-slot="${el.dataset.slot}"]` : el.dataset.padKey ? `[data-pad-key="${el.dataset.padKey}"]` : null;
     el.click();
     if (key) {
       requestAnimationFrame(() => {
@@ -200,6 +201,11 @@ export function createInput({
     }
     if (state.mode === 'market') {
       if (pad && (pad.back || pad.pause)) { closeMarket(); return; }
+      if (pad && pad.confirm) padActivate();
+      return;
+    }
+    if (state.mode === 'bench') {
+      if (pad && (pad.back || pad.pause)) { closeBench(); return; }
       if (pad && pad.confirm) padActivate();
       return;
     }
@@ -424,6 +430,11 @@ export function createInput({
     if (state.mode === 'market') {
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+      return;
+    }
+    if (state.mode === 'bench') {
+      const action = actionForCode(settings.bindings, code);
+      if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeBench(); }
       return;
     }
     if (state.mode === 'inventory') {
