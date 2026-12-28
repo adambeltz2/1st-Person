@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- Local records now belong to the Google account that earned them. A fresh guest browser still brings its progress into the first account that signs in, but a second account on the same browser no longer inherits the first account's records.
 - When the Herald falls on a champion floor, any enemies still awake fall with it. They no longer keep attacking on the cleared floor, and shots already in the air are wiped.
 - The mouse wheel moves one gun per notch or trackpad swipe. Sideways trackpad swipes no longer change the gun.
 - A legendary gun or gear piece counts toward **Legendaries found** only once per run, even if you drop it and pick it up again.
