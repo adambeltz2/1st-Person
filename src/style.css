@@ -3507,3 +3507,10 @@ kbd {
 }
 .daily-best { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
 .es-cell.seed b, .ps-cell.seed b { font-size: 14px; user-select: text; overflow-wrap: anywhere; }
+
+/* Ash Market stall screen. */
+.market-card { width: min(520px, 92vw); pointer-events: auto; }
+.market-items { display: grid; gap: 10px; margin: 14px 0 18px; }
+.market-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; text-align: left; justify-items: start; }
+.market-item .mi-desc { grid-column: 1; font-family: var(--font-ui); font-size: 12px; opacity: 0.8; }
+.market-item b { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: end; }

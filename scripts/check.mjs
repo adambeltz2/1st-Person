@@ -5,6 +5,7 @@ import { generateGear, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO,
 import { mergeSave, mergeIntoCloud } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily } from '../src/run.js';
+import { marketStock } from '../src/market.js';
 import { readPad, applyDeadzone, PAD_BUTTONS } from '../src/gamepad.js';
 
 let failures = 0;
@@ -158,6 +159,9 @@ const champions = new Set();
 for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));
 check('every champion variant appears', Object.keys(CHAMPIONS).every((k) => champions.has(k)));
 check('story champions stay the same', championFor(5, 1) === 'herald' && championFor(10, 2) === 'herald');
+
+check('market prices rise with depth', marketStock(8).every((item, i) => item.price > marketStock(1)[i].price));
+check('a discount lowers every price', marketStock(3, 0.3).every((item, i) => item.price < marketStock(3)[i].price));
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);

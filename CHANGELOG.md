@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- **Ash Market.** A stall by the gate sells healing, a gun, gear and extra clock time for credits.
 - **Champion variants.** Past depth 10 the Herald returns faster, calls Ash Stalkers, or carries a ward. Longer fights get more clock.
 - **Seeded runs and the Daily Pit.** Type a seed to replay a run's floors, or play the day's shared seed and keep a local best.
 - **Comfort settings** on the pause screen: aim speed, invert Y, view width, less shake, less hurt flash, and separate effects and ambience volume. They save locally and to the cloud.

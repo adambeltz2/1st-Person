@@ -28,6 +28,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/viewmodel.js` | First-person gun models built from rounded, tapered and banded parts by weapon type/rarity, plus gloved hands, folded sleeves, cuffs and bracers (`HAND_SPECS` grip anchors per weapon type; `options.arms`). |
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
 | `src/run.js` | Run seeds, per-floor seeds and the Daily Pit best. Layouts, enemies and champions follow the seed; loot does not. |
+| `src/market.js` | Ash Market stock and prices. The stall and its screen are in `main.js`. |
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. |
 | `src/render.js` | Toon material helper, ink outlines, mesh helpers, soft-geometry kit (rounded boxes, capsules, spheres, tori, lathe profiles, swept tubes, diamond blades), spark texture. |
 | `tools/model-gallery.html` | Dev-only page (not in the build) that stages the four enemies and the weapon-and-hands viewmodels for visual checks. Open `/tools/model-gallery.html` on the dev server; options: `?mode=enemies`, `?mode=vm`, `&only=herald`, `&view=front`. |

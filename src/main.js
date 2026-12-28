@@ -17,6 +17,7 @@ import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
+import { marketStock, MARKET_TIME } from './market.js';
 import { parseSeed, randomSeed, dailySeed, floorSeed, betterDaily } from './run.js';
 import { makeSparkTexture, toonMaterial, boxMesh, cylMesh, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, menuCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -44,6 +45,7 @@ const els = {
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'),
+  market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'),
@@ -835,6 +837,86 @@ function spawnPickup(kind, x, z, opts = {}) {
   return p;
 }
 
+// --- The Ash Market --------------------------------------------------------
+// A stall opens near the rune gate once a floor is cleared. Using it is optional.
+function spawnMarketStall(layout) {
+  const portal = layout.portal;
+  const spots = [
+    [portal.x - portal.dx * 1.4 + portal.dz * 3.0, portal.z - portal.dz * 1.4 - portal.dx * 3.0],
+    [portal.x - portal.dx * 3.4 + portal.dz * 2.0, portal.z - portal.dz * 3.4 - portal.dx * 2.0],
+    [layout.exit.x - 2.4, layout.exit.z],
+  ];
+  const [x, z] = spots.find(([sx, sz]) => layout.floorAt(...layout.cellOf(sx, sz))) || spots[2];
+  const group = new THREE.Group();
+  const wood = toonMaterial(0x6b422c), cloth = toonMaterial(0x8e2430), gold = toonMaterial(0xd9a43c);
+  group.add(boxMesh(1.7, 0.85, 0.7, wood, { pos: [0, 0.43, 0], ink: 1.05, castShadow: true }));
+  group.add(boxMesh(1.85, 0.1, 0.84, gold, { pos: [0, 0.9, 0], ink: 1.04 }));
+  for (const side of [-0.8, 0.8]) group.add(boxMesh(0.1, 1.5, 0.1, wood, { pos: [side, 1.65, -0.25], ink: 1.15 }));
+  group.add(boxMesh(2.0, 0.16, 1.0, cloth, { pos: [0, 2.45, 0], rot: [0.22, 0, 0], ink: 1.05 }));
+  group.add(boxMesh(0.22, 0.28, 0.22, new THREE.MeshBasicMaterial({ color: 0xffc24a, fog: false }), { pos: [0.55, 1.12, 0], ink: 1.14 }));
+  for (const [dx, h] of [[-0.5, 0.26], [-0.15, 0.18], [0.15, 0.32]]) group.add(boxMesh(0.24, h, 0.24, gold, { pos: [dx, 0.95 + h / 2, 0], ink: 1.1 }));
+  group.position.set(x, 0, z);
+  group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
+  scene.add(group);
+  const stock = marketStock(state.wave, player.gearMods.effects.toll ? 0.3 : 0);
+  pickups.push({ id: nextPickupId++, kind: 'market', group, x, z, y: 0, settled: true, age: 0, stock, sold: new Set() });
+}
+
+function openMarket(stall) {
+  if (state.mode !== 'playing') return;
+  state.mode = 'market';
+  state.stall = stall;
+  releaseControls();
+  renderMarket();
+  els.market.classList.remove('hidden');
+  ensurePadFocus(true);
+  audio.ui();
+}
+
+function renderMarket() {
+  const stall = state.stall;
+  els.marketCredits.textContent = `$${state.credits}`;
+  els.marketItems.innerHTML = stall.stock.map((item) => {
+    const sold = stall.sold.has(item.id);
+    const full = item.id === 'heal' && player.hp >= player.maxHp;
+    const note = sold ? 'SOLD' : full ? 'HEALTH FULL' : `$${item.price}`;
+    const disabled = sold || full || state.credits < item.price;
+    return `<button class="btn btn-ghost market-item" type="button" data-item="${item.id}"${disabled ? ' disabled' : ''}><span class="mi-name">${item.name}</span><span class="mi-desc">${item.desc}</span><b>${note}</b></button>`;
+  }).join('');
+}
+
+function buyMarketItem(id) {
+  const stall = state.stall;
+  const item = stall?.stock.find((i) => i.id === id);
+  if (state.mode !== 'market' || !item || stall.sold.has(id) || state.credits < item.price) return;
+  if (id === 'heal' && player.hp >= player.maxHp) return;
+  stall.sold.add(id);
+  state.credits -= item.price;
+  state.run.creditsSpent = (state.run.creditsSpent || 0) + item.price;
+  updateCreditsHud();
+  const luck = 1 + (player.gearMods.luck || 0);
+  // Guns and gear drop on the player's side of the counter.
+  const x = stall.x + (player.pos.x - stall.x) * 0.55, z = stall.z + (player.pos.z - stall.z) * 0.55;
+  if (id === 'heal') { player.hp = player.maxHp; updateVitalsHud(); audio.heal(); }
+  else if (id === 'time') { state.boughtTime = MARKET_TIME; audio.clockChime('steady'); }
+  else if (id === 'gear') spawnGearPickup(generateGear({ level: lootLevel() + 1, minRarity: 'rare', luck }), x, z, { arc: false });
+  else if (id === 'gun') spawnWeaponPickup(generateWeapon({ level: lootLevel() + 1, minRarity: 'rare', luck }), x, z, { arc: false });
+  audio.coin();
+  renderMarket();
+  ensurePadFocus();
+}
+
+function closeMarket() {
+  if (state.mode !== 'market') return;
+  els.market.classList.add('hidden');
+  state.stall = null;
+  state.mode = 'playing';
+  state.fireGuardUntil = state.time + 0.25;
+  clearKeys();
+  audio.ui();
+  requestLock();
+}
+
 function removePickupAt(p) {
   const idx = pickups.indexOf(p);
   if (idx >= 0) pickups.splice(idx, 1);
@@ -880,6 +962,12 @@ function updateInteractPrompt(nearest) {
     els.interactPrompt.classList.add('hidden');
     return;
   }
+  if (nearest.kind === 'market') {
+    els.interactPrompt.style.setProperty('--rc', '#ffc24a');
+    els.interactPrompt.innerHTML = '<kbd>E</kbd><div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>';
+    els.interactPrompt.classList.remove('hidden');
+    return;
+  }
   if (nearest.kind === 'gear') {
     const g = nearest.gear;
     const grc = rarityOf(g);
@@ -905,6 +993,11 @@ function updatePickups(dt, t) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
     p.age += dt;
+    if (p.kind === 'market') {
+      const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+      if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
+      continue;
+    }
     if (!p.settled) {
       p.vy -= 14 * dt;
       p.y += p.vy * dt;
@@ -968,6 +1061,7 @@ function tryInteract() {
   if (!p || !pickups.includes(p)) return;
   if (p.kind === 'weapon') pickupWeapon(p);
   else if (p.kind === 'gear') pickupGear(p);
+  else if (p.kind === 'market') openMarket(p);
   else collectPickup(p);
 }
 
@@ -2316,6 +2410,26 @@ function renderPauseStats() {
     <div class="ps-cell seed"><span>SEED</span><b>${escapeHTML(state.seed.label)}</b></div>`;
 }
 
+// Stop shooting and walking, and free the mouse for a menu.
+function releaseControls() {
+  input.fireHeld = false;
+  input.mouseFireHeld = false;
+  input.fireJustPressed = false;
+  clearKeys();
+  state.pointerFallback = false;
+  state.prevHadLock = false;
+  els.lookNote.classList.add('hidden');
+  if (document.pointerLockElement === els.canvas) {
+    try { document.exitPointerLock(); } catch (err) { /* ignore */ }
+  }
+  state.locked = false;
+  document.body.classList.remove('playing-cursor');
+  els.interactPrompt.classList.add('hidden');
+  els.reloadIndicator.classList.add('hidden');
+  els.ammoWarning.classList.add('hidden');
+  state.promptKey = '';
+}
+
 function openPause() {
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
@@ -2531,7 +2645,7 @@ function renderEndStats(container) {
   const cells = [
     ['DEPTH REACHED', state.wave, ''],
     ['KILLS', state.run.kills, ''],
-    ['CREDITS EARNED', state.credits, ''],
+    ['CREDITS EARNED', state.credits + (state.run.creditsSpent || 0), ''],
     ['LEGENDARIES FOUND', state.run.legendaryFound, 'legendary'],
     ['LEVEL', player.level, ''],
     ['BEST GUN', best ? best.name : '—', 'best'],
@@ -2686,14 +2800,16 @@ function startFloorClock(layout) {
   const carryNext = state.clock ? (state.clock.carryNext || 0) : 0;
   const carry = Math.min(CLOCK_CARRY_CAP, carryNext);
   const bonus = Math.round(player.gearMods.clock || 0);
-  const limit = base + carry + bonus;
+  const bought = state.boughtTime || 0;
+  state.boughtTime = 0;
+  const limit = base + carry + bonus + bought;
   // Dungeon floors give the entry room as a safe starting space: the clock does
   // not start until the player steps out of it.
   const dungeon = !!(layout && layout.kind === 'dungeon');
   const started = base > 0 && !dungeon;
   state.clock = {
     active: started, started, limit, left: limit, base, carry, bonus, grace: started ? 0.9 : 0,
-    grade: null, lastBell: false, sealed: false, carryNext: 0,
+    grade: null, lastBell: false, sealed: false, carryNext: 0, bought,
   };
 }
 
@@ -2799,7 +2915,7 @@ function updateClockHud() {
     els.ashClockLabel.textContent = 'ASH CLOCK';
     els.ashClockTime.textContent = formatDuration(c.left);
   }
-  const extra = (c.carry || 0) + (c.bonus || 0);
+  const extra = (c.carry || 0) + (c.bonus || 0) + (c.bought || 0);
   const extraText = c.active ? (extra > 0 ? `+${extra}s` : '') : (c.carryNext > 0 ? `+${Math.min(CLOCK_CARRY_CAP, c.carryNext)}s next` : '');
   if (els.ashClockExtra.textContent !== extraText) els.ashClockExtra.textContent = extraText;
 }
@@ -3083,6 +3199,7 @@ function endFloor() {
     spawnPickup('health', cx - 1.4, cz, { arc: false });
     spawnPickup('ammo', cx + 1.4, cz, { arc: false });
   }
+  if (layout) spawnMarketStall(layout);
   updateVitalsHud();
   updateClockHud();
   record.bestWave = Math.max(record.bestWave, cleared);
@@ -3228,6 +3345,8 @@ function resetRun() {
   state.credits = 0;
   state.run = { kills: 0, legendaryFound: 0, weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
   state.runRecorded = false;
+  state.boughtTime = 0;
+  state.stall = null;
   state.inventoryMode = 'manage';
   state.inventoryReturn = 'playing';
   state.pendingDrop = null;
@@ -3281,6 +3400,7 @@ function startGame(opts = {}) {
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
   els.sealed.classList.add('hidden');
+  els.market.classList.add('hidden');
   els.loading.classList.add('hidden');
   els.hud.classList.remove('hidden');
   resetRun();
@@ -3296,6 +3416,7 @@ function restartRun() {
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
   els.sealed.classList.add('hidden');
+  els.market.classList.add('hidden');
   els.hud.classList.remove('hidden');
   // A chosen or daily seed replays the same floors; a random run rolls new ones.
   if (state.seed.kind === 'random') state.seed = { ...randomSeed(), kind: 'random' };
@@ -3312,6 +3433,7 @@ function quitToTitle() {
   els.death.classList.add('hidden');
   els.victory.classList.add('hidden');
   els.sealed.classList.add('hidden');
+  els.market.classList.add('hidden');
   els.manual.classList.add('hidden');
   resetClock();
   if (document.pointerLockElement === els.canvas) {
@@ -3557,7 +3679,7 @@ function animate(now) {
   const dt = Math.min(0.05, raw > 0.0001 ? raw : 1 / 60);
   adaptResolution(raw);
   // Game time stops while paused, so queued waves and shield delays wait too.
-  if (state.mode !== 'paused' && state.mode !== 'inventory') state.time += dt;
+  if (state.mode !== 'paused' && state.mode !== 'inventory' && state.mode !== 'market') state.time += dt;
   sceneTime += dt;
   pollGamepad(dt);
   const t = state.time;
@@ -3566,7 +3688,7 @@ function animate(now) {
   } else if (state.mode === 'menu' || state.mode === 'manual') {
     updateMenuCamera(sceneTime, dt);
   }
-  vmRoot.visible = state.mode === 'playing' || state.mode === 'paused' || state.mode === 'inventory';
+  vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
   sparks.update(dt);
   dust.update(dt);
@@ -3596,6 +3718,7 @@ function visibleScreen() {
     case 'menu': return state.manualOpen ? els.manual : els.menu;
     case 'paused': return els.pause;
     case 'inventory': return els.inventory;
+    case 'market': return els.market;
     case 'dead': return els.death;
     case 'sealed': return els.sealed;
     case 'victory': return els.victory;
@@ -3741,6 +3864,11 @@ function handlePadInput(dt, pad) {
   }
   if (state.mode === 'paused') {
     if (pad && (pad.pause || pad.back)) { resumeGame(); return; }
+    if (pad && pad.confirm) padActivate();
+    return;
+  }
+  if (state.mode === 'market') {
+    if (pad && (pad.back || pad.pause)) { closeMarket(); return; }
     if (pad && pad.confirm) padActivate();
     return;
   }
@@ -3937,6 +4065,10 @@ function onKeyDown(e) {
     if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
     return;
   }
+  if (state.mode === 'market') {
+    if (code === 'Escape' || (code === 'KeyE' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+    return;
+  }
   if (state.mode === 'inventory') {
     if (code === 'Escape') { e.preventDefault(); closeInventory(); return; }
     if (code === 'Tab') { e.preventDefault(); if (state.inventoryMode === 'manage') closeInventory(); return; }
@@ -4040,6 +4172,11 @@ function registerEvents() {
   els.btnVictoryMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnSealedRetry.addEventListener('click', () => { restartRun(); });
   els.btnSealedMenu.addEventListener('click', () => { quitToTitle(); });
+  els.btnMarketLeave.addEventListener('click', () => { closeMarket(); });
+  els.marketItems.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-item]');
+    if (btn) buyMarketItem(btn.dataset.item);
+  });
 
   window.addEventListener('resize', onResize);
   window.addEventListener('keydown', onKeyDown);
@@ -4073,7 +4210,7 @@ function registerEvents() {
 if (import.meta.env.DEV) window.__game = {
   state, player, input, enemies, pickups, bolts, world, camera, scene, renderer,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
-  renderAccountUI, localSaveData, getCloudStatus, mergeSave,
+  renderAccountUI, openMarket, buyMarketItem, closeMarket, tryInteract, localSaveData, getCloudStatus, mergeSave,
   startPitWave, updatePitFloor, bossStanding, pitPending,
   openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
