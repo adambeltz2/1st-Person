@@ -1,6 +1,7 @@
 // Keyboard, mouse, gamepad and pointer lock, with a fallback for embedded browsers.
 import { clamp } from './render.js';
 import { readPad } from './gamepad.js';
+import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
   els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
@@ -244,7 +245,7 @@ export function createInput({
     state.pointerFallback = true;
     els.lookNote.classList.remove('hidden');
     document.body.classList.add('playing-cursor');
-    showToast('Mouse capture is blocked here. Move the mouse over the screen to aim. Press P to pause.', 3500);
+    showToast(`Mouse capture is blocked here. Move the mouse over the screen to aim. Press ${actionKeyLabel(settings, 'pause')} to pause.`, 3500);
   }
 
   function requestLock() {
@@ -386,46 +387,51 @@ export function createInput({
     padModeOff();
     const code = keyCodeOf(e);
     if (state.mode === 'playing') {
-      if (code === 'Tab') { e.preventDefault(); openInventory('manage'); return; }
+      const action = actionForCode(settings.bindings, code);
       if (code === 'Escape') {
         if (document.pointerLockElement === els.canvas) { try { document.exitPointerLock(); } catch (err) { /* ignore */ } }
         else { e.preventDefault(); openPause(); }
         return;
       }
-      if (code === 'KeyP') { e.preventDefault(); if (!e.repeat) openPause(); return; }
-      if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
-      if (code === 'KeyR') { e.preventDefault(); if (!e.repeat) startReload(); return; }
-      if (code === 'KeyE') { e.preventDefault(); if (!e.repeat) tryInteract(); return; }
-      if (code === 'KeyV') { e.preventDefault(); if (!e.repeat) meleeStrike(); return; }
-      if (code === 'KeyG') { e.preventDefault(); if (!e.repeat) throwBomb(); return; }
+      if (action) e.preventDefault();
+      if (action === 'pause') { if (!e.repeat) openPause(); return; }
+      if (action === 'arsenal') { openInventory('manage'); return; }
+      if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
+      if (action === 'reload') { if (!e.repeat) startReload(); return; }
+      if (action === 'interact') { if (!e.repeat) tryInteract(); return; }
+      if (action === 'melee') { if (!e.repeat) meleeStrike(); return; }
+      if (action === 'bomb') { if (!e.repeat) throwBomb(); return; }
+      if (action === 'jump') { if (!e.repeat) tryJump(); return; }
+      if (action === 'forward' || action === 'back' || action === 'left' || action === 'right' || action === 'sprint') {
+        input.keys[code] = true;
+        return;
+      }
+      if (code === 'Tab') { e.preventDefault(); return; }
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
         if (n >= 1 && n <= 4 && !e.repeat) switchWeapon(n - 1);
-        return;
       }
-      if (code === 'Space') {
-        e.preventDefault();
-        if (!e.repeat) tryJump();
-        return;
-      }
-      if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') e.preventDefault();
-      input.keys[code] = true;
       return;
     }
     if (state.mode === 'paused') {
-      if (code === 'Escape' || code === 'KeyP') { e.preventDefault(); resumeGame(); return; }
-      if (code === 'Tab') { e.preventDefault(); openInventory('manage'); return; }
-      if (code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+      const action = actionForCode(settings.bindings, code);
+      if (code === 'Escape' || action === 'pause') { e.preventDefault(); resumeGame(); return; }
+      if (action === 'arsenal') { e.preventDefault(); openInventory('manage'); return; }
+      if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
+      if (code === 'Tab') e.preventDefault();
       return;
     }
     if (state.mode === 'market') {
-      if (code === 'Escape' || (code === 'KeyE' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+      const action = actionForCode(settings.bindings, code);
+      if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); }
       return;
     }
     if (state.mode === 'inventory') {
+      const action = actionForCode(settings.bindings, code);
       if (code === 'Escape') { e.preventDefault(); closeInventory(); return; }
-      if (code === 'Tab') { e.preventDefault(); if (state.inventoryMode === 'manage') closeInventory(); return; }
-      if (code === 'KeyE' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
+      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); return; }
+      if (action === 'interact' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
+      if (code === 'Tab') e.preventDefault();
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
         if (n >= 1 && n <= 4 && player.weapons[n - 1]) {

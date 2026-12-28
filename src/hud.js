@@ -2,9 +2,10 @@
 import { randRange, clamp } from './render.js';
 import * as THREE from 'three';
 import { rarityOf, elementOf, weaponIcon } from './loot.js';
+import { actionKeyLabel } from './keys.js';
 
 export function createHud({
-  els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1,
+  els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1, settings,
 }) {
   let bannerTimeout = null;
 
@@ -117,7 +118,7 @@ export function createHud({
       ${w.legendary ? `<div class="wp-effect">“${w.redText}” — ${w.desc}</div>` : ''}`;
     } else {
       els.weaponPanel.style.setProperty('--rc', '#5d4e55');
-      els.weaponPanel.innerHTML = `<div class="wp-top"><span class="wp-rarity">UNARMED</span><span class="wp-level">—</span></div><div class="wp-name">NO WEAPON</div><div class="wp-type">Open the Field Arsenal with Tab to equip a gun.</div>`;
+      els.weaponPanel.innerHTML = `<div class="wp-top"><span class="wp-rarity">UNARMED</span><span class="wp-level">—</span></div><div class="wp-name">NO WEAPON</div><div class="wp-type">Open the Field Arsenal with ${actionKeyLabel(settings, 'arsenal')} to equip a gun.</div>`;
     }
     els.weaponSlots.innerHTML = player.weapons.map((slotW, i) => {
       if (!slotW) {
