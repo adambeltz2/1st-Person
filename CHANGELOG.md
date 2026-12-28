@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
 ### Changed
 
 - Guns and gear are picked up by walking over them when there is a free slot for them. A new gun goes in the slot without changing the one in your hands. Items you drop yourself wait for **E**.
