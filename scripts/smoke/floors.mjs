@@ -19,6 +19,18 @@ export default async function floors({ page, gameSeconds, check, errors, draw, s
     check(`floor ${depth} seed ${seed} runs`, errors.length === 0, errors[0]);
   }
 
+  // Still scenery is merged to save draw calls; shots must still test it where it stands.
+  const floor = await page(() => {
+    const g = window.__game;
+    g.beginFloor(3, 3);
+    let drawn = 0;
+    g.world.built.group.traverse((o) => { if (o.isMesh) drawn++; });
+    const solid = g.world.hitMeshes.filter((m) => m.isMesh);
+    const atOrigin = solid.filter((m) => Math.hypot(m.matrixWorld.elements[12], m.matrixWorld.elements[14]) < 0.01).length;
+    return { drawn, solid: solid.length, atOrigin };
+  });
+  check('a floor is drawn in few pieces and keeps its solid shapes in place', floor.drawn < 450 && floor.solid > 100 && floor.atOrigin <= 2, JSON.stringify(floor));
+
   // A new enemy is covered as soon as it has an ENEMY_INFO entry.
   for (const kind of Object.keys(ENEMY_INFO)) {
     const before = errors.length;
