@@ -529,7 +529,7 @@ const GEAR_AFFIX_POOLS = {
 };
 
 // Themed sets: wear enough pieces of one set for its bonus. A set with no `pieces`
-// needs two; the Warlord set needs all four slots and gives a bigger bonus.
+// needs two; the Aegis set needs all four slots and gives a bigger bonus.
 export const GEAR_SETS = {
   ash: { name: 'Ash', stats: { clock: 3 } },
   bone: { name: 'Bone', stats: { health: 20 } },
@@ -537,7 +537,7 @@ export const GEAR_SETS = {
   gale: { name: 'Gale', stats: { sprint: 10, move: 3 } },
   lodestone: { name: 'Lodestone', stats: { pickup: 50 } },
   toll: { name: 'Toll', stats: { greed: 25, luck: 1 } },
-  warlord: { name: 'Warlord', pieces: 4, stats: { health: 25, shield: 25, clock: 4, reload: 10 } },
+  aegis: { name: 'Aegis', pieces: 4, stats: { health: 25, shield: 25, clock: 4, reload: 10 } },
 };
 export const SET_PIECES_NEEDED = 2;
 

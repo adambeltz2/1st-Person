@@ -322,11 +322,11 @@ check('a discount lowers every price', marketStock(3, 0.3).every((item, i) => it
 check('two of a set activate it', activeSets({ a: { set: 'ash' }, b: { set: 'ash' }, c: { set: 'bone' } }).join() === 'ash');
 check('one piece is not a set', activeSets({ a: { set: 'choir' }, b: null }).length === 0);
 check('three pieces of a two-piece set still activate it once', activeSets({ a: { set: 'ash' }, b: { set: 'ash' }, c: { set: 'ash' } }).join() === 'ash');
-check('the Warlord set needs all four pieces', activeSets({ a: { set: 'warlord' }, b: { set: 'warlord' }, c: { set: 'warlord' } }).length === 0 && activeSets({ a: { set: 'warlord' }, b: { set: 'warlord' }, c: { set: 'warlord' }, d: { set: 'warlord' } }).join() === 'warlord');
+check('the Aegis set needs all four pieces', activeSets({ a: { set: 'aegis' }, b: { set: 'aegis' }, c: { set: 'aegis' } }).length === 0 && activeSets({ a: { set: 'aegis' }, b: { set: 'aegis' }, c: { set: 'aegis' }, d: { set: 'aegis' } }).join() === 'aegis');
 const oldSetStats = new Set(['ash', 'bone', 'choir'].flatMap((k) => Object.keys(GEAR_SETS[k].stats)));
 check('the new two-piece sets use new stats', ['gale', 'lodestone', 'toll'].every((k) => Object.keys(GEAR_SETS[k].stats).some((s) => !oldSetStats.has(s))));
 check('every set has a name, known stats and a piece count', Object.keys(GEAR_SETS).length === 7 && Object.keys(GEAR_SETS).every((k) => !!GEAR_SETS[k].name && setPiecesNeeded(k) >= 2 && setPiecesNeeded(k) <= GEAR_ORDER.length && Object.keys(GEAR_SETS[k].stats).every((s) => s in GEAR_STAT_INFO) && setText(k).includes(`(${setPiecesNeeded(k)})`)));
-check('only Warlord needs four pieces', Object.keys(GEAR_SETS).every((k) => setPiecesNeeded(k) === (k === 'warlord' ? 4 : 2)));
+check('only Aegis needs four pieces', Object.keys(GEAR_SETS).every((k) => setPiecesNeeded(k) === (k === 'aegis' ? 4 : 2)));
 for (let i = 0; i < 60; i++) {
   const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
