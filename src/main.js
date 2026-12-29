@@ -86,6 +86,7 @@ const els = {
   lowqHint: $('lowq-hint'), btnLowqOn: $('btn-lowq-on'), btnLowqLater: $('btn-lowq-later'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
+  btnFullscreen: $('btn-fullscreen'), hintFullscreen: $('hint-fullscreen'), fullscreenLabel: $('fullscreen-label'),
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
@@ -1334,6 +1335,32 @@ function registerSettingControls() {
       audio.ui();
     });
   }
+  if (els.btnFullscreen) els.btnFullscreen.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenUI);
+}
+
+// Fullscreen toggle on the pause screen. The browser keeps the state, so nothing is
+// saved. The row is hidden where the browser has no fullscreen.
+const fullscreenSupported = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+function isFullscreen() {
+  return !!document.fullscreenElement;
+}
+function syncFullscreenUI() {
+  if (!els.btnFullscreen) return;
+  for (const el of [els.fullscreenLabel, els.btnFullscreen, els.hintFullscreen]) {
+    if (el) el.classList.toggle('hidden', !fullscreenSupported);
+  }
+  const on = isFullscreen();
+  els.btnFullscreen.textContent = on ? 'ON' : 'OFF';
+  els.btnFullscreen.setAttribute('aria-pressed', String(on));
+}
+function toggleFullscreen() {
+  if (!fullscreenSupported) return;
+  const req = isFullscreen()
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen();
+  if (req && req.catch) req.catch(() => {}); // a refused request leaves fullscreen off
+  audio.ui();
 }
 
 function applyTextSize() {
@@ -1474,6 +1501,7 @@ function syncSettingsUI(showIndicator = false) {
   applyKeyLabels();
   applyGraphicsSettings();
   applyTextSize();
+  syncFullscreenUI();
 }
 function toggleMute() {
   audio.init();

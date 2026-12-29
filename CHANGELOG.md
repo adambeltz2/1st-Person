@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The minimap now marks practice targets in the prep room with a pale bullseye, so they stand apart from enemies. The bench and the Ash Market keep their gold square and gold coin (#229).
+- The pause screen has a FULLSCREEN button. Its hint says that F11 does the same in most browsers. The button is hidden when the browser cannot go fullscreen (#235).
 
 ### Changed
 
