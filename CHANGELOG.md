@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The audio engine can now stop its music and ambience timers and close its audio context when it is shut down (#146).
+
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).
