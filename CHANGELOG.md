@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The browser smoke test now covers the prep room salvage bench and the minimap marks for the bench, the Ash Market, chests and gear (#147).
+
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).
