@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The Field Manual now names the colours of the minimap marks (#149).
+
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).

@@ -94,6 +94,7 @@ export function createMinimap({
         ctx.stroke();
       }
     };
+    // The Field Manual text in index.html names these marks and colours: keep the two in step.
     for (const p of pickups) {
       if (!seenAt(p.x, p.z)) continue;
       if (p.kind === 'chest') {

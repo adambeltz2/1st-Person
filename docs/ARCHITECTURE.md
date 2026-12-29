@@ -27,7 +27,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/endings.js` | Death and victory screens and the run summary. |
 | `src/hud.js` | Banners, toasts, floaters, loot feed and HUD readouts. |
 | `src/effects.js` | Particles and tracers. |
-| `src/minimap.js` | The corner map. |
+| `src/minimap.js` | The corner map: explored rooms, the gate, seen chest/bench/market/loot marks and awake enemies. The Field Manual names the marks and colours; keep it in step with `mark()` calls here. |
 | `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, Ash Clock runtime, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
