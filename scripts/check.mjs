@@ -13,6 +13,7 @@ import { refreshDot } from '../src/status.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
+import { readFileSync } from 'node:fs';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -209,6 +210,22 @@ check('held keys follow the chosen keys', isActionDown({ ShiftRight: true }, DEF
 check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W A S D' && bindingHint(DEFAULT_BINDINGS, 'pause') === 'P / ESC' && bindingHint(DEFAULT_BINDINGS, 'pause-key') === 'P' && bindingHint({ ...DEFAULT_BINDINGS, interact: 'KeyF' }, 'interact') === 'F' && actionKeyLabel(swapKeys, 'back') === 'W');
 const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
 check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
+
+// --- Settings stay in step across the game, rules and docs -------------------
+const rulesText = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const cloudDoc = readFileSync(new URL('../docs/CLOUD-SAVES.md', import.meta.url), 'utf8');
+const settingsKeys = Object.keys(normalizeSettings({})).sort();
+const settingsBlock = rulesText.match(/function validSettings\(s\) \{([\s\S]*?)\n      \}/);
+const rulesKeys = settingsBlock ? [...settingsBlock[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+check('cloud rules allow every settings key the game saves', rulesKeys.join() === settingsKeys.join(), rulesKeys.join() || 'no validSettings block');
+const bindingsBlock = rulesText.match(/function validBindings\(b\) \{([\s\S]*?)\n      \}/);
+const bindingIds = BINDABLE_ACTIONS.map((a) => a.id).sort();
+const ruleBindingIds = bindingsBlock ? [...bindingsBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+const ruleBindingChecks = bindingsBlock ? [...bindingsBlock[1].matchAll(/b\.get\('([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+check('cloud rules allow each bindable action with a key code', ruleBindingIds.join() === bindingIds.join() && ruleBindingChecks.join() === bindingIds.join(), `${ruleBindingIds.join()} / ${ruleBindingChecks.join()}`);
+const docSettingsRow = cloudDoc.split('\n').find((line) => line.startsWith('| `settings` |')) || '';
+check('cloud docs list every settings key', settingsKeys.every((k) => docSettingsRow.includes('`' + k + '`')), docSettingsRow);
+check('cloud docs describe the saved key bindings', cloudDoc.includes('| `settings.bindings` |'));
 
 // --- First-run tutorial -----------------------------------------------------
 const tip = (id) => TUTORIAL_STEPS.find((s) => s.id === id);
