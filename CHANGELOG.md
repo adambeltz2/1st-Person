@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Practice targets in the prep room show total damage and damage per second (#179).
+- Pause screen options to toggle sights and sprint instead of holding them (#180).
+- A TEXT SIZE option (small, normal or large) for the HUD and menus (#176).
+
 ## [1.13.1] - 2026-12-29
 
 ### Added

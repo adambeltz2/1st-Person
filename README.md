@@ -45,7 +45,7 @@ npm run dev -- --port 3000 --strictPort
 
 ## How to play
 
-- **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
+- **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets (they show total damage and damage per second) and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
@@ -55,7 +55,7 @@ npm run dev -- --port 3000 --strictPort
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
 - **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits. The bench beside it salvages spare gear and spare guns for credits (30% of value, 50% for legendary items).
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
-- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can set the stick deadzone, right-stick aim speed and vibration on the same screen. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
+- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large) and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can set the stick deadzone, right-stick aim speed and vibration on the same screen. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
 
 ### Controls
 
@@ -149,6 +149,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/run.js` | Run seeds, seed share links and the Daily Pit. |
 | `src/market.js` | Ash Market stock and prices. |
 | `src/status.js` | Damage-over-time refresh helper for burn and corrode. |
+| `src/range.js` | Practice-range readout: total damage and damage per second on a target. |
 | `src/merge.js` | Merges static model parts to cut draw calls. |
 | `src/audio.js` | WebAudio sound engine. |
 | `src/music.js` | Generated soundtrack. |
