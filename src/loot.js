@@ -528,24 +528,34 @@ const GEAR_AFFIX_POOLS = {
   ],
 };
 
-// Themed sets: wear any two pieces from one set for its bonus.
+// Themed sets: wear enough pieces of one set for its bonus. A set with no `pieces`
+// needs two; the Warlord set needs all four slots and gives a bigger bonus.
 export const GEAR_SETS = {
   ash: { name: 'Ash', stats: { clock: 3 } },
   bone: { name: 'Bone', stats: { health: 20 } },
   choir: { name: 'Choir', stats: { reload: 10 } },
+  gale: { name: 'Gale', stats: { sprint: 10, move: 3 } },
+  lodestone: { name: 'Lodestone', stats: { pickup: 50 } },
+  toll: { name: 'Toll', stats: { greed: 25, luck: 1 } },
+  warlord: { name: 'Warlord', pieces: 4, stats: { health: 25, shield: 25, clock: 4, reload: 10 } },
 };
 export const SET_PIECES_NEEDED = 2;
+
+// How many worn pieces a set needs for its bonus.
+export function setPiecesNeeded(key) {
+  return GEAR_SETS[key]?.pieces || SET_PIECES_NEEDED;
+}
 
 // The sets that are active for the gear being worn, as a list of set keys.
 export function activeSets(worn) {
   const counts = {};
   for (const g of Object.values(worn)) if (g?.set) counts[g.set] = (counts[g.set] || 0) + 1;
-  return Object.keys(counts).filter((key) => counts[key] >= SET_PIECES_NEEDED);
+  return Object.keys(counts).filter((key) => GEAR_SETS[key] && counts[key] >= setPiecesNeeded(key));
 }
 
 export function setText(key) {
   const set = GEAR_SETS[key];
-  return `${set.name} set (2): ${Object.entries(set.stats).map(([k, v]) => gearStatText(k, v)).join(', ')}`;
+  return `${set.name} set (${setPiecesNeeded(key)}): ${Object.entries(set.stats).map(([k, v]) => gearStatText(k, v)).join(', ')}`;
 }
 
 // Legendary gear has a fixed personality and red text. "effect" keys are wired in main.js.
