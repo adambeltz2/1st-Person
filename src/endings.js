@@ -3,7 +3,7 @@ import { RARITIES } from './loot.js';
 import { runSummary, seedLinkText } from './run.js';
 
 export function createEndings({
-  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock,
+  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho,
 }) {
   // ---------------------------------------------------------------------------
   // End states
@@ -93,6 +93,7 @@ export function createEndings({
     els.ammoWarning.classList.add('hidden');
     els.bossBar.classList.add('hidden');
     els.gateNote.classList.add('hidden');
+    const left = leaveEcho();
     commitRunRecord(true);
     const lines = [
       'The Ashen Choir drags another name into the dust.',
@@ -100,7 +101,7 @@ export function createEndings({
       'The Pit remembers everything. Especially this.',
       'Another gun. Another ghost.',
     ];
-    els.deathLine.textContent = pickRandom(lines);
+    els.deathLine.textContent = left ? `Your echo stays at depth ${left.depth} with your ${left.gun.name}.` : pickRandom(lines);
     renderEndStats(els.deathStats);
     els.death.classList.remove('hidden');
     ensurePadFocus();

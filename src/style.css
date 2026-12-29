@@ -3689,6 +3689,7 @@ body.no-grain .fx-grain {
   user-select: text;
 }
 .daily-best { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
+.echo-note { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: #7fe6ff; }
 .seed-link-note { flex-basis: 100%; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--gold); }
 .es-cell.seed b, .ps-cell.seed b { font-size: 14px; user-select: text; overflow-wrap: anywhere; }
 

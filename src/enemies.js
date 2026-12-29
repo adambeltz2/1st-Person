@@ -24,6 +24,10 @@ export const ENEMY_INFO = {
     label: 'Powder Penitent', hp: 46, speed: 5.3, damage: 28, radius: 0.55, height: 2.2,
     xp: 22, credits: [12, 26], lootChance: 0.3, lootLuck: 0.5, scale: 1.0,
   },
+  shade: {
+    label: 'Your Echo', hp: 240, speed: 3.6, damage: 8, radius: 0.55, height: 2.1,
+    xp: 70, credits: [20, 40], lootChance: 0, lootLuck: 0, scale: 1.05,
+  },
   tyrant: {
     label: 'Bell Tyrant', hp: 1350, speed: 2.45, damage: 14, radius: 1.45, height: 5.1,
     xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.2, boss: true,
@@ -520,6 +524,49 @@ function buildModel(kind) {
       parts.armBase[side < 0 ? 'L' : 'R'] = -0.35;
       parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.12;
     }
+  } else if (kind === 'shade') {
+    // Your Echo: a pale, see-through copy of the player. The gun it holds is added
+    // when it wakes, because it is whichever gun you fell with.
+    const pale = (color, opacity) => toon(color, { transparent: true, opacity, side: THREE.DoubleSide });
+    const cloak = pale(0x6fbfe0, 0.72), deep = pale(0x3d6f9c, 0.8), pallor = pale(0xd8f6ff, 0.9);
+    const eyeMat = ember(0xffffff);
+    for (const side of [-1, 1]) {
+      const leg = pivot(group, side * 0.16, 1.02, 0);
+      LATHE(leg, [[0.07, -0.55], [0.11, -0.3], [0.11, -0.03]], deep, [0, 0, 0], { ink: false });
+      LATHE(leg, [[0.04, -0.98], [0.08, -0.8], [0.075, -0.55]], cloak, [0, 0, 0], { ink: false });
+      RB(leg, 0.16, 0.1, 0.3, 0.05, deep, [0, -0.97, 0.06], { ink: false });
+      parts[side < 0 ? 'legL' : 'legR'] = leg;
+    }
+    const body = pivot(group, 0, 1.02, 0);
+    parts.body = body;
+    parts.bodyBaseY = 1.02;
+    LATHE(body, [[0.19, 0], [0.17, 0.2], [0.27, 0.48], [0.22, 0.62], [0.08, 0.68]], cloak, [0, 0, 0], { scale: [1, 1, 0.72], ink: false });
+    // A torn coat that trails behind, and a belt.
+    LATHE(body, [[0.42, -0.72], [0.3, -0.35], [0.2, 0.05]], deep, [0, 0, -0.02], { thetaStart: Math.PI - 1.2, thetaLength: 2.4, ink: false });
+    TOR(body, 0.19, 0.035, pallor, [0, 0.08, 0], { rot: [Math.PI / 2, 0, 0], scale: [1, 0.75, 1], ink: false });
+    const head = pivot(body, 0, 0.78, 0.03);
+    parts.head = head;
+    SPH(head, 0.16, pallor, [0, 0.05, 0], { ink: false });
+    SPH(head, 0.21, deep, [0, 0.09, -0.05], { scale: [1, 1.05, 1.05], ink: false });
+    for (const side of [-1, 1]) SPH(head, 0.032, eyeMat, [side * 0.062, 0.05, 0.155], { ink: false });
+    for (const side of [-1, 1]) {
+      const arm = pivot(body, side * 0.29, 0.56, 0.02);
+      LATHE(arm, [[0.05, -0.3], [0.08, -0.16], [0.085, -0.02]], cloak, [0, 0, 0], { ink: false });
+      LATHE(arm, [[0.045, -0.6], [0.065, -0.45], [0.055, -0.3]], deep, [0, 0, 0], { ink: false });
+      SPH(arm, 0.065, pallor, [0, -0.62, 0], { ink: false });
+      arm.rotation.x = -0.95;
+      arm.rotation.z = -side * 0.28;
+      parts[side < 0 ? 'armL' : 'armR'] = arm;
+      parts.armBase[side < 0 ? 'L' : 'R'] = -0.95;
+      parts.armZ[side < 0 ? 'L' : 'R'] = -side * 0.28;
+    }
+    const gun = pivot(body, 0.06, 0.24, 0.42);
+    parts.gun = gun;
+    parts.gunBaseZ = 0.42;
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(0, 0.05, 0.75);
+    gun.add(muzzle);
+    parts.muzzle = muzzle;
   } else if (ENEMY_INFO[kind].boss) {
     const kit = { toon, cloth, ember, RB, CAP, SPH, TOR, LATHE, TUBE, CONE, pivot };
     (kind === 'tyrant' ? buildTyrant : buildPulpit)(kit, group, parts);
@@ -761,7 +808,7 @@ export function animateEnemy(model, dt, time, opts = {}) {
       armLTarget = p.armBase.L + offset;
       armRTarget = p.armBase.R + offset;
     }
-  } else if (kind === 'choirman') {
+  } else if (kind === 'choirman' || kind === 'shade') {
     armLTarget += Math.sin(time * strideFreq + phase) * 0.25 * move;
     armRTarget += Math.sin(time * strideFreq + phase) * 0.07 * move;
     if (p.gun) p.gun.position.z = p.gunBaseZ - (opts.recoil || 0) * 0.1;
