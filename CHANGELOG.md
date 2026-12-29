@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-29
+
 ### Added
 
 - The salt flats and the Iron Mother (#185): war missions are now fought outdoors on a moonlit salt flat. Win both the hunt and the hold, and the first warlord comes out in her war engine. Shoot her or break its wheels, and bait it into rock to stun it.
