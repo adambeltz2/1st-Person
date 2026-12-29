@@ -1,4 +1,4 @@
-// Melee, bombs, the Powder Penitent and the safe prep room.
+// Melee, bombs, the Fuse Pilgrim and the safe prep room.
 export default async function combat({ page, until, gameSeconds, key, check, startRun }) {
   await startRun();
   // Melee: hits what is in front, not what is behind.
@@ -45,7 +45,7 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   check('a bomb does not pass through a pillar', pillar.thrown === 1 && !pillar.passed, JSON.stringify(pillar));
   check('a blast does not reach behind a pillar', pillar.hp === pillar.max, JSON.stringify(pillar));
 
-  // A lit Powder Penitent goes off.
+  // A lit Fuse Pilgrim goes off.
   await page(() => {
     const g = window.__game; g.beginFloor(1, 1); window.__quiet();
     // Its random drops can land on the player and heal the blast away.
@@ -69,7 +69,7 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
     }
     return hurt;
   });
-  check('a Powder Penitent explodes and hurts', popped);
+  check('a Fuse Pilgrim explodes and hurts', popped);
 
   // Nothing in the prep room can hurt you.
   await page(() => {

@@ -9,7 +9,7 @@ export function createFoes({
 }) {
   let lastEnemyShotSound = 0;
 
-  // Powder Penitent: how close it gets before lighting up, and how long you have.
+  // Fuse Pilgrim: how close it gets before lighting up, and how long you have.
   const BOMBER_TRIGGER = 2.8;
 
   const BOMBER_FUSE = 0.9;
@@ -228,7 +228,7 @@ export function createFoes({
         }
       }
 
-      // Choir gunners, and your echo, fire short bursts while they move.
+      // Scrap Deacons, and your echo, fire short bursts while they move.
       if (e.burstLeft > 0 && !e.info.boss) {
         e.burstTimer -= dt;
         if (e.burstTimer <= 0 && e.hasLOS && dist < 40 && state.mode === 'playing') {

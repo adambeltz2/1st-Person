@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- New looks for three of the Choir's regular enemies: the Scrap Deacon (was the Choir Gunner), the Reliquary (was the Bone Husk) and the Fuse Pilgrim (was the Powder Penitent). Their health, speed, attacks and drops are the same (#141).
 - Floors are built several times faster, with the same layout for every seed.
 - For developers: the browser test is split into areas that can run on their own, runs much faster, draws every enemy, and also tests the built game, including before a release (#166).
 
