@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser smoke test no longer flakes when a Powder Penitent's dropped loot heals the player back to full.
+
 ## [1.9.0] - 2026-12-28
 
 ### Added

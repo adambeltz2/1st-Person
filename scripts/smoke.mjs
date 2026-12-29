@@ -200,12 +200,28 @@ try {
   // A lit Powder Penitent goes off.
   await page(() => {
     const g = window.__game; g.beginFloor(1, 1); window.__quiet();
+    // Its random drops can land on the player and heal the blast away.
+    // Hold pickups until the check so only the blast changes health.
+    window.__oldPickups = new Set(g.pickups);
+    window.__pickupReach = g.player.gearMods.pickup;
+    g.player.gearMods.pickup = -100;
     const fx = -Math.sin(g.player.yaw), fz = -Math.cos(g.player.yaw), p = g.player.pos;
     window.__keg = window.__still('bomber', p.x + fx * 2.2, p.z + fz * 2.2);
     window.__still('husk', p.x + 30, p.z + 30);
   });
   await until(() => window.__keg.dead, 'the keg to blow');
-  check('a Powder Penitent explodes and hurts', await page(() => window.__game.player.hp < 100));
+  const popped = await page(() => {
+    const g = window.__game;
+    const hurt = g.player.hp < 100;
+    // Let pickups work again and clear the loot dropped by the kill.
+    g.player.gearMods.pickup = window.__pickupReach;
+    for (const p of g.pickups.filter((q) => !window.__oldPickups.has(q))) {
+      g.pickups.splice(g.pickups.indexOf(p), 1);
+      g.scene.remove(p.group);
+    }
+    return hurt;
+  });
+  check('a Powder Penitent explodes and hurts', popped);
 
   // Run several floors, including champion floors, with enemies awake.
   for (const [depth, seed] of [[3, 3], [4, 2], [5, 12], [8, 5], [10, 4]]) {
