@@ -499,7 +499,7 @@ try {
 
   // Reloading moves the gun's own parts and puts them back when it ends.
   await page(() => { window.__game.killAll(); window.__game.beginFloor(1, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; });
-  for (const type of ['pistol', 'shotgun', 'sniper']) {
+  for (const type of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper']) {
     const moved = await page((kind) => window.__game.reloadMotion(kind), type);
     check(`the ${type} reload animates and comes to rest`, moved.mid > 0.05 && moved.end < 0.001, JSON.stringify(moved));
   }
