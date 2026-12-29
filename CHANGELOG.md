@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- An industrial metal soundtrack that builds in fights and for champions, with its own volume slider, and distant sounds in the pit (#129, #99).
+
+### Changed
+
+- Gun sounds are rebuilt so each gun hits like its size (#129).
+- Reloading is now an animation for each gun, with matching sounds, in place of the loading bar (#129).
+
 ### Fixed
 
 - The browser smoke test no longer flakes when a Powder Penitent's dropped loot heals the player back to full.
