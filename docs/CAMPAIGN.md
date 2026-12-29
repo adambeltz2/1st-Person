@@ -1,6 +1,6 @@
 # The Warlands: campaign plan
 
-Status: in progress. Becoming champion (phase 1), the war camp with Hunt and Hold (phase 2) and cloud sync for the champion profile (part of phase 5) are built; the rest is not. Phase 2 missions are fought on the Pit's kinds of floor; the outdoor salt flats come with phase 3. The war party is saved on the device only, not in the cloud yet. Names and numbers can change.
+Status: in progress. Becoming champion (phase 1), the war camp with Hunt and Hold (phase 2) and cloud sync for the champion profile (part of phase 5) are built; the rest is not. Phase 3 is built too: war missions are fought on the salt flats, and the Iron Mother fights from her war engine. The war party is saved on the device only, not in the cloud yet. Names and numbers can change.
 
 ## The story
 

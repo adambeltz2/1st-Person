@@ -135,7 +135,7 @@ export function createFoes({
       const nx = dx / dist, nz = dz / dist;
       let gx = nx, gz = nz;
       const committed = e.attack?.type === 'sweep' || (e.charge && e.charge.phase !== 'windup');
-      if (!committed) e.group.rotation.y = angleLerp(e.group.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
+      if (!committed && !info.rig) e.group.rotation.y = angleLerp(e.group.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
       if (e.losTimer <= 0) {
         e.hasLOS = checkLOS(e);
         e.losTimer = 0.22 + Math.random() * 0.14;
@@ -260,7 +260,7 @@ export function createFoes({
         e.aura.rotation.y = t * 0.7;
         e.auraMat.opacity = 0.3 + Math.sin(t * 2.6 + e.phase) * 0.1;
       }
-      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0 });
+      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed });
       e.group.position.set(e.x, 0, e.z);
     }
     for (let i = enemies.length - 1; i >= 0; i--) {

@@ -25,6 +25,9 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/champion.js` | The champion story and the saved champion profile. |
 | `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
 | `src/warmap.js` | Paints the war map on a canvas. |
+| `src/saltflats.js` | The warland look: salt ground, crags and the night sky and light. A floor layout with `land: 'salt'` gets it. |
+| `src/warrig.js` | The Iron Mother and her war engine. Parts marked `weak` take full damage, `preacher` parts are the wheels, the rest is plating. |
+| `src/rigmoves.js` | How the war engine fights: circle, rev, ram, and stuck on rock. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |
 | `src/runner.js` | The Flayed Runner model. |
 | `src/deacon.js` | The Scrap Deacon model. |

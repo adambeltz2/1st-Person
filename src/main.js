@@ -14,7 +14,7 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
 import { createEchoes } from './echoes.js';
 import { createChampion } from './champion.js';
-import { createWar } from './war.js';
+import { createWar, MISSIONS } from './war.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
@@ -39,6 +39,7 @@ import { createResume } from './resume.js';
 import { createPresets, PRESET_COUNT } from './presets.js';
 import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
+import { ARMOUR } from './rigmoves.js';
 import { poseReload } from './reload.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
@@ -554,7 +555,7 @@ function spawnEnemy(kind, x, z) {
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
     els.bossFill.style.width = '100%';
     els.bossFill.classList.remove('enraged');
-    els.bossSub.textContent = 'CHAMPION OF THE ASHEN CHOIR';
+    els.bossSub.textContent = info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
     els.bossBar.classList.remove('hidden');
     audio.bossRoar();
     addShake(0.4);
@@ -588,15 +589,16 @@ function applyChampion(e, key) {
   }
 }
 
-// Flayed Runners step out on open floor near the champion.
+// Flayed Runners step out on open floor near the champion (the Mother drops Pilgrims).
 function summonAdds(e) {
+  const add = e.info.adds || 'stalker';
   for (const side of [-1, 1]) {
-    let x = e.x + side * 2.2, z = e.z;
+    let x = e.x + side * (e.radius + 0.8), z = e.z;
     const [gx, gz] = state.layout.cellOf(x, z);
     if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
-    spawnEnemy('stalker', x, z);
+    spawnEnemy(add, x, z);
   }
-  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, 'RUNNERS', 'Cut them down or keep moving.', 1600, true);
+  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, add === 'bomber' ? 'FUSE PILGRIMS' : 'RUNNERS', 'Cut them down or keep moving.', 1600, true);
   audio.bossRoar();
 }
 
@@ -732,8 +734,10 @@ function applyLifesteal(w, dealt) {
 
 function applyDamage(enemy, amount, opts = {}) {
   if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
-  // A dazed giant takes half again as much.
-  const dmg = Math.max(1, Math.round(amount * (enemy.charge?.phase === 'stall' ? 1.5 : 1)));
+  // A dazed giant takes half again as much. A rig's plating turns most of a shot
+  // that misses its rider, until its wheels are gone.
+  const plated = enemy.info.rig && opts.weak === false && !opts.preacher && enemy.preacher?.hp > 0;
+  const dmg = Math.max(1, Math.round(amount * (enemy.charge?.phase === 'stall' ? 1.5 : 1) * (plated ? ARMOUR : 1)));
   if (opts.preacher && enemy.preacher?.hp > 0 && !(enemy.ward > 0)) return bossMoves.hurtPreacher(enemy, dmg, opts);
   damageHealth(enemy, dmg, opts.weapon, opts.element);
   enemy.flash = 1;
@@ -1226,7 +1230,7 @@ function fireWeapon(w) {
       if (isCrit) { dmg *= w.stats.crit; anyCrit = true; }
       if (enemy.status.corrode.time > 0) dmg *= 1.25;
       dmg = Math.max(1, Math.round(dmg));
-      const res = applyDamage(enemy, dmg, { isCrit, isHead, preacher: !!hit.object.userData.preacher, element: w.element, weapon: w, hitPoint: hit.point, normal });
+      const res = applyDamage(enemy, dmg, { isCrit, isHead, preacher: !!hit.object.userData.preacher, weak: !!hit.object.userData.weak, element: w.element, weapon: w, hitPoint: hit.point, normal });
       if (res.killed) anyKill = true;
       if (res.killed && isHead && player.gearMods.effects.headreload && !w.infinite) {
         w.mag = w.stats.mag;
@@ -2284,7 +2288,8 @@ function beginFloor(n, seed, kind) {
   els.hudWave.textContent = n;
   els.hudWaveTotal.textContent = '∞';
   if (state.war) {
-    showBanner('THE SALT GRAVES', layout.waves ? 'HOLD THE SALT POST' : 'HUNT THE RIG BOSS', layout.waves ? `Kill all ${layout.waves.length} waves.` : 'Find Marn. The rest do not matter.', 2800, false);
+    const mission = MISSIONS[state.war.mission]; // none while the camp is being set up
+    if (mission) showBanner('THE SALT GRAVES', mission.name, mission.banner || `Kill all ${layout.waves.length} waves.`, 2800, false);
   } else if (layout.kind === 'boss') {
     if (n === 10) showBanner('DEPTH 10 · FINAL CHAMPION', 'THE PULPIT', 'Kill the champion. Break the Choir.', 3200, true);
     else showBanner(`DEPTH ${n} · CHAMPION`, championName(layout.champion, bossFor(n)), CHAMPIONS[layout.champion].rule, 3000, true);
@@ -2611,7 +2616,8 @@ function endFloor() {
     war.complete();
     saveRecord();
     setGateNote(true, 'MISSION COMPLETE', 'Take the loot, then walk into the gold gate to ride back to camp.');
-    showBanner('MISSION COMPLETE', 'THE GATE LEADS TO CAMP', 'Vey will want to hear of this.', 2600, false);
+    const slain = state.war.mission === 'mother';
+    showBanner(slain ? 'THE IRON MOTHER FALLS' : 'MISSION COMPLETE', 'THE GATE LEADS TO CAMP', slain ? 'The salt flats are yours.' : 'Vey will want to hear of this.', 2600, false);
     return;
   }
   record.bestWave = Math.max(record.bestWave, cleared);
@@ -2969,7 +2975,7 @@ function updateHudDynamic(dt) {
     bossMoves.drawBar(boss);
     els.bossFill.classList.toggle('enraged', !!boss.enraged);
     els.bossSub.textContent = boss.ward > 0 ? `WARD ${Math.ceil(boss.ward)} · SHOCK BREAKS IT FASTER`
-      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : 'CHAMPION OF THE ASHEN CHOIR';
+      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : boss.info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
   } else {
     els.bossBar.classList.add('hidden');
   }
@@ -3401,6 +3407,7 @@ const presets = createPresets({
 const bossMoves = createBossMoves({
   state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,
   showBanner, addShake, applyLifesteal, spawnFloater,
+  resolvePlayer: (pos) => world.resolve(pos, player.radius),
 });
 
 const {

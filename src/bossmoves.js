@@ -6,6 +6,7 @@
 //   on top fires the fan and has his own health. Killing him sends the giant berserk.
 import * as THREE from 'three';
 import { clamp } from './render.js';
+import { createRigMoves } from './rigmoves.js';
 
 export const SWEEP_RADIUS = 7.5;
 export const SWEEP_HALF_ARC = 1.75; // radians either side of where the Tyrant faces
@@ -15,14 +16,29 @@ const STALL_SECONDS = 2.4;
 
 export function createBossMoves({
   state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,
-  showBanner, addShake, applyLifesteal, spawnFloater,
+  showBanner, addShake, applyLifesteal, spawnFloater, resolvePlayer,
 }) {
+  const rig = createRigMoves({
+    state, player, audio, sparks, dust, damagePlayer, resolveEnemyCircle, resolvePlayer, showBanner, addShake,
+    fan: (e) => fan(e, ...towardPlayer(e)),
+  });
+  const towardPlayer = (e) => {
+    const dx = player.pos.x - e.x, dz = player.pos.z - e.z, d = Math.hypot(dx, dz) || 1;
+    return [dx / d, dz / d];
+  };
+
   function setup(e) {
     e.chargeCooldown = 3;
     if (e.kind === 'tyrant') e.summonsAt = e.champion === 'caller' ? [0.75, 0.5, 0.25] : [0.66, 0.33];
     if (e.kind === 'pulpit') {
       const hp = Math.round(e.maxHp * 0.3);
       e.preacher = { hp, maxHp: hp };
+    }
+    if (e.info.rig) {
+      const hp = Math.round(e.maxHp * 0.3);
+      e.preacher = { hp, maxHp: hp }; // the wheels
+      e.summonsAt = [0.66, 0.33];
+      rig.setup(e);
     }
     els.bossPreacher.classList.toggle('hidden', !e.preacher);
   }
@@ -43,9 +59,10 @@ export function createBossMoves({
   function fan(e, nx, nz) {
     const count = e.enraged ? 9 : 7;
     const spread = e.enraged ? 1.3 : 1.05;
-    // The preacher fires from up in the pulpit, so his shots have to angle down.
-    const high = e.kind === 'pulpit';
-    const origin = new THREE.Vector3(e.x + nx * 0.9, high ? 3.5 : 2.2, e.z + nz * 0.9);
+    // The preacher and the Mother fire from up high, so their shots have to angle down.
+    const high = e.kind === 'pulpit' || e.info.rig;
+    const reach = e.info.rig ? e.radius : 0.9;
+    const origin = new THREE.Vector3(e.x + nx * reach, e.info.rig ? 4.6 : high ? 3.5 : 2.2, e.z + nz * reach);
     const to = new THREE.Vector3(player.pos.x, player.pos.y + 1.15, player.pos.z).sub(origin);
     const angle = Math.atan2(to.x, to.z);
     const drop = high ? to.y / Math.max(1, Math.hypot(to.x, to.z)) : -0.055;
@@ -142,6 +159,7 @@ export function createBossMoves({
 
   // --- Each frame ------------------------------------------------------------
   function update(e, dt, { dist, nx, nz, gx, gz, slowMul }) {
+    if (e.info.rig) return rig.update(e, dt, { dist, slowMul });
     const out = { moveX: 0, moveZ: 0, moveSpeed: 0, attackT: null, attackType: null };
     e.chargeCooldown -= dt;
     e.strafeTimer -= dt;
@@ -208,7 +226,9 @@ export function createBossMoves({
     e.flash = 1;
     state.run.damageDealt += dealt;
     if (opts.hitPoint) spawnFloater(new THREE.Vector3(opts.hitPoint.x, opts.hitPoint.y + 0.22, opts.hitPoint.z), dealt, opts.isCrit ? 'crit' : '');
-    if (p.hp <= 0) {
+    if (p.hp <= 0 && e.info.rig) {
+      rig.wheelsBroken(e);
+    } else if (p.hp <= 0) {
       e.berserk = true;
       e.speed *= 1.4;
       e.cooldownMul *= 0.6;
@@ -225,7 +245,8 @@ export function createBossMoves({
   function drawBar(boss) {
     if (!boss.preacher) return;
     els.bossPreacherFill.style.width = `${clamp((boss.preacher.hp / boss.preacher.maxHp) * 100, 0, 100)}%`;
-    els.bossPreacherName.textContent = boss.preacher.hp > 0 ? 'PREACHER' : 'PREACHER DOWN · BERSERK';
+    const [whole, broken] = boss.info.rig ? ['WHEELS', 'WHEELS BROKEN · STRANDED'] : ['PREACHER', 'PREACHER DOWN · BERSERK'];
+    els.bossPreacherName.textContent = boss.preacher.hp > 0 ? whole : broken;
   }
 
   return { setup, update, hurtPreacher, drawBar };

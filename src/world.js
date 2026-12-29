@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeGlowTexture, clamp, outlineMaterial } from './render.js';
 import { buildDungeon } from './dungeon.js';
+import { createSaltMood } from './saltflats.js';
 
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -257,6 +258,11 @@ export function createWorld(scene, renderer) {
     mist.push({ sprite: s, x: s.position.x, z: s.position.z, phase: rnd() * 9, speed: 0.06 + rnd() * 0.08 });
   }
 
+  const setMood = createSaltMood({
+    scene, skyUniforms: skyMat.uniforms, hidden: [skyline, stars], moon, moonHalo, hemi, keyLight, rimLight, rnd: seededRandom(777),
+  });
+  for (const m of mist) m.tint = m.sprite.material.color.getHex();
+
   // --- Loaded floor state -----------------------------------------------------
   const colliders = [];
   const obstacles = [];
@@ -278,6 +284,9 @@ export function createWorld(scene, renderer) {
   function setFloor(nextLayout) {
     clearFloor();
     layout = nextLayout;
+    const salt = nextLayout.land === 'salt';
+    setMood(salt);
+    for (const m of mist) m.sprite.material.color.setHex(salt ? 0x5a6c9a : m.tint);
     built = buildDungeon(nextLayout, renderer);
     scene.add(built.group);
     for (const g of built.colliderGroups) colliders.push(g);
