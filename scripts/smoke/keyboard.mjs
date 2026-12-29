@@ -89,6 +89,16 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await until(() => window.__game.state.mode === 'playing', 'Backspace to resume');
   check('Backspace goes back from the pause screen to play', true);
 
+  // Back to the title with the keyboard. Leaving from the title saves no run to continue.
+  await key('KeyP', 'p');
+  await until(() => window.__game.state.mode === 'paused', 'pause again');
+  await focusOn('btn-resume');
+  const reachedTitle = await tabTo('btn-pause-quit', 12);
+  await key('Enter', 'Enter');
+  await until(() => window.__game.state.mode === 'menu', 'the title from the pause screen');
+  await focusOn('btn-start');
+  check('Tab reaches Return to Title on the pause screen and Enter takes it', reachedTitle && true);
+
   // The war map: Tab moves between missions, Backspace closes it, Enter launches one.
   await page(() => localStorage.setItem('dust-and-bone-champion-v1', JSON.stringify({ since: '2026-01-01T00:00:00.000Z' })));
   await reload();
