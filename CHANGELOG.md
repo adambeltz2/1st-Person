@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - The pause screen now explains the stick deadzone and controller aim speed sliders under each one (#148).
+- Automated checks now cover the music volume setting and the reload animations for all five gun types (#145).
 
 ### Fixed
 
