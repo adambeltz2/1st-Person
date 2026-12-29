@@ -16,7 +16,15 @@ How changes move from a branch to a GitHub Release, and how a team coordinates a
 - `main` always reflects the latest released (or release-ready) state. It is protected: no direct pushes.
 - Work happens on short-lived branches: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 - Every change lands through a pull request using `.github/PULL_REQUEST_TEMPLATE.md`.
-- CI (`.github/workflows/ci.yml`) runs `npm run check` and `npm run build` on every PR and on pushes to `main`. A PR needs green CI before merge.
+- CI (`.github/workflows/ci.yml`) runs `npm run check`, `npm run build`, `npm run smoke` and `npm audit --audit-level=high` on every PR and on pushes to `main`. A PR needs green CI before merge.
+
+## Dependency security checks
+
+- CI runs `npm audit --audit-level=high` after `npm ci` on pull requests and pushes to `main` (`.github/workflows/ci.yml`). The Release workflow runs the same check before it builds the zip (`.github/workflows/release.yml`).
+- A known high or critical problem in a dependency fails the job. Low and moderate findings are listed in the log but do not fail it.
+- Fix a finding in a normal PR: raise the dependency version, run `npm install` so `package-lock.json` updates, and say what changed. Do not edit the lockfile by hand.
+- If a finding has no fix yet, open an issue and link it in the PR. Do not hide a finding with `--ignore` flags or a lower audit level.
+- `npm audit` reads the npm advisory database at run time. A new advisory can fail CI for a PR or a release even when no dependency changed; update the dependency and run the check again.
 - With more than one developer, require at least one review approval before merge.
 
 Recommended repository settings for the maintainer (not stored in the repo):
@@ -38,7 +46,7 @@ Only the release owner named in [CONTRIBUTING.md](../CONTRIBUTING.md) runs this 
 4. **Tag the release** on `main`:
    - Recommended: open GitHub → Releases → **Draft a new release**, choose tag `vX.Y.Z` targeting `main`, title `vX.Y.Z`, paste the changelog section, and publish.
    - Or from a local clone: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-5. **Let the Release workflow finish.** `.github/workflows/release.yml` runs on the tag: it checks that the tag matches `package.json`, runs `npm run check` and `npm run build`, zips `dist/` into `dust-and-bone-vX.Y.Z.zip`, writes release notes from `CHANGELOG.md`, and publishes or updates the GitHub Release with the zip attached.
+5. **Let the Release workflow finish.** `.github/workflows/release.yml` runs on the tag: it checks that the tag matches `package.json`, runs `npm run check`, `npm run build` and `npm audit --audit-level=high`, zips `dist/` into `dust-and-bone-vX.Y.Z.zip`, writes release notes from `CHANGELOG.md`, and publishes or updates the GitHub Release with the zip attached.
 6. **Verify the release page**: correct title, notes, and the zip asset. If the workflow failed, read the Actions log, fix the cause, delete the tag and release, and repeat from step 4.
 
 ## Hotfixes

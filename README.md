@@ -43,6 +43,8 @@ npm run dev -- --port 3000 --strictPort
 | `npm run build` | Build the static site into `dist/`. |
 | `npm run preview` | Serve the built `dist/` locally. |
 
+CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `npm run smoke` on pull requests and on pushes to `main`.
+
 ## How to play
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets (they show total damage and damage per second) and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
