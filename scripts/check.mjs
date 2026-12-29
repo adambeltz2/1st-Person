@@ -11,6 +11,7 @@ import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFE
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
+import { echoStats } from '../src/echoes.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
@@ -338,6 +339,13 @@ check('a stronger effect takes over', dot.weapon === weakGun && dot.dps === 50);
 dot.time = 0;
 refreshDot(dot, 5, strongGun, 3.2);
 check('an ended effect starts fresh', dot.weapon === strongGun && dot.dps === 5);
+
+// Echoes: the fight scales with depth and with the gun the echo holds.
+const e2 = echoStats(2, 'common'), e10 = echoStats(10, 'rare'), e20 = echoStats(20, 'legendary');
+check('echo stats grow with depth', e10.hp > e2.hp && e20.hp > e10.hp && e10.damage > e2.damage && e20.damage > e10.damage, `${e2.hp}/${e10.hp}/${e20.hp}`);
+check('echo stats grow with gun rarity', echoStats(2, 'legendary').hp > e2.hp && echoStats(2, 'legendary').damage > e2.damage && echoStats(10, 'rare').hp > echoStats(10, 'common').hp, JSON.stringify(e2));
+check('shallow echo is not a wall', e2.hp <= 220 && e2.damage <= 8, JSON.stringify(e2));
+check('deep echo scales up', e20.hp >= 1200 && e20.damage >= 12, JSON.stringify(e20));
 
 const makeParts = (...materials) => {
   const group = new THREE.Group();
