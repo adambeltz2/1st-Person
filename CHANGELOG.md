@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
+
 ## [1.13.0] - 2026-12-29
 
 ### Added
