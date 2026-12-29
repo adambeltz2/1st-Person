@@ -12,7 +12,7 @@ export const SETTING_RANGES = {
   controllerAim: { def: 1, min: 0.5, max: 2 },
   textSize: { def: 1, min: 0, max: 2 },
 };
-export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'vibration', 'toggleAim', 'toggleSprint', 'tutorialDone'];
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'lowQualitySuggested', 'vibration', 'toggleAim', 'toggleSprint', 'tutorialDone'];
 export const TEXT_SIZE_SCALE = [0.9, 1, 1.15];
 // Flags that start on for a new player. The rest start off.
 export const SETTING_FLAG_DEFAULTS = { grain: true };

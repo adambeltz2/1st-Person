@@ -233,6 +233,15 @@
       <section id="pause" class="screen overlay hidden">
         <div class="pause-layout">
           <div class="overlay-card pause-card">
+            <div id="lowq-hint" class="lowq-hint hidden" role="alertdialog" aria-labelledby="lowq-hint-title" aria-describedby="lowq-hint-text">
+              <div class="overlay-kicker">SLOW FRAMES</div>
+              <h3 class="lowq-title" id="lowq-hint-title">RUN SMOOTHER</h3>
+              <p class="lowq-text" id="lowq-hint-text">The game is running slow. Turn on LOW QUALITY to make it faster. It turns off grain, ink lines and bloom.</p>
+              <div class="lowq-actions">
+                <button id="btn-lowq-on" class="btn btn-primary" type="button">TURN ON</button>
+                <button id="btn-lowq-later" class="btn btn-ghost" type="button">NOT NOW</button>
+              </div>
+            </div>
             <div class="overlay-kicker">THE PIT WAITS</div>
             <h2 class="overlay-title">PAUSED</h2>
             <p class="overlay-sub" id="pause-sub">Catch your breath. They will not.</p>
@@ -555,7 +564,7 @@
             </article>
             <article class="manual-card">
               <h3>CONTROLS</h3>
-              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys. Controller players can also change the stick deadzone, right-stick aim speed and vibration there. You can also set sights and sprint to toggle instead of hold, and change the text size. New players see short tips as they play; you can skip them on the pause screen.</p>
+              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys. Controller players can also change the stick deadzone, right-stick aim speed and vibration there. You can also set sights and sprint to toggle instead of hold, and change the text size. New players see short tips as they play; you can skip them on the pause screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on LOW QUALITY. It never turns it on without your click, and NOT NOW stops the hint.</p>
               <p>Every menu works with the keyboard alone. <kbd>TAB</kbd> and <kbd>SHIFT+TAB</kbd> move the focus ring through the buttons, sliders and cards of the open screen. <kbd>ENTER</kbd> or <kbd>SPACE</kbd> press the focused control. The arrow keys change a focused slider. <kbd>ESC</kbd> or <kbd>BACKSPACE</kbd> go back or close. The title screen, Boss Practice, the war map and the Field Codex work the same way.</p>
               <div class="controls-grid manual-controls">
                 <div><kbd data-key="move">W A S D</kbd><span>Move</span></div>

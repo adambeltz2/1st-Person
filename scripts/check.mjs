@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor } from '../src/glory.js';
+import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -217,6 +218,20 @@ check('old cloud settings gain controller defaults', mergeSave(save(1, 0.3, 1), 
 check('sights and sprint toggles start off', freshSettings.toggleAim === false && freshSettings.toggleSprint === false);
 check('toggle settings keep stored values', normalizeSettings({ toggleAim: true, toggleSprint: 1 }).toggleAim === true && normalizeSettings({ toggleSprint: 1 }).toggleSprint === true);
 check('text size starts normal and stays in three steps', freshSettings.textSize === 1 && normalizeSettings({ textSize: 9 }).textSize === 2 && normalizeSettings({ textSize: -3 }).textSize === 0 && normalizeSettings({ textSize: 1.6 }).textSize === 2);
+
+// --- Slow-frame low-quality hint ---------------------------------------------
+// Frames must stay slow for a few seconds in a row before the hint asks.
+const slowHint = createSlowHint();
+const slowBlock = () => slowHint.add(0.5, 0.04, true);
+check('slow frames must last a few seconds before the hint', SLOW_SECONDS === 3 && [slowBlock(), slowBlock(), slowBlock(), slowBlock(), slowBlock()].every((asked) => asked === false) && slowBlock() === true);
+const slowReset = createSlowHint();
+slowReset.add(0.5, 0.04, true);
+slowReset.add(0.5, 0.04, true);
+check('one fast block clears the slow streak', slowReset.add(0.5, 0.012, true) === false && slowReset.slowSeconds === 0);
+check('a paused game, menu or stall does not count as slow play', slowReset.add(0.5, 0.04, false) === false && slowReset.slowSeconds === 0 && createSlowHint().add(0, 0.04, true) === false);
+check('the slow threshold sits just above 30 frames a second', createSlowHint().add(SLOW_SECONDS, SLOW_FRAME_MS / 1000, true) === false && createSlowHint().add(SLOW_SECONDS, SLOW_FRAME_MS / 1000 + 0.001, true) === true);
+check('the hint is offered only when low quality is off and unanswered', shouldSuggestLowQuality({ lowQuality: false, lowQualitySuggested: false }) === true && shouldSuggestLowQuality({ lowQuality: true, lowQualitySuggested: false }) === false && shouldSuggestLowQuality({ lowQuality: false, lowQualitySuggested: true }) === false);
+check('the hint starts unanswered and keeps a saved answer', freshSettings.lowQualitySuggested === false && normalizeSettings({ lowQualitySuggested: true }).lowQualitySuggested === true);
 
 // --- Key bindings ------------------------------------------------------------
 check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
@@ -536,5 +551,6 @@ if (failures) {
   process.exit(1);
 }
 console.log('codex: Warlands story pages and unlock rules checked');
+console.log('slow frames: low-quality hint timer and offer rules checked');
 console.log('cloud: record and settings merging checked');
 console.log('check passed');

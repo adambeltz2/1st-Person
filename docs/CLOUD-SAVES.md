@@ -11,7 +11,7 @@ One Firestore document per player: `players/{uid}`.
 | `record.bestWave` | Deepest depth reached. |
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
-| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). |
+| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone`, `lowQualitySuggested` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). `lowQualitySuggested` is true once the slow-frames hint was answered, so it is not shown again. |
 | `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `champion` | Champion profile: `{ since, gun, seed, kills }`, or `null`. `since` is the ISO time of the first win, `gun` is the best gun's name or `null`, `seed` is the run seed text, and `kills` is the run's kills. |
