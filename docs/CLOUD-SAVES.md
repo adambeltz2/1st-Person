@@ -112,7 +112,7 @@ With real values saved, verify in a browser:
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
 - Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
-- `firestore.rules` validates the save shape (2026-12-28). The new rules still have to be pasted into the Firebase console and sign-in retested (issue #52).
+- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-29 (the `lowQualitySuggested` setting). Publishing and retesting sign-in is still open (issue #52).
 
 ## Local emulators (dev server only)
 

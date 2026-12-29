@@ -79,3 +79,7 @@ The game is served as a static site at <https://adambeltz2.github.io/1st-Person/
 
 - `npm run smoke` plays scripted moments in headless Chrome, and CI runs it on every PR. The Release workflow runs its `build` area against the files it is about to zip. It catches crashes and broken rules, not feel: that still needs a manual run (see `CONTRIBUTING.md`).
 - The GitHub Release workflow needs Actions enabled for the repository and `contents: write` permission (set in the workflow file).
+
+## If `firestore.rules` changed
+
+The rules are not deployed with the game. When a release includes a change to `firestore.rules`, the release notes must say so, and the owner pastes the file into Firebase console → Firestore Database → Rules → Publish. Until then signed-in saves are refused. Check with `git diff <last tag> -- firestore.rules`.
