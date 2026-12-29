@@ -26,9 +26,13 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await focusOn('btn-start');
   check('the title screen starts with focus on Enter the Pit', true);
   await tab();
-  check('Tab moves focus to Field Manual', await active() === 'btn-manual');
+  check('Tab moves focus to Boss Practice', await active() === 'btn-practice');
+  await tab();
+  check('Tab moves focus on to Field Manual', await active() === 'btn-manual');
+  await tab(true);
   await tab(true);
   check('Shift+Tab moves focus back', await active() === 'btn-start');
+  await tab();
   await tab();
   await key('Space', ' ');
   await until(() => window.__game.state.manualOpen, 'the Field Manual to open');
@@ -132,6 +136,24 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await focusOn('btn-start');
   check('Tab reaches Return to Title on the end screen and Enter takes it', reachedMenu && true);
   check('the title works with the keyboard again after a run', await active() === 'btn-start');
+
+  // Boss practice from the title also works with the keyboard.
+  const reachedPractice = await tabTo('btn-practice', 10);
+  await key('Enter', 'Enter');
+  await until(() => !document.querySelector('#practice-panel').classList.contains('hidden'), 'the practice panel');
+  for (let i = 0; i < 12 && !(await page(() => !!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.fight))); i++) await tab();
+  const fight = await page(() => document.activeElement.dataset.fight || '');
+  check('Tab reaches a boss practice fight', reachedPractice && fight === 'tyrant', String(fight));
+  await key('Enter', 'Enter');
+  await until(() => window.__game.state.mode === 'playing' && window.__game.state.practice === 'tyrant', 'the practice fight');
+  await key('KeyP', 'p');
+  await until(() => window.__game.state.mode === 'paused', 'pause in practice');
+  await focusOn('btn-resume');
+  const leftPractice = await tabTo('btn-pause-quit', 12);
+  await key('Enter', 'Enter');
+  await until(() => window.__game.state.mode === 'menu', 'the title from practice');
+  await focusOn('btn-start');
+  check('Enter on Return to Title leaves practice', leftPractice && true);
   await key('Escape', 'Escape');
   check('Esc on the title changes nothing', await page(() => window.__game.state.mode === 'menu'));
 }

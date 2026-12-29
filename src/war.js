@@ -20,7 +20,7 @@ export const MISSIONS = {
 };
 
 // Her ground: open salt, a few crags to stun the Crusher on, and burning drums.
-function mothersFlats(layout) {
+export function mothersFlats(layout) {
   const { cx, cz } = layout.rooms[0];
   const rider = { kind: 'ironmother', boss: true, x: cx, z: cz - 12, room: 0, wave: 0 };
   layout.waves = [[rider]];

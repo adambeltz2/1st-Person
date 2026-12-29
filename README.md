@@ -46,6 +46,7 @@ npm run dev -- --port 3000 --strictPort
 ## How to play
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets (they show total damage and damage per second) and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
+- **Boss practice.** Fight the Bell Tyrant, The Pulpit or the Iron Mother straight from the title screen. Nothing counts toward records.
 - **The war camp.** Champions can ride to a camp with a war map and take missions: hunt a captain or hold a post against waves, out on the moonlit salt flats. Win both and the first warlord, the Iron Mother, comes out in her war engine. Won missions pay glory, glory raises your rank, and she leaves behind a relic shotgun found nowhere else. The war party has its own gear and save.
 - **Field Codex.** Story pages for Marshal Vey and the warlords of the Warlands are on the title screen and the pause screen. A page unlocks when you meet the person in it.
 - **Keyboard menus.** Every menu, the war map and the Field Codex work with the keyboard alone: Tab and Shift+Tab move focus, Enter or Space press the focused control, arrow keys move a slider, and Esc or Backspace go back or close.
@@ -137,6 +138,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/bossmoves.js` | How the two champions fight. |
 | `src/rigmoves.js` | How the Iron Mother’s war engine drives and rams. |
 | `src/warrig.js` | The war engine and the Iron Mother models. |
+| `src/practice.js` | Boss practice from the title screen. |
 | `src/glory.js` | Glory for won missions, and the ranks it buys. |
 | `src/saltflats.js` | The salt flats: ground, rock, night sky and light. |
 | `src/runner.js` | The Flayed Runner model. |
