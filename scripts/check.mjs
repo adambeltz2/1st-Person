@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
 import { generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
-import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
+import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
@@ -12,6 +12,8 @@ import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
 import { createRange } from '../src/range.js';
+import { createPresets, PRESET_COUNT } from '../src/presets.js';
+import { createResume } from '../src/resume.js';
 import { echoStats } from '../src/echoes.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
@@ -181,7 +183,7 @@ const fakeStore = {
 const synced = await mergeIntoCloud(fakeStore, {}, save(4, 0.9, 10));
 check('a sync never lowers a cloud record', stored.record.bestWave === 12 && synced.record.bestWave === 12);
 check('a sync keeps the newer settings and their time', stored.settings.volume === 0.4 && stored.updatedAt === 50);
-check('a sync stores only the game fields, never the email', Object.keys(stored).sort().join(',') === 'daily,record,settings,updatedAt');
+check('a sync stores only the game fields, never the email', Object.keys(stored).sort().join(',') === 'champion,daily,record,settings,updatedAt');
 
 const odd = normalizeSettings({ fov: 500, sensitivity: 'x', invertY: 1 });
 check('settings stay in range', odd.fov === 100 && odd.sensitivity === 1 && odd.invertY === true && odd.volume === 0.7);
@@ -250,6 +252,17 @@ check('cloud rules allow each bindable action with a key code', ruleBindingIds.j
 const docSettingsRow = cloudDoc.split('\n').find((line) => line.startsWith('| `settings` |')) || '';
 check('cloud docs list every settings key', settingsKeys.every((k) => docSettingsRow.includes('`' + k + '`')), docSettingsRow);
 check('cloud docs describe the saved key bindings', cloudDoc.includes('| `settings.bindings` |'));
+const validSaveBlock = rulesText.match(/function validSave\(d\) \{([\s\S]*?)\n      \}/);
+const saveRuleKeys = validSaveBlock ? [...validSaveBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+const saveKeys = Object.keys(normalizeSave({})).sort();
+check('cloud rules allow every save field the game writes', saveRuleKeys.join() === saveKeys.join(), `${saveRuleKeys.join()} / ${saveKeys.join()}`);
+const championBlock = rulesText.match(/function validChampion\(c\) \{([\s\S]*?)\n      \}/);
+const championRuleKeys = championBlock ? [...championBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+const championKeys = Object.keys(normalizeSave({ champion: { since: '2026-12-29T10:00:00.000Z', gun: null, seed: '', kills: 0 } }).champion).sort();
+check('cloud rules allow every champion profile key', championRuleKeys.join() === championKeys.join(), championRuleKeys.join() || 'no validChampion block');
+check('cloud rules keep the champion field optional and checked', !!validSaveBlock && validSaveBlock[1].includes("('champion' in d) || validChampion(d.champion)"));
+const docChampionRow = cloudDoc.split('\n').find((line) => line.startsWith('| `champion` |')) || '';
+check('cloud docs describe the champion profile fields', championKeys.every((k) => docChampionRow.includes('`' + k + '`')), docChampionRow);
 
 // --- First-run tutorial -----------------------------------------------------
 const tip = (id) => TUTORIAL_STEPS.find((s) => s.id === id);
@@ -281,6 +294,19 @@ check('daily bests from another account stay behind', localRecordForAccount(with
 stored = withDaily(daily('2026-12-28', 9, 30), 12, 50);
 const syncedDaily = await mergeIntoCloud(fakeStore, {}, withDaily(daily('2026-12-28', 5, 12), 4, 10));
 check('a sync writes the merged daily best and never lowers it', stored.daily.depth === 9 && syncedDaily.daily.depth === 9 && syncedDaily.daily.kills === 30);
+
+// The champion profile syncs with the cloud save and belongs to the same account as records.
+const champion = (since, gun = 'Pistol', seed = '42', kills = 3) => ({ since, gun, seed, kills });
+const withChampion = (p, best = 5, updatedAt = 1) => ({ ...save(best, 0.5, updatedAt), champion: p });
+check('champion profile keeps the earliest first win', mergeChampion(champion('2026-12-29T10:00:00.000Z'), champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9)).since === '2026-12-28T09:00:00.000Z' && mergeSave(withChampion(champion('2026-12-29T10:00:00.000Z')), withChampion(champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9))).champion.gun === 'SMG');
+check('champion profile takes the cloud copy when the device has none', mergeSave(save(1, 0.3, 1), withChampion(champion('2026-12-28T09:00:00.000Z'))).champion.gun === 'Pistol');
+check('champion profile stays local when the cloud has none', mergeSave(withChampion(champion('2026-12-28T09:00:00.000Z')), save(1, 0.3, 1)).champion.kills === 3);
+check('a junk champion profile is dropped', mergeSave(withChampion({ since: 'yesterday', kills: 3 }), null).champion === null && mergeSave({ ...save(1, 0.2, 1), champion: 'yes' }, null).champion === null);
+check('champion profile keeps only known safe fields', JSON.stringify(normalizeSave({ champion: { since: '2026-12-28T09:00:00.000Z', gun: 7, seed: 'x'.repeat(60), kills: -4, owner: 'me' } }).champion) === JSON.stringify({ since: '2026-12-28T09:00:00.000Z', gun: null, seed: 'x'.repeat(40), kills: 0 }));
+check('champion profiles from another account stay behind', localRecordForAccount(withChampion(champion('2026-12-28T09:00:00.000Z')), 'acct-a', 'acct-b').champion === null && localRecordForAccount(withChampion(champion('2026-12-28T09:00:00.000Z')), '', 'acct-a').champion.since === '2026-12-28T09:00:00.000Z');
+stored = withChampion(champion('2026-12-28T09:00:00.000Z', 'Shotgun', '7', 9), 12, 50);
+const syncedChampion = await mergeIntoCloud(fakeStore, {}, withChampion(champion('2026-12-29T10:00:00.000Z'), 4, 10));
+check('a sync writes the merged champion profile and never lowers it', stored.champion.since === '2026-12-28T09:00:00.000Z' && stored.champion.gun === 'Shotgun' && syncedChampion.champion.kills === 9);
 
 // Ground soot belongs to level geometry; creatures, hands, guns and loot turn it off.
 const levelMat = toonMaterial(0xffffff);
@@ -404,6 +430,68 @@ const makeParts = (...materials) => {
   mergeStatic(group);
   check('a textured part is not merged and keeps its UVs', group.children.length === 2 && textured.parent === group && !!textured.geometry.attributes.uv);
 }
+
+// --- Loadout presets ---------------------------------------------------------
+const gearPiece = (slot, name, id) => ({ kind: 'gear', id, slot, name, rarity: 'rare', level: 1, stats: {} });
+const pLog = [];
+let pCombat = false;
+const pPlayer = { gear: { plating: null, boots: null, mask: null, sigil: null }, bag: [], presets: [null, null, null], pos: { x: 0, z: 0 }, yaw: 0, shield: 0, maxShield: 0 };
+const pPickups = [];
+const pSpawn = [];
+const pPresets = createPresets({
+  player: pPlayer, gearOrder: GEAR_ORDER, bagSize: 4, pickups: pPickups,
+  refreshGearMods: () => {}, updateVitalsHud: () => {}, saveRun: () => pLog.push('save'),
+  audio: { ui() {} }, showToast: (m) => pLog.push(m),
+  spawnGearPickup: (g) => { pSpawn.push(g); pPickups.push({ kind: 'gear', gear: g }); },
+  inCombat: () => pCombat, render: () => {},
+});
+const pa = gearPiece('plating', 'Plate A', 1), pb = gearPiece('boots', 'Boot A', 2);
+const pc = gearPiece('plating', 'Plate B', 3), pd = gearPiece('boots', 'Boot B', 4);
+pPlayer.gear.plating = pa; pPlayer.gear.boots = pb;
+check('saving a preset keeps the worn gear', pPresets.save(0) === true && pPlayer.presets[0].plating === pa && pPlayer.presets[0].boots === pb && pPlayer.presets[0].mask === null && pLog.includes('Preset 1 saved.'));
+const beforeEmpty = pPlayer.presets[1];
+pPlayer.gear = { plating: null, boots: null, mask: null, sigil: null };
+check('saving with nothing worn is refused', pPresets.save(1) === false && pPlayer.presets[1] === beforeEmpty && pLog.includes('Wear some gear first.'));
+pPlayer.gear.plating = pc; pPlayer.gear.boots = pd; pPlayer.bag = [pa, pb];
+check('a second preset saves the other gear', pPresets.save(1) === true && pPlayer.presets[1].plating === pc && pPlayer.presets[1].boots === pd);
+check('presets outside the three slots are ignored', pPresets.save(PRESET_COUNT) === false && pPresets.save(-1) === false);
+pCombat = true;
+check('presets cannot be worn during a fight', pPresets.wear(0) === false && pPlayer.gear.plating === pc && pLog.includes('Clear the fight to swap presets in.'));
+pCombat = false;
+check('wearing a preset swaps worn gear and takes its pieces from the bag', pPresets.wear(0) === true && pPlayer.gear.plating === pa && pPlayer.gear.boots === pb && pPlayer.bag.length === 2 && pPlayer.bag.includes(pc) && pPlayer.bag.includes(pd));
+check('wearing the same preset again does nothing', pPresets.wear(0) === false && pLog.includes('Preset 1 is already worn.'));
+pPlayer.bag = [gearPiece('mask', 'M1', 5), gearPiece('mask', 'M2', 6), gearPiece('mask', 'M3', 7), gearPiece('mask', 'M4', 8)];
+pSpawn.length = 0; pPickups.length = 0;
+pPickups.push({ kind: 'gear', gear: pc }, { kind: 'gear', gear: pd }); // the preset pieces wait on the floor
+check('old gear drops when the bag is full', pPresets.wear(1) === true && pPlayer.gear.plating === pc && pPlayer.gear.boots === pd && pSpawn.length === 2 && pPlayer.bag.length === 4 && pLog.includes('Preset 2 worn. Bag full: 2 dropped.'));
+pPlayer.bag = [];
+pPlayer.gear.plating = pa;
+pPlayer.presets[1] = { plating: gearPiece('plating', 'Gone', 99), boots: pb, mask: null, sigil: null };
+check('missing preset gear is skipped and never recreated', pPresets.wear(1) === true && pPlayer.gear.plating === null && pPlayer.gear.boots === pb && pPlayer.presets[1].plating === null && pSpawn.length === 2);
+check('deleting a preset clears only that preset', pPresets.remove(1) === true && pPlayer.presets[1] === null && pPlayer.presets[0] !== null && pPresets.remove(1) === false);
+
+// Presets save with the run and survive Continue.
+const runStore = new Map();
+const rRead = (k, f) => (runStore.has(k) ? JSON.parse(runStore.get(k)) : f);
+const rWrite = (k, v) => runStore.set(k, JSON.stringify(v));
+const rRemove = (k) => runStore.delete(k);
+const rEls = { btnContinue: { classList: { toggle() {} } }, btnStart: { classList: { toggle() {} }, querySelector: () => ({}) } };
+const rState = { seed: { kind: 'random', label: '42' }, wave: 2, prep: true, clock: { carryNext: 1, carry: 2, bought: 3 }, boughtTime: 0, credits: 10, victoryShown: false, mode: 'playing', kills: 0, run: { kills: 2, startedAt: 1, legendarySeen: new WeakSet() }, runRecorded: false };
+const savedGear = gearPiece('plating', 'Saved Plate', 21);
+const savedSpare = gearPiece('boots', 'Saved Boots', 22);
+const rPlayer = { hp: 100, shield: 0, level: 1, xp: 0, xpNext: 70, weapons: [null, null, null, null], slot: 0, gear: { plating: savedGear, boots: null, mask: null, sigil: null }, bag: [savedSpare], presets: [{ plating: savedGear, boots: savedSpare, mask: null, sigil: null }, null, null], pos: { x: 0, z: 0 } };
+let idCounter = 500;
+const resumeOpts = (player, state) => ({
+  els: rEls, state, player, pickups: [], readStorage: rRead, writeStorage: rWrite, removeStorage: rRemove,
+  claimItemId: (item) => { item.id = `r${idCounter++}`; return item; },
+  refreshGearMods: () => {}, equipWeapon: () => {}, beginFloor: () => {}, enterPrep: () => {}, clearFloorEntities: () => {},
+  spawnWeaponPickup: () => {}, spawnGearPickup: () => {}, updateVitalsHud: () => {}, updateCreditsHud: () => {}, updateKillsHud: () => {}, showToast: () => {},
+});
+createResume(resumeOpts(rPlayer, rState)).save();
+const savedRun = rRead('dust-and-bone-run-v1', null);
+const reloadedPlayer = { hp: 100, shield: 0, level: 1, xp: 0, xpNext: 70, weapons: [null, null, null, null], slot: 0, gear: { plating: null, boots: null, mask: null, sigil: null }, bag: [], presets: [null, null, null], pos: { x: 0, z: 0 } };
+createResume(resumeOpts(reloadedPlayer, { ...rState, clock: { carryNext: 0, carry: 0, bought: 0 }, run: { kills: 0, startedAt: 1, legendarySeen: new WeakSet() } })).restore(savedRun);
+check('presets save with the run and stay linked to the same gear after Continue', reloadedPlayer.presets.length === 3 && reloadedPlayer.presets[0].plating === reloadedPlayer.gear.plating && reloadedPlayer.presets[0].boots === reloadedPlayer.bag[0] && reloadedPlayer.presets[1] === null && reloadedPlayer.gear.plating.name === 'Saved Plate');
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);

@@ -76,6 +76,7 @@ On the dev server, `window.__game` in the browser console exposes the game for c
 - `generateGear({ slot, rarity, level, forceLegendary })`, `giveGear()`, `equipGear(slot, gear)`, `pickupGear(pickup)`
 - `killAll()`, `wakeRoom(id)`, `spawnAt(kind, distance)`
 - `openInventory()`, `closeInventory()`, `renderInventory()`, `wearFromBag(i)`, `dropFromBag(i)`
+- `savePreset(i)`, `wearPreset(i)`, `deletePreset(i)`
 - `openMarket(stall)`, `buyMarketItem(id)`, `closeMarket()`; the stall is the `pickups` entry with `kind: 'market'`
 - `generateGear({ slot, key, forceLegendary: true })` asks for one particular legendary
 
@@ -91,6 +92,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Clock rewards, cache rarity, HUD text | `src/main.js` (`endFloor`, `spawnTimeCache`, `updateClockHud`, `sealFloor`) |
 | Gear stats, affixes, legendaries | `src/loot.js` (`GEAR_SLOTS`, `GEAR_AFFIX_POOLS`, `GEAR_LEGENDARIES`, `generateGear`) |
 | Gear sets | `src/loot.js` (`GEAR_SETS`) |
+| Saved loadout presets | `src/presets.js`, Field Arsenal in `src/main.js`, `src/resume.js` |
 | Champion variants | `src/dungeon.js` (`CHAMPIONS`), `src/main.js` (`applyChampion`, `damageHealth`, `summonAdds`) |
 | Ash Market stock and prices | `src/market.js`, screen in `src/pickups.js` and `index.html` |
 | Settings | `src/settings.js`, pause screen in `index.html`, `registerSettingControls` in `src/main.js` |

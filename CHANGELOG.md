@@ -10,6 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Three new two-piece gear sets and the four-piece Aegis set: Gale (sprint and move speed), Lodestone (pickup reach), Toll (credits and luck), and Aegis (health, shield, clock and reload on all four slots) (#173).
 
+## [1.17.0] - 2026-12-29
+
+### Added
+
+- Save up to three gear loadout presets in the Field Arsenal, and wear them when no enemy is awake (#182).
+
+## [1.16.0] - 2026-12-29
+
+### Added
+
+- Your champion profile now syncs with your cloud save, and follows the same account as your records (#187).
+
 ## [1.15.0] - 2026-12-29
 
 ### Added

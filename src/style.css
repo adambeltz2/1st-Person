@@ -3736,6 +3736,12 @@ body.no-grain .fx-grain {
 .bag-item { display: flex; flex-direction: column; gap: 6px; }
 .bag-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bag-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
+.preset-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 6px 8px; background: rgba(15, 11, 17, 0.75); border-left: 5px solid #8a6f4c; }
+.preset-label { min-width: 68px; font-size: calc(11px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.12em; color: var(--gold); }
+.preset-desc { flex: 1 1 160px; font-size: calc(11px * var(--text-scale, 1)); font-weight: 600; letter-spacing: 0.06em; color: #b8a594; }
+.preset-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.preset-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
 .lc-set { margin-top: 6px; font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.08em; color: #ffd071; }
 #market.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
 .market-card { height: auto; max-height: 92vh; overflow-y: auto; }
