@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
+
 ### Fixed
 
 - Your echo now scales with its depth and with the rarity of the gun it holds, so the fight stays fair on shallow and endless depths (#178).

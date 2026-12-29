@@ -1,0 +1,56 @@
+# The Warlands: campaign plan
+
+Status: proposed. Nothing here is built yet. Names and numbers can change.
+
+## The story
+
+**Act 1: The Pit (the game as it is today).** You wake in the dust with a scrap gun. The Ashen Choir sings you downward. At depth 10 you kill The Pulpit, and its preacher laughs: *"Good. You'll do."*
+
+**The turn.** The Pit was never a prison. It is a trial. The Choir keeps it for **Marshal Vey**, who needs a champion for a war above ground. Every floor was a test, and you passed. The gate that opens leads up, not down.
+
+**Act 2: The Warlands.** Three warlords hold the land. Vey sends you out from her war camp to break them one by one. Glory is the only pay that matters here, and you earn it by killing.
+
+| Warlord | Land | How they fight |
+| --- | --- | --- |
+| Korrag, the Iron Mother | Salt flats of wrecked war rigs | Scrap armour, charging brutes, explosives |
+| Oskel, the Tithe King | A toll fortress on the only road | Gunners behind cover, shields, traps |
+| Sister Cinder | A forest that never stops burning | Fire, fast packs, smoke |
+
+**Act 3: The truth.** Each warlord came out of the same Pit. Each was once Vey's champion. The last fight is against what you are becoming.
+
+## How it plays
+
+1. **Become champion.** Killing The Pulpit ends Act 1 and unlocks the Warlands for good. Endless descent stays.
+2. **War camp.** A safe hub: the bench, the Ash Market, targets, and Vey's war map.
+3. **War map.** Pick a mission in a warlord's land. Clearing missions opens that warlord.
+4. **Missions.** Short, with one clear goal:
+   - *Hunt:* kill a named captain.
+   - *Raid:* wipe out a camp and burn its stores.
+   - *Hold:* survive waves at a post.
+   - *Siege:* break through to a gate against the clock.
+   - *Warlord:* the boss fight.
+5. **Glory.** Kills, speed and missions earn glory. Glory raises your rank: Pit-Born, Blade, Warden, Champion, Warbringer.
+6. **Spoils.** Each warlord drops a relic weapon that no other source gives.
+
+## "Open world"
+
+A world you can walk across with no loading is a much larger job than this game is built for today. The plan gets there in steps, and each step is playable:
+
+| Step | What you get |
+| --- | --- |
+| 1 | War camp, war map and missions on new outdoor floors |
+| 2 | Larger regions with several objectives you can do in any order |
+| 3 | Joined regions you walk between, if step 2 runs well on normal computers |
+
+## Build order
+
+| Phase | Work | Owner |
+| --- | --- | --- |
+| 0 | Split `src/main.js` so the campaign has room (#143) | Claude |
+| 1 | Becoming champion: story screens and a saved champion profile | Claude |
+| 2 | War camp, war map and the mission system, with Hunt and Hold | Claude |
+| 3 | First warland: Korrag's salt flats and the Iron Mother | Claude |
+| 4 | Glory, ranks and the first relic weapon | Claude |
+| 5 | Cloud sync for the champion profile; codex pages for the story | Freebuff |
+
+Each phase goes out on its own, so the story can be judged before the next one starts.
