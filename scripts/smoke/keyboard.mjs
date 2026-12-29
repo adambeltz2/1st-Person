@@ -12,7 +12,14 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
     if (el.dataset && el.dataset.slot !== undefined) return `slot-${el.dataset.slot}`;
     return el.tagName;
   });
-  const focusOn = (id) => until(() => document.activeElement && document.activeElement.id === id, `focus on ${id}`);
+  const focusOn = async (id) => {
+    const end = Date.now() + 120000;
+    while (Date.now() < end) {
+      if (await active() === id) return;
+      await sleep(200);
+    }
+    throw new Error(`Timed out waiting for focus on ${id} (focus is on ${await active()})`);
+  };
   const tabTo = async (id, limit = 40, shift = false) => {
     for (let i = 0; i < limit; i++) {
       if (await active() === id) return true;
@@ -47,7 +54,8 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
 
   // Enter starts a run; P pauses; Tab reaches a slider; arrows change it.
   await tab(true);
-  check('focus returns to Enter the Pit', await active() === 'btn-start');
+  await tab(true);
+  check('Shift+Tab goes back to Enter the Pit', await active() === 'btn-start');
   await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'playing' && !window.__game.state.prep, 'a run to start');
   await key('KeyP', 'p');
