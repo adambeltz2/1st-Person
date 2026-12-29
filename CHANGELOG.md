@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - A short RELOADING note shows under the crosshair while a reload runs. With the system "reduce motion" setting on, the gun only dips during a reload instead of rolling and spinning (#150).
 
+### Fixed
+
+- The music calms down on the death and victory screens (#138).
+- The music turns down while the game is paused (#139).
+
 ## [1.10.0] - 2026-12-29
 
 ### Added

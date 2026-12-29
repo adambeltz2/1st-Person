@@ -385,6 +385,19 @@ try {
   await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
   check('Enter starts again', true);
 
+  // The music calms down on a results screen and drops in volume while paused.
+  await page(() => { const g = window.__game; g.restartRun(); g.spawnAt('stalker', 12); });
+  await until(() => window.__game.audio.mood === 'fight', 'the fight track');
+  await page(() => window.__game.openPause());
+  await until(() => window.__game.audio.musicDuck < 1, 'the music to turn down');
+  check('pausing turns the music down', true);
+  await page(() => window.__game.resumeGame());
+  await until(() => window.__game.audio.musicDuck === 1, 'the music to come back');
+  await page(() => window.__game.die());
+  await until(() => window.__game.audio.mood === 'calm', 'the calm track');
+  check('the death screen plays the calm track', true);
+  await page(() => window.__game.restartRun());
+
   // Reloading moves the gun's own parts and puts them back when it ends.
   await page(() => { window.__game.killAll(); window.__game.beginFloor(1, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; });
   for (const type of ['pistol', 'shotgun', 'sniper']) {
