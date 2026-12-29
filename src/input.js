@@ -58,9 +58,115 @@ export function createInput({
     const cands = padFocusable(root);
     if (!cands.length) return;
     if (!force && cands.includes(document.activeElement)) return;
+    const primary = [...root.querySelectorAll('.btn-primary:not([disabled])')].find((el) => el.getClientRects().length > 0);
     const pick = (state.mode === 'inventory' && root.querySelector('.loot-card.selected'))
-      || root.querySelector('.btn-primary:not([disabled])') || cands[0];
+      || primary || cands[0];
     if (pick) pick.focus({ preventScroll: true });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Keyboard menus: Tab moves the focus ring, Enter or Space presses the focused
+  // control, arrow keys move a focused slider. Gamepad focus works as before.
+  // ---------------------------------------------------------------------------
+  function isTextEntry(el) {
+    return !!el && el.tagName === 'INPUT' && el.type !== 'range';
+  }
+
+  // Everything a keyboard player can Tab to on the active screen.
+  function keyFocusable(root = visibleScreen()) {
+    if (!root) return [];
+    return [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]')]
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+  }
+
+  function moveKeyFocus(dir) {
+    const root = visibleScreen();
+    if (!root) return;
+    const list = keyFocusable(root);
+    if (!list.length) return;
+    const cur = document.activeElement;
+    const i = list.indexOf(cur);
+    const next = i < 0 ? list[dir > 0 ? 0 : list.length - 1] : list[(i + dir + list.length) % list.length];
+    next.focus({ preventScroll: true });
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // Enter or Space on a focused button or card. Text fields keep their keys.
+  function activateFocused(root, e) {
+    if (e.repeat) return false;
+    const el = document.activeElement;
+    if (!el || !root.contains(el) || el.disabled) return false;
+    if (el.tagName !== 'BUTTON' && el.getAttribute('role') !== 'button') return false;
+    if (el.getClientRects().length === 0) return false;
+    e.preventDefault();
+    // A click that re-renders its screen replaces the focused node, so find it again after.
+    const d = el.dataset;
+    const key = el.id ? `#${el.id}` : d.slot !== undefined ? `.loot-card[data-slot="${d.slot}"]` : d.padKey ? `[data-pad-key="${d.padKey}"]` : d.item ? `[data-item="${d.item}"]` : d.mission ? `[data-mission="${d.mission}"]` : d.action ? `[data-action="${d.action}"]` : null;
+    el.click();
+    if (el.isConnected && el.getClientRects().length > 0) { el.focus({ preventScroll: true }); return true; }
+    const nextRoot = visibleScreen();
+    const next = key && nextRoot ? nextRoot.querySelector(key) : null;
+    if (next && !next.disabled && next.getClientRects().length > 0) next.focus({ preventScroll: true });
+    else syncScreenFocus(true); // closed, opened or changed screens: go at once, not on the next frame
+    return true;
+  }
+
+  // Left and right (or down and up) move a focused slider by 5 steps of its own scale.
+  function adjustFocusedSlider(code, e) {
+    const el = document.activeElement;
+    const root = visibleScreen();
+    if (!root || !el || !root.contains(el) || el.tagName !== 'INPUT' || el.type !== 'range') return false;
+    const dir = code === 'ArrowRight' || code === 'ArrowUp' ? 1 : code === 'ArrowLeft' || code === 'ArrowDown' ? -1 : 0;
+    if (!dir) return false;
+    e.preventDefault();
+    const min = Number(el.min) || 0;
+    const max = Number(el.max) || 100;
+    const cur = Number(el.value) || 0;
+    const next = clamp(cur + dir * 5, min, max);
+    if (next !== cur) {
+      el.value = String(next);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return true;
+  }
+
+  // Focus stays inside the open screen, and closing an overlay gives focus back to
+  // the last control used on the screen behind it.
+  const screenFocus = new WeakMap();
+  const screenStack = [];
+  let focusRoot = null;
+  document.addEventListener('focusin', (e) => {
+    const root = visibleScreen();
+    if (root && root.contains(e.target)) screenFocus.set(root, e.target);
+  });
+
+  // `force` also runs when the screen did not change since the last frame: a key
+  // sequence can open and close a screen between two frames.
+  function syncScreenFocus(force = false) {
+    const root = visibleScreen();
+    if (!force && root === focusRoot) return;
+    focusRoot = root;
+    if (!root) {
+      screenStack.length = 0;
+      const el = document.activeElement;
+      if (el && el !== document.body) el.blur();
+      return;
+    }
+    const seen = screenStack.indexOf(root);
+    if (seen >= 0) {
+      screenStack.length = seen + 1;
+      const saved = screenFocus.get(root);
+      if (saved && saved.isConnected && saved.getClientRects().length > 0 && !saved.disabled) {
+        if (saved !== document.activeElement) saved.focus({ preventScroll: true });
+        return;
+      }
+    } else {
+      screenStack.push(root);
+    }
+    // A new screen: its open code usually set a default already (a seed link on the
+    // title, the first mission on the war map). Keep that, or pick a default.
+    ensurePadFocus();
   }
 
   // Move the focus ring with the stick or D-pad. Left and right adjust a focused slider.
@@ -237,6 +343,7 @@ export function createInput({
   }
 
   function pollGamepad(dt) {
+    syncScreenFocus();
     let pads = null;
     try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (err) { pads = null; }
     const pad = readPad(pads, input.padButtons, { deadzone: settings.deadzone });
@@ -408,8 +515,22 @@ export function createInput({
   function onKeyDown(e) {
     padModeOff();
     const code = keyCodeOf(e);
+    const onEndScreen = state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory';
+    if (onEndScreen && (e.repeat || !endScreenReady())) {
+      e.preventDefault(); // also stops Space or Enter from pressing the focused button
+      return;
+    }
+    // Keyboard movement on whichever screen is open.
+    const root = visibleScreen();
+    if (root) {
+      if (code === 'Tab') { e.preventDefault(); moveKeyFocus(e.shiftKey ? -1 : 1); return; }
+      if (adjustFocusedSlider(code, e)) return;
+      if ((code === 'Enter' || code === 'Space') && !isTextEntry(document.activeElement) && !(root === els.manual && code === 'Space')) {
+        if (activateFocused(root, e)) return;
+      }
+    }
     if (state.codexOpen) {
-      if (code === 'Escape') { e.preventDefault(); closeCodex(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeCodex(); syncScreenFocus(true); return; }
       if (code === 'Enter' || code === 'Space') {
         const button = activeScreenButton();
         if (button) { e.preventDefault(); button.click(); return; }
@@ -465,32 +586,30 @@ export function createInput({
     }
     if (state.mode === 'paused') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || action === 'pause') { e.preventDefault(); resumeGame(); return; }
+      if (code === 'Escape' || code === 'Backspace' || action === 'pause') { e.preventDefault(); resumeGame(); syncScreenFocus(true); return; }
       if (action === 'arsenal') { e.preventDefault(); openInventory('manage'); return; }
       if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
-      if (code === 'Tab') e.preventDefault();
       return;
     }
     if (state.mode === 'market') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'warmap') {
-      if (code === 'Escape') { e.preventDefault(); closeWarMap(); }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeWarMap(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'bench') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeBench(); }
+      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeBench(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'inventory') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape') { e.preventDefault(); closeInventory(); return; }
-      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
+      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
       if (action === 'interact' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
-      if (code === 'Tab') e.preventDefault();
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
         if (n >= 1 && n <= 4 && player.weapons[n - 1]) {
@@ -501,11 +620,6 @@ export function createInput({
       }
       return;
     }
-    const onEndScreen = state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory';
-    if (onEndScreen && (e.repeat || !endScreenReady())) {
-      e.preventDefault(); // also stops Space or Enter from pressing the focused button
-      return;
-    }
     if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'victory') {
       if (code === 'Enter') {
         e.preventDefault();
@@ -513,15 +627,16 @@ export function createInput({
         if (button) button.click();
         else if (state.mode === 'victory') continueEndless();
         else restartRun();
+        syncScreenFocus(true);
         return;
       }
-      if (code === 'KeyR' && state.mode !== 'victory') { e.preventDefault(); restartRun(); return; }
-      if (code === 'Escape') quitToTitle();
+      if (code === 'KeyR' && state.mode !== 'victory') { e.preventDefault(); restartRun(); syncScreenFocus(true); return; }
+      if (code === 'Escape' || code === 'Backspace') { quitToTitle(); syncScreenFocus(true); }
       return;
     }
     // Title screen and field manual.
     if (state.manualOpen) {
-      if (code === 'Escape') { e.preventDefault(); closeManual(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeManual(); syncScreenFocus(true); return; }
       // Let readers scroll the manual. Space would otherwise click the focused Close button.
       if (els.manualScroll) {
         const page = els.manualScroll.clientHeight * 0.85;
@@ -543,6 +658,7 @@ export function createInput({
     }
     if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
       startGame();
+      syncScreenFocus(true);
     }
   }
 
