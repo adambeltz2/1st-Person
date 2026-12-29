@@ -40,6 +40,9 @@ import { poseReload } from './reload.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
 import { createTutorial } from './tutorial.js';
+import { createBolts } from './bolts.js';
+import { createFoes } from './foes.js';
+import { createClock } from './clock.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -298,8 +301,6 @@ const newPickupId = () => nextPickupId++;
 let shake = 0;
 let hurtFlash = 0;
 let muteTimeout = null;
-let lastEnemyShotSound = 0;
-
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
@@ -528,7 +529,7 @@ function spawnEnemy(kind, x, z) {
     els.bossSub.textContent = 'CHAMPION OF THE ASHEN CHOIR';
     els.bossBar.classList.remove('hidden');
     audio.bossRoar();
-    shake = Math.max(shake, 0.4);
+    addShake(0.4);
   }
   sparks.burst(new THREE.Vector3(x, 0.6, z), '#ff7a2a', 12, { speedMin: 1, speedMax: 4.5, lifeMin: 0.25, lifeMax: 0.6, gravity: 1 });
   dust.burst(new THREE.Vector3(x, 0.3, z), '#3d2b38', 18, { speedMin: 1, speedMax: 3.4, lifeMin: 0.5, lifeMax: 1.0, gravity: -0.4, up: 0.8 });
@@ -595,112 +596,6 @@ function damageHealth(e, amount, weapon, element) {
   return dmg;
 }
 
-// --- Enemy projectiles -----------------------------------------------------
-const boltGeo = new THREE.SphereGeometry(1, 8, 6);
-const boltCoreMats = {
-  normal: new THREE.MeshBasicMaterial({ color: 0xffb055, fog: false }),
-  boss: new THREE.MeshBasicMaterial({ color: 0xff5a2a, fog: false }),
-  echo: new THREE.MeshBasicMaterial({ color: 0xbdf3ff, fog: false }),
-};
-const boltGlowMats = {
-  normal: new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a2a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-  echo: new THREE.SpriteMaterial({ map: glowTex, color: 0x4fd0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-  boss: new THREE.SpriteMaterial({ map: glowTex, color: 0xff3e1f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-};
-
-function fireEnemyBolt(origin, dir, opts) {
-  const kind = opts.kind || 'normal';
-  const radius = opts.radius || 0.22;
-  const group = new THREE.Group();
-  const core = new THREE.Mesh(boltGeo, boltCoreMats[kind] || boltCoreMats.normal);
-  core.scale.setScalar(radius);
-  // Add a black hull for a cel-shaded projectile edge.
-  const hull = new THREE.Mesh(boltGeo, outlineMaterial);
-  hull.scale.setScalar(1.14);
-  hull.raycast = () => {};
-  core.add(hull);
-  group.add(core);
-  const spr = new THREE.Sprite(boltGlowMats[kind] || boltGlowMats.normal);
-  spr.scale.setScalar(radius * 7.5);
-  group.add(spr);
-  group.position.copy(origin);
-  scene.add(group);
-  const speed = opts.speed || 22;
-  bolts.push({
-    group, x: origin.x, y: origin.y, z: origin.z,
-    vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed,
-    radius, damage: opts.damage || 8, kind, life: opts.life || 4, phase: Math.random() * 6,
-  });
-}
-
-function fireChoirBolt(e, dx, dz, dist) {
-  if (state.mode !== 'playing' || e.dead) return;
-  e.group.updateMatrixWorld(true);
-  const origin = e.model.parts.muzzle.getWorldPosition(new THREE.Vector3());
-  tmpV1.set(player.pos.x, player.pos.y + 1.25, player.pos.z).sub(origin).normalize();
-  tmpV1.x += randRange(-0.035, 0.035);
-  tmpV1.y += randRange(-0.018, 0.025);
-  tmpV1.z += randRange(-0.035, 0.035);
-  tmpV1.normalize();
-  if (dist > 22) tmpV1.y += 0.045;
-  tmpV1.normalize();
-  fireEnemyBolt(origin, tmpV1, { speed: 23, radius: 0.21, damage: e.info.damage * e.dmgMul, kind: e.kind === 'shade' ? 'echo' : 'normal', life: 3.2 });
-  const color = e.boltColor || '#ffb055';
-  spawnTracer(origin, origin.clone().addScaledVector(tmpV1, 6), color, { life: 0.05, opacity: 0.6 });
-  sparks.burst(origin, color, 4, { speedMin: 1, speedMax: 3, lifeMin: 0.1, lifeMax: 0.22, gravity: -2, dir: tmpV1, spread: 0.7 });
-}
-
-function updateBolts(dt) {
-  for (let i = bolts.length - 1; i >= 0; i--) {
-    const b = bolts[i];
-    b.life -= dt;
-    if (b.life <= 0) { scene.remove(b.group); bolts.splice(i, 1); continue; }
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    let hit = false;
-    if (b.y <= 0.06) {
-      sparks.burst(new THREE.Vector3(b.x, 0.1, b.z), '#ff8a3a', 6, { speedMin: 1, speedMax: 3, lifeMin: 0.15, lifeMax: 0.3, gravity: -4 });
-      hit = true;
-    }
-    if (!hit) {
-      for (const o of world.obstacles) {
-        const dx = b.x - o.x, dz = b.z - o.z;
-        const minD = o.r + b.radius * 0.6;
-        if (dx * dx + dz * dz < minD * minD && b.y < 5.5) {
-          sparks.burst(new THREE.Vector3(b.x, b.y, b.z), '#ff9a4a', 6, { speedMin: 1, speedMax: 3, lifeMin: 0.15, lifeMax: 0.3, gravity: -4 });
-          hit = true;
-          break;
-        }
-      }
-    }
-    if (!hit && state.layout) {
-      for (const w of state.layout.walls) {
-        if (b.x > w.minX - b.radius && b.x < w.maxX + b.radius && b.z > w.minZ - b.radius && b.z < w.maxZ + b.radius && b.y < 5.4) {
-          sparks.burst(new THREE.Vector3(b.x, b.y, b.z), '#ff9a4a', 6, { speedMin: 1, speedMax: 3, lifeMin: 0.15, lifeMax: 0.3, gravity: -4 });
-          hit = true;
-          break;
-        }
-      }
-    }
-    if (!hit) {
-      const dx = b.x - player.pos.x, dz = b.z - player.pos.z;
-      if (dx * dx + dz * dz < (b.radius + 0.52) * (b.radius + 0.52) && b.y > player.pos.y + 0.15 && b.y < player.pos.y + 2.05) {
-        damagePlayer(b.damage, b.x, b.z);
-        sparks.burst(new THREE.Vector3(b.x, b.y, b.z), b.kind === 'boss' ? '#ff6a2a' : '#ffb055', 10, { speedMin: 1.5, speedMax: 5, lifeMin: 0.15, lifeMax: 0.35, gravity: -5 });
-        hit = true;
-      }
-    }
-    if (hit) {
-      scene.remove(b.group);
-      bolts.splice(i, 1);
-      if (state.mode !== 'playing') return;
-      continue;
-    }
-    b.group.position.set(b.x, b.y, b.z);
-    b.group.rotation.y += dt * 3.5;
-    b.group.rotation.x += dt * 2.2;
-  }
-}
-
 // --- Damage and elemental effects -----------------------------------------
 function getProcChance(w) {
   const base = { common: 0.1, uncommon: 0.2, rare: 0.26, epic: 0.32, legendary: 0.42 }[w.rarity] || 0.2;
@@ -727,7 +622,7 @@ function nearestOtherEnemy(target, maxDist) {
 
 function explodeAt(point, damage, radius, primary, w) {
   audio.explosion();
-  shake = Math.max(shake, 0.32);
+  addShake(0.32);
   sparks.burst(point, '#ff8a3a', 30, { speedMin: 3, speedMax: 10, lifeMin: 0.24, lifeMax: 0.6, gravity: -6 });
   dust.burst(point, '#4a2f2a', 12, { speedMin: 1.5, speedMax: 4, lifeMin: 0.5, lifeMax: 0.9, gravity: 0, up: 1.1 });
   let killedAny = false;
@@ -826,7 +721,7 @@ function applyDamage(enemy, amount, opts = {}) {
     els.bossSub.textContent = 'ENRAGED · KILL IT QUICKLY';
     showBanner(`${ENEMY_INFO[enemy.kind].label.toUpperCase()} BURNS BRIGHTER`, 'ENRAGED', 'Its attacks are faster. Keep moving.', 2200, true);
     audio.bossRoar();
-    shake = Math.max(shake, 0.5);
+    addShake(0.5);
     sparks.burst(new THREE.Vector3(enemy.x, 2.2, enemy.z), '#ff6a2a', 46, { speedMin: 3, speedMax: 10, lifeMin: 0.4, lifeMax: 0.9, gravity: 1 });
   }
 
@@ -922,17 +817,17 @@ function damagePlayer(amount, srcX, srcZ) {
   }
   if (shieldBroken) {
     audio.shieldBreak();
-    shake = Math.max(shake, 0.38);
+    addShake(0.38);
     spawnFloaterAtPlayer('SHIELD BROKEN', 'crit');
   }
   if (dmg > 0) {
     player.hp -= dmg;
     if (dmg > 2) audio.hurt();
     hurtFlash = Math.min(1, hurtFlash + 0.35 + dmg * 0.022);
-    shake = Math.max(shake, 0.18 + Math.min(0.38, dmg * 0.016));
+    addShake(0.18 + Math.min(0.38, dmg * 0.016));
   } else {
     hurtFlash = Math.max(hurtFlash, 0.22);
-    shake = Math.max(shake, 0.12);
+    addShake(0.12);
   }
   player.lastHurt = state.time;
   player.shieldRecharging = false;
@@ -1040,250 +935,7 @@ function killEnemy(enemy, opts = {}) {
   maybeEndFloor();
 }
 
-// Powder Penitent: how close it gets before lighting up, and how long you have.
-const BOMBER_TRIGGER = 2.8;
-const BOMBER_FUSE = 0.9;
-const BOMBER_BLAST = 60; // to other enemies at depth 1
-
-// --- Enemy AI --------------------------------------------------------------
-function startEnemyAttack(e, type, duration, strikeAt, radius, cooldown) {
-  e.attacking = true;
-  e.attack = { type, t: 0, duration, strikeAt, radius, cooldown, hitDone: false };
-  audio.swing();
-}
-
-function checkLOS(e) {
-  const ox = e.x, oy = e.info.boss ? 2.4 : 1.35, oz = e.z;
-  const tx = player.pos.x, ty = player.pos.y + 1.35, tz = player.pos.z;
-  const dx = tx - ox, dy = ty - oy, dz = tz - oz;
-  const dist = Math.hypot(dx, dy, dz);
-  if (dist < 0.2) return true;
-  tmpV1.set(dx / dist, dy / dist, dz / dist);
-  tmpV2.set(ox, oy, oz);
-  losRay.set(tmpV2, tmpV1);
-  losRay.near = 0;
-  losRay.far = dist;
-  const hits = losRay.intersectObjects(worldHitMeshes, false);
-  return !(hits.length && hits[0].distance < dist - 0.7);
-}
-
-function resolveEnemyCircle(e, radius) {
-  world.resolve(e, radius);
-}
-
-function steerAround(e, dx, dz) {
-  let ax = dx, az = dz;
-  // Slide around cover.
-  for (const o of world.obstacles) {
-    const ox = e.x - o.x, oz = e.z - o.z;
-    const od = Math.hypot(ox, oz) || 0.001;
-    const limit = o.r + e.radius + 1.2;
-    if (od < limit) {
-      const w = 1 - od / limit;
-      ax += (ox / od) * w * 2.2;
-      az += (oz / od) * w * 2.2;
-      const sign = (dx * oz - dz * ox) >= 0 ? -1 : 1;
-      ax += (-oz / od) * sign * w * 1.1;
-      az += (ox / od) * sign * w * 1.1;
-    }
-  }
-  // Do not crowd other enemies.
-  for (const o of enemies) {
-    if (o === e || o.dead || o.spawning) continue;
-    const sx = e.x - o.x, sz = e.z - o.z;
-    const sd = Math.hypot(sx, sz) || 0.001;
-    const lim = e.radius + o.radius + 0.85;
-    if (sd < lim) {
-      const w = 1 - sd / lim;
-      ax += (sx / sd) * w * 1.5;
-      az += (sz / sd) * w * 1.5;
-    }
-  }
-  const l = Math.hypot(ax, az) || 1;
-  return [ax / l, az / l];
-}
-
-function updateEnemyDeath(e, dt) {
-  e.deathT += dt;
-  const k = clamp(e.deathT / 0.5, 0, 1);
-  e.group.rotation.x = -(k * k) * 1.35;
-  if (e.deathT > 0.62) {
-    const s = clamp(1 - (e.deathT - 0.62) / 0.38, 0, 1);
-    e.group.scale.setScalar(e.baseScale * Math.max(0.001, s));
-    if (Math.random() < 0.2) dust.burst(new THREE.Vector3(e.x + randRange(-0.4, 0.4), 0.3, e.z + randRange(-0.4, 0.4)), '#2c2029', 1, { speedMin: 0.2, speedMax: 1, lifeMin: 0.4, lifeMax: 0.8, gravity: 0, up: 0.4 });
-  }
-  if (e.deathT >= 1.02) e.removeMe = true;
-}
-
-function removeEnemyAt(index) {
-  const e = enemies[index];
-  scene.remove(e.group);
-  disposeTree(e.group);
-  enemies.splice(index, 1);
-}
-
-function updateEnemies(dt, t) {
-  for (const e of enemies) {
-    if (state.mode !== 'playing') break;
-    if (e.dead) { updateEnemyDeath(e, dt); continue; }
-    if (e.spawning) {
-      e.spawnT += dt;
-      const k = clamp(e.spawnT / 0.45, 0, 1);
-      const ease = 1 - Math.pow(1 - k, 3);
-      e.group.scale.setScalar(e.baseScale * (0.15 + 0.85 * ease));
-      e.group.position.set(e.x, 0, e.z);
-      if (k >= 1) {
-        e.spawning = false;
-        e.state = 'active';
-        e.group.scale.setScalar(e.baseScale);
-        rebuildRayTargets();
-      }
-      continue;
-    }
-    e.flash = Math.max(0, e.flash - dt * 5.5);
-    setEnemyFlash(e.model, e.flash);
-    e.staggerT = Math.max(0, e.staggerT - dt * 1.8);
-    e.barVisibleTimer -= dt;
-    e.slowTimer = Math.max(0, e.slowTimer - dt);
-    e.attackCooldown -= dt;
-    e.recoil = damp(e.recoil, 0, 16, dt);
-    e.losTimer -= dt;
-    tickStatuses(e, dt);
-    if (e.dead) continue;
-    if (e.dummy) {
-      e.staggerT = Math.max(0, e.staggerT - dt * 2);
-      e.group.rotation.y = Math.atan2(player.pos.x - e.x, player.pos.z - e.z);
-      animateEnemy(e.model, dt, t, { move: 0, phase: e.phase, stagger: e.staggerT });
-      e.group.position.set(e.x, 0, e.z);
-      continue;
-    }
-
-    const info = e.info;
-    const dx = player.pos.x - e.x, dz = player.pos.z - e.z;
-    const dist = Math.hypot(dx, dz) || 0.0001;
-    const nx = dx / dist, nz = dz / dist;
-    let gx = nx, gz = nz;
-    const committed = e.attack?.type === 'sweep' || (e.charge && e.charge.phase !== 'windup');
-    if (!committed) e.group.rotation.y = angleLerp(e.group.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt));
-    if (e.losTimer <= 0) {
-      e.hasLOS = checkLOS(e);
-      e.losTimer = 0.22 + Math.random() * 0.14;
-    }
-    // When a wall hides the player, chase along the dungeon path instead of pushing into stone.
-    if (!e.hasLOS && state.layout) {
-      const fd = state.layout.flowDir(e.x, e.z, player.pos.x, player.pos.z);
-      if (fd) { gx = fd[0]; gz = fd[1]; }
-    }
-    const slowMul = e.slowTimer > 0 ? (e.info.boss ? 0.62 : 0.45) : 1;
-    let moveX = 0, moveZ = 0, moveSpeed = 0;
-    let attackT = null, attackType = null;
-
-    if (e.kind === 'bomber') {
-      if (e.lit === undefined && dist <= BOMBER_TRIGGER && e.hasLOS) e.lit = state.time + BOMBER_FUSE;
-      if (e.lit === undefined) {
-        moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
-      } else {
-        // Planted and blinking: the warning to run, or to shoot it from range.
-        e.flash = Math.sin(state.time * 38) > 0 ? 0.9 : 0;
-        setEnemyFlash(e.model, e.flash);
-        if (state.time >= (e.beepAt || 0)) { e.beepAt = state.time + 0.16; audio.fuse(); }
-        if (state.time >= e.lit) { killEnemy(e, {}); continue; }
-      }
-    } else if (e.info.boss) {
-      ({ moveX, moveZ, moveSpeed, attackT, attackType } = bossMoves.update(e, dt, { dist, nx, nz, gx, gz, slowMul }));
-    } else if (e.attacking && e.attack) {
-      const a = e.attack;
-      a.t += dt / a.duration;
-      attackT = Math.min(1, a.t);
-      if (!a.hitDone && a.t >= a.strikeAt) {
-        a.hitDone = true;
-        if (a.type === 'melee') {
-          if (dist < a.radius + 0.5) {
-            damagePlayer(info.damage * e.dmgMul, e.x, e.z);
-            if (state.mode !== 'playing') break;
-          }
-        } else if (a.type === 'slam') {
-          audio.slam();
-          shake = Math.max(shake, e.info.boss ? 0.65 : 0.45);
-          const gp = new THREE.Vector3(e.x, 0.25, e.z);
-          dust.burst(gp, '#7a5846', 26, { speedMin: 2.5, speedMax: 7, lifeMin: 0.4, lifeMax: 0.85, gravity: 0, up: 0.8 });
-          sparks.burst(gp, '#ff8a3a', 22, { speedMin: 3, speedMax: 9, lifeMin: 0.22, lifeMax: 0.55, gravity: -4 });
-          if (dist < a.radius) {
-            damagePlayer(info.damage * e.dmgMul, e.x, e.z);
-            if (state.mode !== 'playing') break;
-          }
-        }
-      }
-      if (e.kind === 'stalker' && a.type === 'melee' && a.t > 0.34 && a.t < 0.64) {
-        moveX = nx; moveZ = nz; moveSpeed = e.speed * 2.15 * slowMul;
-      }
-      if (a.t >= 1) {
-        e.attacking = false;
-        e.attack = null;
-        e.attackCooldown = a.cooldown * (e.enraged ? 0.65 : 1) * (e.cooldownMul || 1);
-      }
-    } else if (e.kind === 'stalker') {
-      if (e.attackCooldown <= 0 && dist <= 2.5) {
-        startEnemyAttack(e, 'melee', 0.62, 0.46, 3.0, 1.0 + Math.random() * 0.35);
-      } else if (dist > 1.55) {
-        moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
-      } else {
-        moveX = -nz * e.strafeDir * 0.55; moveZ = nx * e.strafeDir * 0.55; moveSpeed = e.speed * slowMul * 0.6;
-      }
-    } else if (e.kind === 'choirman' || e.kind === 'shade') {
-      e.strafeTimer -= dt;
-      if (e.strafeTimer <= 0) { e.strafeTimer = randRange(1.6, 3.6); e.strafeDir = Math.random() < 0.5 ? -1 : 1; }
-      if (!e.hasLOS) { moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul; }
-      else if (dist > 19) { moveX = nx * 0.85 - nz * e.strafeDir * 0.3; moveZ = nz * 0.85 + nx * e.strafeDir * 0.3; moveSpeed = e.speed * slowMul; }
-      else if (dist < 9) { moveX = -nx * 0.9 - nz * e.strafeDir * 0.55; moveZ = -nz * 0.9 + nx * e.strafeDir * 0.55; moveSpeed = e.speed * slowMul; }
-      else { moveX = -nz * e.strafeDir; moveZ = nx * e.strafeDir; moveSpeed = e.speed * slowMul * 0.8; }
-      if (e.attackCooldown <= 0 && e.burstLeft <= 0 && e.hasLOS && dist < 34) {
-        e.burstLeft = e.kind === 'shade' ? 5 : 3;
-        e.burstTimer = 0.12;
-      }
-    } else if (e.kind === 'husk') {
-      if (e.attackCooldown <= 0 && dist <= 3.7) {
-        startEnemyAttack(e, 'slam', 0.95, 0.62, 5.0, 1.9 + Math.random() * 0.4);
-      } else if (dist > 2.9) {
-        moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul;
-      }
-    }
-
-    // Choir gunners, and your echo, fire short bursts while they move.
-    if (e.burstLeft > 0 && !e.info.boss) {
-      e.burstTimer -= dt;
-      if (e.burstTimer <= 0 && e.hasLOS && dist < 40 && state.mode === 'playing') {
-        fireChoirBolt(e, dx, dz, dist);
-        e.burstLeft--;
-        e.burstTimer = 0.23;
-        e.recoil = 1;
-        if (state.time - lastEnemyShotSound > 0.07) {
-          lastEnemyShotSound = state.time;
-          audio.enemyShoot();
-        }
-      }
-      if (e.burstLeft <= 0) {
-        e.burstLeft = 0;
-        e.attackCooldown = (e.kind === 'shade' ? 1.3 : 2.0) + Math.random() * 0.9;
-      }
-    }
-
-    if (moveSpeed > 0 && (moveX !== 0 || moveZ !== 0)) {
-      const [ax, az] = steerAround(e, moveX, moveZ);
-      e.x += ax * moveSpeed * dt;
-      e.z += az * moveSpeed * dt;
-      resolveEnemyCircle(e, e.radius);
-      e.moveAmt = damp(e.moveAmt, 1, 10, dt);
-    } else {
-      e.moveAmt = damp(e.moveAmt, 0, 10, dt);
-    }
-    animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0 });
-    e.group.position.set(e.x, 0, e.z);
-  }
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    if (enemies[i].removeMe) removeEnemyAt(i);
-  }
-}
+ // to other enemies at depth 1
 
 // ---------------------------------------------------------------------------
 // Player movement, camera and weapons
@@ -1463,7 +1115,7 @@ function updatePlayer(dt, t) {
   player.pos.y += player.vel.y * dt;
   player.pos.z += player.vel.z * dt;
   if (player.pos.y <= 0) {
-    if (!player.grounded && player.vel.y < -4.5) { shake = Math.max(shake, 0.16); audio.step(); }
+    if (!player.grounded && player.vel.y < -4.5) { addShake(0.16); audio.step(); }
     player.pos.y = 0;
     player.vel.y = 0;
     player.grounded = true;
@@ -1576,7 +1228,7 @@ function fireWeapon(w) {
     fl.rotation.z = Math.random() * Math.PI * 2;
     fl.scale.setScalar(w.type === 'shotgun' || w.type === 'sniper' ? 1.4 : w.type === 'pistol' ? 1.0 : 0.8);
   }
-  shake = Math.max(shake, w.type === 'shotgun' ? 0.24 : w.type === 'sniper' ? 0.22 : 0.07);
+  addShake(w.type === 'shotgun' ? 0.24 : w.type === 'sniper' ? 0.22 : 0.07);
   audio.shoot(w.type);
   if (!w.infinite && w.mag <= 0 && w.reserve > 0) startReload();
   updateHudWeapons();
@@ -2455,147 +2107,6 @@ function setGateNote(show, label, sub) {
   els.gateNote.classList.remove('hidden');
 }
 
-// ---------------------------------------------------------------------------
-// Ash Clock: the floor timer. It runs until the floor is cleared or it seals.
-// ---------------------------------------------------------------------------
-const GRADE_LABEL = { swift: 'SWIFT', steady: 'STEADY', scraped: 'SCRAPED' };
-const GRADE_CREDIT_MULT = { swift: 1.6, steady: 1.25, scraped: 1 };
-
-function formatDuration(sec) {
-  const s = Math.max(0, Math.round(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function resetClock() {
-  state.clock = { active: false, started: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 };
-}
-
-// Build the timer for a fresh floor: floor limit + carried time + sigil seconds.
-function startFloorClock(layout) {
-  const base = layout && layout.clockLimit ? layout.clockLimit : 0;
-  const carryNext = state.clock ? (state.clock.carryNext || 0) : 0;
-  const carry = Math.min(CLOCK_CARRY_CAP, carryNext);
-  const bonus = Math.round(player.gearMods.clock || 0);
-  const bought = state.boughtTime || 0;
-  state.boughtTime = 0;
-  const limit = base + carry + bonus + bought;
-  // Dungeon floors give the entry room as a safe starting space: the clock does
-  // not start until the player steps out of it.
-  const dungeon = !!(layout && layout.kind === 'dungeon');
-  const started = base > 0 && !dungeon;
-  state.clock = {
-    active: started, started, limit, left: limit, base, carry, bonus, grace: started ? 0.9 : 0,
-    grade: null, lastBell: false, sealed: false, carryNext: 0, bought,
-  };
-}
-
-function playerLeftEntryRoom() {
-  const layout = state.layout;
-  if (!layout || layout.kind !== 'dungeon') return true;
-  const r = layout.rooms && layout.rooms[0];
-  if (!r) return true;
-  const x = player.pos.x, z = player.pos.z;
-  if (x < r.minX - 0.6 || x > r.maxX + 0.6 || z < r.minZ - 0.6 || z > r.maxZ + 0.6) return true;
-  return Math.hypot(x - layout.entry.x, z - layout.entry.z) > 4.5;
-}
-
-function updateClock(dt) {
-  const c = state.clock;
-  if (!c || !c.limit || c.sealed) return;
-  if (state.mode !== 'playing') return;
-  if (!c.started) {
-    if (state.waveInProgress && playerLeftEntryRoom()) {
-      c.started = true;
-      c.active = true;
-      c.grace = 0.9;
-    } else {
-      return;
-    }
-  }
-  if (!c.active || !state.waveInProgress) return;
-  if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
-  const before = c.left;
-  c.left = Math.max(0, c.left - dt);
-  // One tick a second for the last ten, two a second for the last five.
-  if (c.left > 0 && c.left <= 10) {
-    const step = c.left <= 5 ? 2 : 1;
-    if (Math.ceil(c.left * step) < Math.ceil(before * step)) audio.clockTick(c.left <= 5);
-  }
-  if (!c.lastBell && c.left <= 10) {
-    c.lastBell = true;
-    showBanner('LAST BELL', '10 SECONDS', 'Clear the floor. The gate is about to seal.', 1700, true);
-    audio.waveStart();
-  }
-  if (c.left <= 0) sealFloor();
-}
-
-// Stop the clock on a cleared floor. Returns the grade, time used and carried time.
-function settleClockOnClear() {
-  const c = state.clock;
-  if (!c.active) return null;
-  c.active = false;
-  c.left = Math.max(0, c.left);
-  c.grade = clockGrade(c.left, c.limit);
-  c.carryNext = clockCarry(c.left);
-  if (state.run.grades) state.run.grades[c.grade] = (state.run.grades[c.grade] || 0) + 1;
-  return { grade: c.grade, used: Math.max(0, c.limit - c.left), left: c.left, limit: c.limit, carry: c.carryNext, cache: false };
-}
-
-// One gear piece waits near the gate for a STEADY or SWIFT clear. The faster the clear,
-// the better the piece: rare+ for SWIFT, epic+ from depth 8.
-function spawnTimeCache(res, layout) {
-  if (!layout || !layout.portal) return;
-  const minRarity = res.grade === 'swift' ? (state.wave >= 8 ? 'epic' : 'rare') : 'uncommon';
-  const g = generateGear({ level: lootLevel() + 1, minRarity, luck: 1 + (player.gearMods.luck || 0) });
-  const portal = layout.portal;
-  const candidates = [
-    [portal.x - portal.dx * 2.0 - portal.dz * 1.4, portal.z - portal.dz * 2.0 + portal.dx * 1.4],
-    [portal.x - portal.dx * 2.0, portal.z - portal.dz * 2.0],
-    [layout.exit.x, layout.exit.z],
-  ];
-  let px = candidates[2][0], pz = candidates[2][1];
-  for (const [x, z] of candidates) {
-    const [gx, gz] = layout.cellOf(x, z);
-    if (layout.floorAt(gx, gz)) { px = x; pz = z; break; }
-  }
-  spawnGearPickup(g, px, pz, { arc: false });
-  res.cache = true;
-}
-
-function updateClockHud() {
-  const c = state.clock;
-  const el = els.ashClock;
-  if (!el) return;
-  el.classList.toggle('hidden', !c.limit);
-  if (!c.limit) return;
-  const frac = clamp(c.left / c.limit, 0, 1);
-  els.ashClockFill.style.width = `${(frac * 100).toFixed(1)}%`;
-  const warn = c.active && c.left <= 15;
-  el.classList.toggle('warn', warn);
-  el.classList.toggle('done', !c.active && !c.sealed);
-  el.classList.toggle('sealed', !!c.sealed);
-  if (c.sealed) {
-    el.dataset.grade = 'sealed';
-    els.ashClockLabel.textContent = 'ASH CLOCK · SEALED';
-    els.ashClockTime.textContent = '0:00';
-  } else if (!c.started) {
-    el.dataset.grade = '';
-    els.ashClockLabel.textContent = 'ASH CLOCK · STANDBY';
-    els.ashClockTime.textContent = formatDuration(c.left);
-  } else if (!c.active) {
-    el.dataset.grade = c.grade || '';
-    els.ashClockLabel.textContent = `ASH CLOCK · ${GRADE_LABEL[c.grade] || 'CLEARED'}`;
-    els.ashClockTime.textContent = formatDuration(c.left);
-  } else {
-    el.dataset.grade = '';
-    els.ashClockLabel.textContent = 'ASH CLOCK';
-    els.ashClockTime.textContent = formatDuration(c.left);
-  }
-  const extra = (c.carry || 0) + (c.bonus || 0) + (c.bought || 0);
-  const extraText = c.active ? (extra > 0 ? `+${extra}s` : '') : (c.carryNext > 0 ? `+${Math.min(CLOCK_CARRY_CAP, c.carryNext)}s next` : '');
-  if (els.ashClockExtra.textContent !== extraText) els.ashClockExtra.textContent = extraText;
-}
-
 // Time is up: the gate turns to stone and the run ends. The player does not die.
 function sealFloor() {
   if (state.mode !== 'playing' || state.floorCleared) return;
@@ -2859,7 +2370,7 @@ function openChest(p) {
   // A cramped corner still owes the fight.
   for (; placed < p.guards.length; placed++) spawnEnemy(p.guards[placed], p.x, p.z);
   audio.bossRoar();
-  shake = Math.max(shake, 0.3);
+  addShake(0.3);
   sparks.burst(new THREE.Vector3(p.x, 1, p.z), '#c04bff', 40, { speedMin: 2, speedMax: 8, lifeMin: 0.3, lifeMax: 0.8, gravity: -3 });
   showBanner('THE CURSE WAKES', 'CURSED CHEST', 'Its guards want it back.', 1800);
 }
@@ -3687,6 +3198,28 @@ const {
   sparks, dust, spawnTracer, clearTracers, updateTracers,
 } = createEffects({
   scene, sparkTex, glowTex,
+});
+
+const {
+  fireEnemyBolt, fireChoirBolt, updateBolts,
+} = createBolts({
+  glowTex, scene, bolts, state, tmpV1, player, spawnTracer, sparks, world, damagePlayer,
+});
+
+const {
+  BOMBER_BLAST, startEnemyAttack, resolveEnemyCircle, updateEnemies,
+} = createFoes({
+  audio, player, tmpV1, tmpV2, losRay, worldHitMeshes, world, enemies, dust, scene, disposeTree, state,
+  rebuildRayTargets, tickStatuses, angleLerp, killEnemy, bossMoves: { update: (...args) => bossMoves.update(...args) }, // made below, from these
+  damagePlayer, addShake, sparks, fireChoirBolt,
+});
+
+const {
+  GRADE_LABEL, GRADE_CREDIT_MULT, formatDuration, resetClock, startFloorClock, updateClock, settleClockOnClear,
+  spawnTimeCache, updateClockHud,
+} = createClock({
+  state, player, audio, showBanner: (...args) => showBanner(...args), sealFloor, lootLevel,
+  spawnGearPickup: (...args) => spawnGearPickup(...args), els,
 });
 
 const {
