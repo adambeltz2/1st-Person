@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The pause screen now explains the stick deadzone and controller aim speed sliders under each one (#148).
+
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).
