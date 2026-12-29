@@ -26,6 +26,9 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/codex.js` | The Field Codex: Warlands story pages for Marshal Vey and the warlords, unlocked as they are met, and the codex screen. |
 | `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
 | `src/warmap.js` | Paints the war map on a canvas. |
+| `src/weapons.js` | The guns in your hands: firing, reloading, swapping and picking up. |
+| `src/inventory.js` | The Arsenal screen and the bench. |
+| `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
 | `src/practice.js` | Boss practice. `state.practice` marks a fight that must write no record, save, echo or title. |
 | `src/glory.js` | How much glory a won mission pays, and the ranks. |
 | `src/slowframes.js` | Watches frame times in play and decides when to offer the low-quality preset once. |

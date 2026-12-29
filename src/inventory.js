@@ -1,0 +1,302 @@
+// The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
+import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
+import { actionKeyLabel } from './keys.js';
+import { lootCardHTML, emptyCardHTML, incomingCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
+import { PRESET_COUNT } from './presets.js';
+
+export function createInventory({
+  state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
+  GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
+  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls,
+}) {
+  // ---------------------------------------------------------------------------
+  // Field arsenal and backpack swaps
+  // ---------------------------------------------------------------------------
+  function openInventory(mode = 'manage', pickup = null) {
+    if (mode === 'manage') {
+      if (state.mode !== 'playing' && state.mode !== 'paused') return;
+    } else if (mode === 'swap') {
+      if (state.mode !== 'playing' || !pickup) return;
+    }
+    tutorial.note('arsenal');
+    state.inventoryMode = mode;
+    state.pendingDrop = pickup;
+    state.salvageConfirm = null;
+    state.selectedSlot = player.slot;
+    input.fireHeld = false;
+    input.mouseFireHeld = false;
+    input.fireJustPressed = false;
+    clearKeys();
+    if (state.mode === 'playing') {
+      state.inventoryReturn = 'playing';
+      state.mode = 'inventory';
+      state.pointerFallback = false;
+      state.prevHadLock = false;
+      els.lookNote.classList.add('hidden');
+      if (document.pointerLockElement === els.canvas) {
+        try { document.exitPointerLock(); } catch (err) { /* ignore */ }
+      }
+      state.locked = false;
+      document.body.classList.remove('playing-cursor');
+    } else {
+      state.inventoryReturn = 'paused';
+      state.mode = 'inventory';
+      els.pause.classList.add('hidden');
+    }
+    els.interactPrompt.classList.add('hidden');
+    els.ammoWarning.classList.add('hidden');
+    els.reloadCue.classList.add('hidden');
+    els.inventory.classList.remove('hidden');
+    els.inventory.scrollTop = 0;
+    renderInventory();
+    ensurePadFocus();
+    audio.ui();
+  }
+
+  function closeInventory() {
+    if (state.mode !== 'inventory') return;
+    state.inventoryMode = 'manage';
+    state.pendingDrop = null;
+    state.salvageConfirm = null;
+    state.promptKey = '';
+    els.inventory.classList.add('hidden');
+    if (state.inventoryReturn === 'paused') {
+      state.mode = 'paused';
+      els.pause.classList.remove('hidden');
+    } else {
+      state.mode = 'playing';
+      state.fireGuardUntil = state.time + 0.25;
+      input.fireHeld = false;
+    input.mouseFireHeld = false;
+      input.fireJustPressed = false;
+      requestLock();
+    }
+    // Closing back to pause: the focus ring goes back to the button that opened the arsenal.
+    audio.ui();
+  }
+
+  function renderInventory() {
+    const isSwap = state.inventoryMode === 'swap' && !!state.pendingDrop;
+    const incoming = isSwap ? state.pendingDrop.weapon : null;
+    if (isSwap && !player.weapons[state.selectedSlot]) state.selectedSlot = player.slot;
+    const selected = state.selectedSlot;
+    els.invKicker.textContent = isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
+    els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
+    els.invSub.textContent = isSwap
+      ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
+      : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
+    els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
+    if (els.invGear) {
+      els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
+    }
+    const sets = activeSets(player.gear);
+    els.invSets.textContent = sets.length ? `ACTIVE: ${sets.map(setText).join(' · ')}` : 'Wear two pieces from one set for a bonus, or four for Aegis.';
+    const locked = inCombat();
+    els.invBag.innerHTML = player.bag.map((g, i) => {
+      const refund = salvageRefund(g);
+      const confirming = state.salvageConfirm === salvageKey(g);
+      const salvageBtns = confirming
+        ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">CONFIRM SALVAGE $${refund}</button><button class="chip-btn" type="button" data-salvage-cancel="1" data-pad-key="bag-salvage-${i}">CANCEL</button>`
+        : `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">SALVAGE $${refund}</button>`;
+      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot] })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
+    }).join('');
+    els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
+    if (els.invPresets) {
+      const presetLocked = locked || isSwap;
+      els.invPresets.innerHTML = Array.from({ length: PRESET_COUNT }, (_, i) => {
+        const p = player.presets[i];
+        const pieces = p ? GEAR_ORDER.filter((slot) => p[slot]).length : 0;
+        const presetSets = p ? activeSets(p) : [];
+        const desc = p
+          ? `${pieces} ${pieces === 1 ? 'PIECE' : 'PIECES'}${presetSets.length ? ` · ${presetSets.map((k) => `${GEAR_SETS[k].name} SET`).join(' · ')}` : ''}`
+          : 'EMPTY';
+        return `<div class="preset-row"><span class="preset-label">PRESET ${i + 1}</span><span class="preset-desc">${desc}</span><span class="preset-actions"><button class="chip-btn" type="button" data-preset-save="${i}" data-pad-key="preset-save-${i}"${presetLocked ? ' disabled' : ''}>SAVE</button><button class="chip-btn" type="button" data-preset-wear="${i}" data-pad-key="preset-wear-${i}"${presetLocked || !p ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-preset-delete="${i}" data-pad-key="preset-delete-${i}"${presetLocked || !p ? ' disabled' : ''}>DELETE</button></span></div>`;
+      }).join('');
+    }
+    els.invIncoming.innerHTML = isSwap ? incomingCardHTML(incoming, player.weapons[selected]) : '';
+    els.invGrid.innerHTML = player.weapons.map((w, i) => {
+      if (!w) return emptyCardHTML(i);
+      let cmp = null;
+      if (isSwap) cmp = incoming;
+      else if (i !== player.slot) cmp = player.weapons[player.slot];
+      return lootCardHTML(w, { slot: i, selected: i === selected, active: !isSwap && i === player.slot, compare: cmp });
+    }).join('');
+
+    if (isSwap) {
+      const old = player.weapons[selected];
+      els.invActions.innerHTML = `<span class="inv-hint">Slot ${selected + 1}: ${old ? old.name : 'empty'}. ${old ? 'The old gun drops on the ground.' : ''}</span><button id="inv-swap" class="btn btn-primary">SWAP FOR INCOMING</button><button id="inv-leave" class="btn btn-ghost">LEAVE IT [ESC]</button>`;
+    } else {
+      const selW = player.weapons[selected];
+      const isActive = selected === player.slot;
+      const n = ownedCount();
+      const confirming = selW && state.salvageConfirm === salvageKey(selW);
+      const salvageBtn = selW && !isActive ? (confirming
+        ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
+        : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
+      els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
+    }
+  }
+
+  function dropSelectedFromInventory() {
+    const idx = state.selectedSlot;
+    const w = player.weapons[idx];
+    if (!w || ownedCount() <= 1) return;
+    player.weapons[idx] = null;
+    const dx = -Math.sin(player.yaw) * 2.0 + Math.cos(player.yaw) * 0.9;
+    const dz = -Math.cos(player.yaw) * 2.0 - Math.sin(player.yaw) * 0.9;
+    spawnWeaponPickup(w, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true, manual: true });
+    if (idx === player.slot) {
+      cancelReload();
+      const next = player.weapons.findIndex((x) => x);
+      if (next >= 0) equipWeapon(next, false);
+      else { player.slot = 0; updateHudWeapons(); }
+    } else {
+      updateHudWeapons();
+    }
+    state.selectedSlot = player.slot;
+    state.promptKey = '';
+    renderInventory();
+    showToast(`Dropped ${w.name}. It is on the ground in front of you.`, 1800);
+    audio.ui();
+  }
+
+  function doSwap() {
+    if (state.inventoryMode !== 'swap' || !state.pendingDrop) return;
+    const inc = state.pendingDrop.weapon;
+    const idx = state.selectedSlot;
+    const old = player.weapons[idx];
+    removePickupAt(state.pendingDrop);
+    player.weapons[idx] = inc;
+    lendAmmo(inc);
+    state.inventoryMode = 'manage';
+    state.pendingDrop = null;
+    state.promptKey = '';
+    equipWeapon(idx, true);
+    onWeaponPicked(inc);
+    if (old) {
+      const dx = -Math.sin(player.yaw) * 2.0 + Math.cos(player.yaw) * 0.9;
+      const dz = -Math.cos(player.yaw) * 2.0 - Math.sin(player.yaw) * 0.9;
+      spawnWeaponPickup(old, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true, manual: true });
+    }
+    closeInventory();
+  }
+
+  function handleInventoryAction(id) {
+    if (state.mode !== 'inventory') return;
+    if (id === 'inv-close' || id === 'inv-leave') closeInventory();
+    else if (id === 'inv-equip') {
+      if (state.selectedSlot !== player.slot && player.weapons[state.selectedSlot]) {
+        equipWeapon(state.selectedSlot, true);
+        closeInventory();
+      }
+    } else if (id === 'inv-drop') dropSelectedFromInventory();
+    else if (id === 'inv-swap') doSwap();
+    else if (id === 'inv-salvage') salvageGun(state.selectedSlot);
+    else if (id === 'inv-salvage-cancel') cancelSalvage();
+  }
+
+  // Salvage spare gear and spare guns for credits. Worn gear and the held gun are never offered.
+  function salvageKey(item) {
+    return `${item.kind === 'gear' ? 'gear' : 'weapon'}:${item.id}`;
+  }
+  function refreshSalvageScreens() {
+    if (state.mode === 'inventory') renderInventory();
+    else if (state.mode === 'bench') renderBench();
+  }
+  function cancelSalvage() {
+    state.salvageConfirm = null;
+    refreshSalvageScreens();
+    audio.ui();
+  }
+  function grantSalvage(item) {
+    const refund = salvageRefund(item);
+    state.credits += refund;
+    updateCreditsHud();
+    state.promptKey = '';
+    audio.coin();
+    showToast(`Salvaged ${item.name} for $${refund}.`, 1900);
+    return refund;
+  }
+  function salvageBagGear(i) {
+    const g = player.bag[i];
+    if (!g) return;
+    const key = salvageKey(g);
+    if (salvageNeedsConfirm(g) && state.salvageConfirm !== key) {
+      state.salvageConfirm = key;
+      refreshSalvageScreens();
+      audio.ui();
+      return;
+    }
+    state.salvageConfirm = null;
+    player.bag.splice(i, 1);
+    grantSalvage(g);
+    refreshSalvageScreens();
+  }
+  function salvageGun(slot) {
+    if (slot === player.slot) return; // the held gun stays with you
+    if (state.mode === 'inventory' && state.inventoryMode === 'swap') return;
+    const w = player.weapons[slot];
+    if (!w) return;
+    const key = salvageKey(w);
+    if (salvageNeedsConfirm(w) && state.salvageConfirm !== key) {
+      state.salvageConfirm = key;
+      refreshSalvageScreens();
+      audio.ui();
+      return;
+    }
+    state.salvageConfirm = null;
+    player.weapons[slot] = null;
+    grantSalvage(w);
+    updateHudWeapons();
+    if (state.mode === 'inventory') state.selectedSlot = player.slot;
+    refreshSalvageScreens();
+  }
+
+  // The prep room bench: a salvage list for spare gear and spare guns.
+  function openBench() {
+    if (state.mode !== 'playing' || !state.prep) return;
+    state.mode = 'bench';
+    state.salvageConfirm = null;
+    releaseControls();
+    renderBench();
+    els.bench.classList.remove('hidden');
+    ensurePadFocus(true);
+    audio.ui();
+  }
+  function closeBench() {
+    if (state.mode !== 'bench') return;
+    state.salvageConfirm = null;
+    els.bench.classList.add('hidden');
+    state.mode = 'playing';
+    state.fireGuardUntil = state.time + 0.25;
+    clearKeys();
+    audio.ui();
+    requestLock();
+  }
+  function benchSalvageHTML(source, index, item) {
+    const refund = salvageRefund(item);
+    const rc = rarityOf(item);
+    const kind = source === 'gear' ? GEAR_SLOTS[item.slot].label : item.typeName.toUpperCase();
+    const key = `bench-${source}-${index}`;
+    const confirming = state.salvageConfirm === salvageKey(item);
+    const buttons = confirming
+      ? `<button class="btn btn-ghost danger" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">CONFIRM SALVAGE $${refund}</button><button class="btn btn-ghost" type="button" data-bench-cancel="1" data-pad-key="${key}">CANCEL</button>`
+      : `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">SALVAGE $${refund}</button>`;
+    return `<div class="bench-row" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${buttons}</div></div>`;
+  }
+  function renderBench() {
+    if (!els.bench) return;
+    updateCreditsHud();
+    const rows = [];
+    player.bag.forEach((g, i) => rows.push(benchSalvageHTML('gear', i, g)));
+    player.weapons.forEach((w, i) => { if (w && i !== player.slot) rows.push(benchSalvageHTML('gun', i, w)); });
+    els.benchItems.innerHTML = rows.length
+      ? rows.join('')
+      : '<p class="bench-empty">No spare gear or guns to salvage. Swap a worn piece or carry an extra gun and it will show here.</p>';
+  }
+
+  return {
+    openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
+    salvageGun, openBench, closeBench, renderBench,
+  };
+}
