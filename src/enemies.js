@@ -5,6 +5,7 @@ import {
 } from './render.js';
 import { mergeStatic } from './merge.js';
 import { buildTyrant, buildPulpit } from './bosses.js';
+import { buildWarRig } from './warrig.js';
 import { buildRunner } from './runner.js';
 import { buildDeacon } from './deacon.js';
 import { buildReliquary } from './reliquary.js';
@@ -42,6 +43,11 @@ export const ENEMY_INFO = {
   pulpit: {
     label: 'The Pulpit', hp: 1500, speed: 2.45, damage: 14, radius: 1.7, height: 5.4,
     xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.2, boss: true,
+  },
+  // The first warlord. `rig` means it drives: it steers itself and has no walk cycle.
+  ironmother: {
+    label: 'The Iron Mother', hp: 1100, speed: 6.0, damage: 14, radius: 2.4, height: 6.4,
+    xp: 320, credits: [240, 340], lootChance: 1.0, lootLuck: 8, scale: 1.0, boss: true, rig: true, adds: 'bomber',
   },
 };
 
@@ -169,6 +175,8 @@ function buildModel(kind) {
     buildReliquary(creatureKit, group, parts);
   } else if (kind === 'bomber') {
     buildPilgrim(creatureKit, group, parts);
+  } else if (kind === 'ironmother') {
+    buildWarRig(creatureKit, group, parts);
   } else if (kind === 'shade') {
     // Your Echo: a pale, see-through copy of the player. The gun it holds is added
     // when it wakes, because it is whichever gun you fell with.
@@ -301,7 +309,7 @@ function buildModel(kind) {
 }
 
 // Parts that animateEnemy moves. Everything else is merged into its nearest one of these.
-const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'preacher'];
+const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'preacher', 'drum', 'wheel0', 'wheel1', 'wheel2', 'wheel3'];
 const templates = new Map();
 
 // Sculpting and merging is slow, so each kind is built once and then cloned.
@@ -328,7 +336,7 @@ function buildTemplate(kind) {
     return {
       index: nodes.indexOf(anchor),
       sphere,
-      parts: parts.map((p) => ({ ...p, head: model.headMeshes.has(p.mesh), preacher: !!p.mesh.userData.preacher })),
+      parts: parts.map((p) => ({ ...p, head: model.headMeshes.has(p.mesh), preacher: !!p.mesh.userData.preacher, weak: !!p.mesh.userData.weak })),
     };
   });
   return { model, volumes };
@@ -388,11 +396,12 @@ export function createEnemyModel(kind) {
 
   const hitProxies = [];
   const hitVolumes = volumes.map(({ index, sphere, parts: sources }) => {
-    const proxies = sources.map(({ mesh: source, matrix, head, preacher }) => {
+    const proxies = sources.map(({ mesh: source, matrix, head, preacher, weak }) => {
       const proxy = new THREE.Mesh(source.geometry, source.material);
       proxy.matrix.copy(matrix);
       proxy.userData.head = head;
       proxy.userData.preacher = preacher;
+      proxy.userData.weak = weak;
       hitProxies.push(proxy);
       return proxy;
     });
@@ -427,6 +436,16 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const kind = model.kind;
   const move = clamp(opts.move || 0, 0, 1.4);
   const phase = opts.phase || 0;
+  if (ENEMY_INFO[kind].rig) {
+    // Wheels and roller turn with the ground; the engine shudders and she sways.
+    const roll = (opts.speed || 0) * dt;
+    for (let i = 0; i < 4; i++) if (p[`wheel${i}`]) p[`wheel${i}`].rotation.x += roll;
+    p.drum.rotation.x += roll * 1.15;
+    const shake = opts.attackType === 'rev' ? 0.05 : 0.012;
+    p.body.position.y = p.bodyBaseY + Math.sin(time * 31) * shake;
+    p.body.rotation.z = Math.sin(time * 1.7 + phase) * 0.04 + Math.sin(time * 48) * 0.05 * (opts.stagger || 0);
+    return;
+  }
   const boss = !!ENEMY_INFO[kind].boss;
   const strideFreq = kind === 'husk' ? 6.5 : boss ? 5.2 : 9.5;
   const swingAmt = boss ? 0.34 : kind === 'husk' ? 0.5 : 0.72;

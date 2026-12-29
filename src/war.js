@@ -13,9 +13,35 @@ export const CAMP_DEPTH = 7; // sets camp market prices and the first missions
 export const CAPTAIN = 'RIG BOSS MARN';
 
 export const MISSIONS = {
-  hunt: { name: 'HUNT THE RIG BOSS', kind: 'dungeon', brief: 'Marn runs the Iron Mother’s wrecking crews. Find him and kill him.' },
+  hunt: { name: 'HUNT THE RIG BOSS', kind: 'dungeon', brief: 'Marn runs the Iron Mother’s wrecking crews. Find him and kill him.', banner: 'Find Marn. The rest do not matter.' },
   hold: { name: 'HOLD THE SALT POST', kind: 'arena', brief: 'Her crews want the water post back. Kill every wave.' },
+  mother: { name: 'THE IRON MOTHER', kind: 'arena', brief: 'She rides the Crusher. Shoot her, or break its wheels.', banner: 'Shoot her or the wheels. Bait it into rock.', needs: ['hunt', 'hold'] },
 };
+
+// Her ground: open salt, a few crags to stun the Crusher on, and burning drums.
+function mothersFlats(layout) {
+  const { cx, cz } = layout.rooms[0];
+  const rider = { kind: 'ironmother', boss: true, x: cx, z: cz - 12, room: 0, wave: 0 };
+  layout.waves = [[rider]];
+  layout.spawns = [rider];
+  layout.isBoss = true; // the fight ends when she does
+  layout.crates = [];
+  layout.barrels = [];
+  layout.pillars = [];
+  layout.braziers = [];
+  layout.obstacles.length = 0;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const rock = { x: cx + sx * 7, z: cz + sz * 7, r: 1.7 };
+      const drum = { x: cx + sx * 18, z: cz + sz * 18, poleH: 2.4, scale: 1.2, room: 0, lit: true };
+      layout.pillars.push(rock);
+      layout.braziers.push(drum);
+      layout.obstacles.push(rock, { x: drum.x, z: drum.z, r: 0.85 });
+    }
+  }
+  // Longer than a Pit champion's clock: a warlord takes some killing.
+  layout.clockLimit = ashClockLimit('boss', layout.depth, 1, 1, 1) + 60;
+}
 
 export function createWar({
   els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage,
@@ -102,14 +128,17 @@ export function createWar({
     pickups.push({ id: newPickupId(), kind: 'wartable', group, x, z, y: 0, settled: true, age: 0 });
   }
 
+  const unlocked = (m) => (m.needs || []).every((id) => won()[id] > 0);
+
   function render() {
     const tally = won();
     const failed = state.war.failed;
     els.warmapLine.textContent = failed === 'time' ? 'The Ash Clock ran out. Vey’s riders pull you back to camp.'
       : failed ? 'You fell. Vey’s riders drag you back to camp.'
         : `Missions won: ${wins()}. Pick your next one.`;
-    const open = Object.entries(MISSIONS).map(([id, m]) => `<button type="button" class="warmap-mission" data-mission="${id}"><b>${m.name}</b><span>${m.brief}</span><em>THE SALT GRAVES · DEPTH ${depth()} · WON ${tally[id] || 0}</em></button>`);
-    const locked = [['THE IRON MOTHER', 'She will not show herself yet.'], ['TOLL KEEP AND PYRE WOOD', 'These roads are still closed.']]
+    const open = Object.entries(MISSIONS).filter(([, m]) => unlocked(m)).map(([id, m]) => `<button type="button" class="warmap-mission" data-mission="${id}"><b>${m.name}</b><span>${m.brief}</span><em>THE SALT GRAVES · DEPTH ${depth()} · WON ${tally[id] || 0}</em></button>`);
+    const hidden = unlocked(MISSIONS.mother) ? [] : [['THE IRON MOTHER', 'Win both missions above to draw her out.']];
+    const locked = [...hidden, ['TOLL KEEP AND PYRE WOOD', 'These roads are still closed.']]
       .map(([name, why]) => `<button type="button" class="warmap-mission" disabled><b>${name}</b><span>${why}</span><em>COMING LATER</em></button>`);
     els.warmapMissions.innerHTML = [...open, ...locked].join('');
     els.btnWarmapClose.textContent = failed ? 'RETURN TO CAMP' : 'BACK TO CAMP';
@@ -144,7 +173,7 @@ export function createWar({
   }
 
   function launch(id) {
-    if (state.mode !== 'warmap' || !MISSIONS[id]) return;
+    if (state.mode !== 'warmap' || !MISSIONS[id] || !unlocked(MISSIONS[id])) return;
     if (state.war.failed) {
       if (!endScreenReady()) return;
       retreat();
@@ -165,7 +194,10 @@ export function createWar({
   // Shape a mission floor before anything on it wakes.
   function prepare(layout) {
     const mission = state.war?.mission;
-    if (mission === 'hold' && layout.waves) {
+    if (mission) layout.land = 'salt';
+    if (mission === 'mother') {
+      mothersFlats(layout);
+    } else if (mission === 'hold' && layout.waves) {
       // One wave more than a Pit arena.
       layout.waves.push(layout.waves[0].map((s) => ({ ...s })));
       const count = layout.waves.reduce((n, w) => n + w.length, 0);
@@ -239,6 +271,7 @@ export function createWar({
     if (!state.war.mission) return 'WAR CAMP · THE WAR TABLE HOLDS YOUR MISSIONS';
     if (state.war.cleared) return 'MISSION COMPLETE · WALK INTO THE GOLD GATE';
     if (state.war.mission === 'hunt') return `KILL ${CAPTAIN}`;
+    if (state.war.mission === 'mother') return 'KILL THE IRON MOTHER';
     return `HOLD THE SALT POST · WAVE ${Math.max(1, state.pit.waveIndex + 1)} / ${state.pit.waves}`;
   }
 

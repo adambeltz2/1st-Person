@@ -74,6 +74,47 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await through();
   await until(() => window.__game.state.prep, 'the ride back to camp');
 
+  // Both missions won: the Iron Mother comes out.
+  await openMap();
+  check('winning both missions opens the Iron Mother', await page(() => !!document.querySelector('#warmap-missions [data-mission="mother"]')));
+  await page(() => document.querySelector('#warmap-missions [data-mission="mother"]').click());
+  await until(() => window.__game.enemies.some((e) => e.kind === 'ironmother' && !e.spawning), 'the Crusher to arrive', 30);
+  const rig = await page(() => {
+    const g = window.__game, e = g.enemies.find((x) => x.kind === 'ironmother');
+    window.__rig = e;
+    g.player.hp = g.player.maxHp = 100000;
+    const parts = (flag) => e.model.hitProxies.filter((m) => m.userData[flag]).length;
+    const lost = (opts) => { const before = e.hp; g.applyDamage(e, 100, opts); return before - e.hp; };
+    const rider = lost({ weak: true }), plate = lost({ weak: false });
+    const wheels = e.preacher.hp;
+    g.applyDamage(e, 100, { preacher: true, weak: false });
+    return { land: g.state.layout.land, boss: g.state.boss === e, parts: [parts('weak'), parts('preacher')], rider, plate, wheels: wheels - e.preacher.hp };
+  });
+  check('she is fought on the salt, with a rider and wheels to aim at', rig.land === 'salt' && rig.boss && rig.parts.every(Boolean), JSON.stringify(rig));
+  check('the plating turns shots that the rider and wheels take', rig.rider === 100 && rig.plate < 50 && rig.wheels === 100, JSON.stringify(rig));
+
+  // Aim it at a crag: it must stop there, stunned.
+  await page(() => {
+    const e = window.__rig, rock = window.__game.state.layout.pillars[0];
+    e.x = rock.x - 8;
+    e.z = rock.z;
+    Object.assign(e.rig, { mode: 'charge', t: 2, heading: Math.PI / 2 });
+  });
+  await until(() => window.__rig.rig.mode === 'stall', 'the Crusher to hit the rock', 30);
+  check('ramming a rock stuns it', await page(() => window.__rig.charge?.phase === 'stall'));
+  await page(() => window.__game.applyDamage(window.__rig, 1e6, { preacher: true }));
+  check('broken wheels strand it and loosen the plating', await page(() => {
+    const g = window.__game, e = window.__rig, before = e.hp;
+    g.applyDamage(e, 100, { weak: false });
+    return e.preacher.hp === 0 && before - e.hp >= 100;
+  }));
+  await draw();
+  await page(() => window.__game.applyDamage(window.__rig, 1e6, { weak: true }));
+  await gameSeconds(0.3);
+  check('killing her completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
+  await through();
+  await until(() => window.__game.state.prep, 'the ride back to camp');
+
   // Falling costs nothing but the mission.
   const before = await page(() => window.__game.player.weapons.map((w) => w && w.name).join());
   await launch('hunt');

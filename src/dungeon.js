@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { softBox, toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
+import { saltTexture, crag, rockMaterials } from './saltflats.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -1103,9 +1104,22 @@ export function buildDungeon(layout, renderer) {
     });
   };
 
+  // A warland floor is open ground: rock ridges for walls, crags for pillars.
+  const salt = layout.land === 'salt';
+  const rocks = salt ? rockMaterials() : null;
+  const rockRnd = makeRng((layout.seed ^ 0x51a7) >>> 0);
+  const stand = (x, z, rock) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.add(rock);
+    group.add(g);
+    registerHits(g);
+    return g;
+  };
+
   // --- Floor ---------------------------------------------------------------
   const floorGeo = new THREE.PlaneGeometry(FLOOR_SPAN, FLOOR_SPAN);
-  const floorMesh = new THREE.Mesh(floorGeo, toonMaterial(0xffffff, { map: getFloorTexture(renderer) }));
+  const floorMesh = new THREE.Mesh(floorGeo, toonMaterial(0xffffff, { map: salt ? saltTexture(renderer) : getFloorTexture(renderer) }));
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.receiveShadow = true;
   group.add(floorMesh);
@@ -1114,6 +1128,22 @@ export function buildDungeon(layout, renderer) {
   // --- Walls (merged edge segments) ----------------------------------------
   const baseH = WALL_H - 1.05;
   for (const w of layout.walls) {
+    if (salt) {
+      // A solid footing stops shots; the crags on top give the ridge its shape.
+      const footing = new THREE.Mesh(softBox(w.w, 2.4, w.d, 1), rocks[2]);
+      footing.position.set(w.x, 1.2, w.z);
+      footing.receiveShadow = true;
+      group.add(footing);
+      hitMeshes.push(footing);
+      const alongX = w.w >= w.d, span = alongX ? w.w : w.d;
+      const count = Math.max(1, Math.round(span / 2.3));
+      for (let i = 0; i < count; i++) {
+        const at = -span / 2 + (i + 0.5) * (span / count);
+        const rock = crag(rockRnd, 2.6 + rockRnd() * 1.4, 2.6 + rockRnd() * 3.4, rocks[i % 2]);
+        stand(w.x + (alongX ? at : 0), w.z + (alongX ? 0 : at), rock);
+      }
+      continue;
+    }
     const base = new THREE.Mesh(softBox(w.w, baseH, w.d, 1), stoneMat);
     base.position.set(w.x, baseH / 2, w.z);
     base.receiveShadow = true;
@@ -1164,6 +1194,10 @@ export function buildDungeon(layout, renderer) {
 
   // --- Pillars --------------------------------------------------------------
   for (const pos of layout.pillars) {
+    if (salt) {
+      colliderGroups.push(stand(pos.x, pos.z, crag(rockRnd, pos.r ? pos.r * 2 : 2.5, 4.2 + rockRnd() * 2, rocks[1])));
+      continue;
+    }
     const p = new THREE.Group();
     p.position.set(pos.x, 0, pos.z);
     // Stepped round plinth with a carved torus moulding.
@@ -1285,25 +1319,31 @@ export function buildDungeon(layout, renderer) {
   for (const b of layout.braziers) {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
-    const poleH = b.poleH, s = b.scale;
-    g.add(cylMesh(0.16, 0.28, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 10, castShadow: true, ink: 1.06 }));
-    g.add(cylMesh(0.48, 0.56, 0.22, brassMat, { pos: [0, 0.11, 0], segments: 14, ink: 1.05 }));
-    for (const y of [poleH * 0.3, poleH * 0.64]) {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 6, 14), brassMat);
-      collar.position.y = y;
-      collar.rotation.x = Math.PI / 2;
-      ink(collar, 1.09);
-      g.add(collar);
+    const poleH = salt ? 1.15 : b.poleH, s = salt ? b.scale * 0.8 : b.scale;
+    if (salt) {
+      // A burning oil drum.
+      g.add(cylMesh(0.5, 0.46, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 14, castShadow: true, ink: 1.05 }));
+      for (const y of [0.2, 0.55, 0.92]) g.add(cylMesh(0.53, 0.53, 0.09, brassMat, { pos: [0, poleH * y, 0], segments: 14, ink: 1.05 }));
+    } else {
+      g.add(cylMesh(0.16, 0.28, poleH, ironMat, { pos: [0, poleH / 2, 0], segments: 10, castShadow: true, ink: 1.06 }));
+      g.add(cylMesh(0.48, 0.56, 0.22, brassMat, { pos: [0, 0.11, 0], segments: 14, ink: 1.05 }));
+      for (const y of [poleH * 0.3, poleH * 0.64]) {
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.055, 6, 14), brassMat);
+        collar.position.y = y;
+        collar.rotation.x = Math.PI / 2;
+        ink(collar, 1.09);
+        g.add(collar);
+      }
+      // Shallow hammered bowl with a rolled rim and a bed of glowing coals.
+      g.add(latheMesh([[0.001, 0.0], [0.36, 0.02], [0.58, 0.16], [0.88, 0.48], [1.03, 0.62], [0.97, 0.68], [0.74, 0.46], [0.42, 0.2], [0.001, 0.12]], brassMat, {
+        pos: [0, poleH - 0.14 * s, 0], scale: [s, s, s], segments: 20, castShadow: true, ink: 1.045,
+      }));
+      const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(1.0 * s, 0.065 * s, 8, 26), ironMat);
+      bowlRim.position.y = poleH + 0.5 * s;
+      bowlRim.rotation.x = Math.PI / 2;
+      ink(bowlRim, 1.06);
+      g.add(bowlRim);
     }
-    // Shallow hammered bowl with a rolled rim and a bed of glowing coals.
-    g.add(latheMesh([[0.001, 0.0], [0.36, 0.02], [0.58, 0.16], [0.88, 0.48], [1.03, 0.62], [0.97, 0.68], [0.74, 0.46], [0.42, 0.2], [0.001, 0.12]], brassMat, {
-      pos: [0, poleH - 0.14 * s, 0], scale: [s, s, s], segments: 20, castShadow: true, ink: 1.045,
-    }));
-    const bowlRim = new THREE.Mesh(new THREE.TorusGeometry(1.0 * s, 0.065 * s, 8, 26), ironMat);
-    bowlRim.position.y = poleH + 0.5 * s;
-    bowlRim.rotation.x = Math.PI / 2;
-    ink(bowlRim, 1.06);
-    g.add(bowlRim);
     const coalsMat = glowMaterial(0xffa23a);
     for (const [cx, cz, cr] of [[-0.3, 0.14, 0.11], [0.22, -0.16, 0.13], [0.36, 0.2, 0.09], [-0.12, -0.28, 0.1], [0.02, 0.3, 0.08]]) {
       g.add(mesh(new THREE.SphereGeometry(cr * s, 8, 6), coalsMat, { pos: [cx * s, poleH + 0.53 * s, cz * s], ink: false }));
@@ -1360,7 +1400,7 @@ export function buildDungeon(layout, renderer) {
 
   // --- Arena rune rings: big painted circles mark open floors -----------------
   let arenaRings = null;
-  if (layout.isArena) {
+  if (layout.isArena && !salt) {
     const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xe8843a, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xb23c2c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const r1 = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.55, 40), ringMat1);
