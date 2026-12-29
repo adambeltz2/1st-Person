@@ -3,7 +3,7 @@ import { RARITIES } from './loot.js';
 import { runSummary, seedLinkText } from './run.js';
 
 export function createEndings({
-  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho,
+  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, champion,
 }) {
   // ---------------------------------------------------------------------------
   // End states
@@ -134,6 +134,7 @@ export function createEndings({
     saveRecord();
     refreshRecordUI();
     renderEndStats(els.victoryStats);
+    champion.begin({ gun: findBestWeapon()?.name ?? null, seed: state.seed.label, kills: state.run.kills });
     els.victory.classList.remove('hidden');
     ensurePadFocus();
     audio.waveClear();
@@ -141,6 +142,8 @@ export function createEndings({
 
   function continueEndless() {
     if (state.mode !== 'victory') return;
+    // A key or pad press while the story is up turns the page instead.
+    if (champion.telling()) { champion.next(); return; }
     els.victory.classList.add('hidden');
     state.mode = 'playing';
     state.victoryPending = false;

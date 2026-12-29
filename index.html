@@ -175,6 +175,7 @@
             <span id="daily-best" class="daily-best">NOT PLAYED TODAY</span>
             <span id="seed-link-note" class="seed-link-note hidden" role="status"></span>
           </div>
+          <p id="champion-note" class="champion-note hidden"></p>
           <p id="echo-note" class="echo-note hidden"></p>
           <div class="menu-record">
             <div class="record-cell"><span>BEST DEPTH</span><b id="menu-best-wave">—</b></div>
@@ -377,10 +378,20 @@
 
       <!-- Victory -->
       <section id="victory" class="screen overlay hidden">
+        <div id="story" class="end-wrap story-wrap">
+          <div class="overlay-kicker gold-text" id="story-kicker"></div>
+          <h2 class="end-title story-title" id="story-title"></h2>
+          <p class="end-line story-text" id="story-text" aria-live="polite"></p>
+          <div class="story-dots" id="story-dots" aria-hidden="true"></div>
+          <div class="end-actions">
+            <button id="btn-story-next" class="btn btn-primary" type="button">NEXT</button>
+            <button id="btn-story-skip" class="btn btn-ghost" type="button">SKIP STORY</button>
+          </div>
+        </div>
         <div class="end-wrap victory-wrap">
           <div class="overlay-kicker gold-text">DEPTH 10 CLEARED · THE PULPIT IS SILENT</div>
-          <h2 class="end-title victory-title">THE PIT IS<br /><span>SILENT</span></h2>
-          <p class="end-line">The Choir's champion is dead in the dust. For the first time tonight, nobody is screaming.</p>
+          <h2 class="end-title victory-title">CHAMPION<br /><span>OF THE PIT</span></h2>
+          <p class="end-line">The Choir's champion is dead in the dust. Marshal Vey has a war for you.</p>
           <div class="end-stats" id="victory-stats"></div>
           <div class="end-actions">
             <button id="btn-endless" class="btn btn-primary">KEEP FIGHTING <span class="btn-arrow">→</span></button>
@@ -388,7 +399,7 @@
             <button class="btn btn-ghost btn-seed-link" type="button">COPY SEED LINK</button>
             <button id="btn-victory-menu" class="btn btn-ghost">RETURN TO TITLE</button>
           </div>
-          <p class="victory-note">The Pit has no bottom. Endless floors go deeper — every fifth depth sends another champion.</p>
+          <p class="victory-note">The Warlands open in a coming update. Until then the Pit has no bottom: endless floors go deeper, and every fifth depth sends another champion.</p>
         </div>
       </section>
 
@@ -423,6 +434,8 @@
             <article class="manual-card">
               <h3>THE JOB</h3>
               <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to reach the <b>prep room</b>, where you try guns on targets and look over your loot with no clock. Its gate leads down. Every fifth depth holds a champion. Break The Pulpit on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore. It marks an unopened chest with a purple square, the bench with a gold square, a gun or gear piece with a diamond in its rarity colour, and the Ash Market with a gold coin. A mark vanishes when you take the item, open the chest or buy the stall out.</p>
+              <h3>CHAMPION</h3>
+              <p>Kill The Pulpit on depth 10 to become Champion of the Pit and hear what waits above it. The title screen remembers.</p>
               <h3>ECHOES</h3>
               <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit has none.</p>
               <h3>LOOT</h3>

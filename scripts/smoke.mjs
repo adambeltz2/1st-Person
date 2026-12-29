@@ -497,6 +497,25 @@ try {
   check('the death screen plays the calm track', true);
   await page(() => window.__game.restartRun());
 
+  // Becoming champion: the story comes before the results, and keys turn its pages.
+  const story = await page(() => {
+    const g = window.__game;
+    localStorage.removeItem('dust-and-bone-champion-v1');
+    g.resetRun();
+    g.showVictory();
+    const shown = (sel) => document.querySelector(sel).getClientRects().length > 0;
+    const first = { story: shown('#story'), results: shown('#victory-stats'), saved: !!localStorage.getItem('dust-and-bone-champion-v1') };
+    g.continueEndless(); // a key press during the story only turns the page
+    const after = { mode: g.state.mode, dots: document.querySelector('#story-dots').textContent };
+    for (let i = 0; i < 3; i++) document.querySelector('#btn-story-next').click();
+    return { first, after, done: { story: shown('#story'), results: shown('#victory-stats') } };
+  });
+  check('beating The Pulpit tells the champion story before the results', story.first.story && !story.first.results && story.first.saved && story.after.mode === 'victory' && story.after.dots === '◇ ◆ ◇ ◇' && !story.done.story && story.done.results, JSON.stringify(story));
+  await page(() => window.__game.quitToTitle());
+  check('the title screen remembers the champion', await page(() => document.querySelector('#champion-note').textContent.includes('CHAMPION')));
+  await page(() => window.__game.startGame());
+  await until(() => window.__game.state.mode === 'playing', 'a run after the champion story');
+
   // Echoes: a finished run leaves its best gun behind, and beating the echo wins it back.
   const left = await page(() => {
     const g = window.__game;
