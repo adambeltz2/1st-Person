@@ -1408,6 +1408,7 @@ function localSaveData() {
   return localRecordForAccount({
     record: { bestWave: record.bestWave, totalKills: record.totalKills, legendaries: record.legendaries },
     daily: readStorage(DAILY_KEY, null),
+    champion: champion.profile(),
     settings: currentSettings(),
     updatedAt: saveStamp,
   }, recordOwner, uid);
@@ -1433,6 +1434,7 @@ function applyCloudSave(save) {
   audio.setMusicLevel(settings.music);
   writeStorage(RECORD_KEY, record);
   if (save.daily) writeStorage(DAILY_KEY, save.daily); else removeStorage(DAILY_KEY);
+  champion.adopt(save.champion);
   writeSettings();
   refreshRecordUI();
   refreshDailyUI();
@@ -3278,7 +3280,7 @@ const echoes = createEchoes({
   spawnEnemy, spawnWeaponPickup, spawnPickup, addCredits, wallBetween, world, sparks, audio, showBanner, showToast,
 });
 
-const champion = createChampion({ els, readStorage, writeStorage, record, audio });
+const champion = createChampion({ els, readStorage, writeStorage, removeStorage, record, audio, onChange: () => pushCloudSave() });
 
 const bossMoves = createBossMoves({
   state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,

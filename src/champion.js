@@ -11,7 +11,7 @@ export const STORY = [
   ['THE WARLANDS', '“THREE WARLORDS HOLD THIS LAND”', '“The Iron Mother. The Tithe King. Sister Cinder. Break them, and every fire will know your name. Glory is the only pay here, and you earn it by killing.”'],
 ];
 
-export function createChampion({ els, readStorage, writeStorage, record, audio }) {
+export function createChampion({ els, readStorage, writeStorage, removeStorage, record, audio, onChange }) {
   let page = -1; // the story page on screen, or -1 when the story is not being told
 
   const profile = () => {
@@ -37,7 +37,10 @@ export function createChampion({ els, readStorage, writeStorage, record, audio }
   // Call as the victory screen opens. The first win is saved at once, so leaving
   // in the middle of the story loses nothing.
   function begin(details) {
-    if (!profile()) writeStorage(KEY, { since: new Date().toISOString(), ...details });
+    if (!profile()) {
+      writeStorage(KEY, { since: new Date().toISOString(), ...details });
+      if (onChange) onChange();
+    }
     page = 0;
     els.victory.classList.add('telling');
     render();
@@ -55,7 +58,13 @@ export function createChampion({ els, readStorage, writeStorage, record, audio }
     else { page++; render(); }
   }
 
+  // Take a profile merged from the cloud save, or clear it when the cloud has none.
+  function adopt(saved) {
+    if (saved) writeStorage(KEY, saved);
+    else if (removeStorage) removeStorage(KEY);
+  }
+
   const note = () => (isChampion() ? '♛ CHAMPION OF THE PIT · MARSHAL VEY IS WAITING' : '');
 
-  return { begin, next, finish, note, isChampion, profile, telling: () => page >= 0 };
+  return { begin, next, finish, note, isChampion, profile, adopt, telling: () => page >= 0 };
 }

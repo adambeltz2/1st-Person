@@ -1,6 +1,6 @@
 # The Warlands: campaign plan
 
-Status: in progress. Becoming champion (phase 1) is built; the rest is not. Names and numbers can change.
+Status: in progress. Becoming champion (phase 1) and cloud sync for the champion profile (part of phase 5) are built; the rest is not. Names and numbers can change.
 
 ## The story
 
