@@ -127,6 +127,24 @@ export class AudioEngine {
     if (this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume();
   }
 
+  // Stop the timers and close the audio context, so a recreated engine cannot double-play.
+  dispose() {
+    clearInterval(this.musicTimer);
+    clearInterval(this.farTimer);
+    this.musicTimer = null;
+    this.farTimer = null;
+    if (this.ctx && this.ctx.close) this.ctx.close();
+    this.ctx = null;
+    this.master = null;
+    this.sfx = null;
+    this.ambienceGain = null;
+    this.musicGain = null;
+    this.reverb = null;
+    this.drive = null;
+    this.music = null;
+    this.ambient = null;
+  }
+
   setVolume(v) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.03);

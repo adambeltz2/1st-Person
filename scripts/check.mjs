@@ -4,6 +4,7 @@ import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clock
 import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
+import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
@@ -215,6 +216,20 @@ check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W
 const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
 check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
 
+// --- Audio engine cleanup ----------------------------------------------------
+const quietAudio = new AudioEngine();
+const clearedTimers = [];
+const realClearInterval = globalThis.clearInterval;
+globalThis.clearInterval = (id) => { clearedTimers.push(id); realClearInterval(id); };
+let closedCtx = 0;
+quietAudio.musicTimer = 101;
+quietAudio.farTimer = 202;
+quietAudio.ctx = { close: () => { closedCtx++; } };
+quietAudio.master = {};
+quietAudio.sfx = {};
+quietAudio.dispose();
+globalThis.clearInterval = realClearInterval;
+check('stopping the audio engine clears its timers and closes the context', clearedTimers.includes(101) && clearedTimers.includes(202) && closedCtx === 1 && quietAudio.ctx === null && quietAudio.master === null && quietAudio.sfx === null && quietAudio.musicTimer === null && quietAudio.farTimer === null);
 // --- Settings stay in step across the game, rules and docs -------------------
 const rulesText = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const cloudDoc = readFileSync(new URL('../docs/CLOUD-SAVES.md', import.meta.url), 'utf8');
