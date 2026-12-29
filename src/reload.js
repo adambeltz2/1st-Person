@@ -20,7 +20,8 @@ const jab = (t, at, width = 0.05) => Math.max(0, 1 - Math.abs(t - at) / width);
 
 // Pose the parts of a first-person gun for reload progress t (0 to 1; 0 is at rest).
 // Returns how the whole model should move on top of its usual place.
-export function poseReload(model, type, t) {
+// With `reduced` (system reduce motion) the gun only dips: no rolls, spins or thrown parts.
+export function poseReload(model, type, t, reduced = false) {
   const rig = model.userData.rig;
   const body = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
   if (!rig) return body;
@@ -33,6 +34,10 @@ export function poseReload(model, type, t) {
   if (mag) mag.visible = true;
   if (shell) shell.visible = false;
   if (t <= 0 || t >= 1) return body;
+  if (reduced) {
+    body.y -= hold(t, 0, 0.12, 0.86, 1) * 0.05;
+    return body;
+  }
   const cue = CUES[type] || CUES.pistol;
 
   // Bring the gun up and roll it over so the work can be seen.

@@ -32,14 +32,32 @@ service cloud.firestore {
           && wholeNumber(d.kills, 0, 1000000000)
         );
       }
+      function keyCode(v) {
+        return v is string && v.size() > 0 && v.size() <= 32;
+      }
+      function validBindings(b) {
+        return b is map
+          && b.keys().hasOnly([
+            'forward', 'back', 'left', 'right', 'sprint', 'jump', 'reload',
+            'interact', 'melee', 'bomb', 'arsenal', 'mute', 'pause'
+          ])
+          && keyCode(b.get('forward', '')) && keyCode(b.get('back', ''))
+          && keyCode(b.get('left', '')) && keyCode(b.get('right', ''))
+          && keyCode(b.get('sprint', '')) && keyCode(b.get('jump', ''))
+          && keyCode(b.get('reload', '')) && keyCode(b.get('interact', ''))
+          && keyCode(b.get('melee', '')) && keyCode(b.get('bomb', ''))
+          && keyCode(b.get('arsenal', '')) && keyCode(b.get('mute', ''))
+          && keyCode(b.get('pause', ''));
+      }
       function validSettings(s) {
         return s is map
           && s.keys().hasOnly([
-            'volume', 'ambience', 'effects', 'sensitivity', 'fov',
+            'volume', 'music', 'ambience', 'effects', 'sensitivity', 'fov',
             'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality',
-            'deadzone', 'controllerAim', 'vibration'
+            'deadzone', 'controllerAim', 'vibration', 'tutorialDone', 'bindings'
           ])
           && amount(s.volume, 0, 1)
+          && amount(s.music, 0, 1)
           && amount(s.ambience, 0, 1)
           && amount(s.effects, 0, 1)
           && amount(s.sensitivity, 0.2, 3)
@@ -48,7 +66,9 @@ service cloud.firestore {
           && amount(s.controllerAim, 0.5, 2)
           && s.muted is bool && s.invertY is bool
           && s.reduceShake is bool && s.reduceFlash is bool
-          && s.grain is bool && s.lowQuality is bool && s.vibration is bool;
+          && s.grain is bool && s.lowQuality is bool && s.vibration is bool
+          && s.tutorialDone is bool
+          && validBindings(s.bindings);
       }
       function validSave(d) {
         return d.keys().hasOnly(['record', 'daily', 'settings', 'updatedAt'])
