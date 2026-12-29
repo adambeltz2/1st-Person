@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The death, sealed and victory screens have a REPLAY SEED button. It starts a new run on the same seed at once. The Daily Pit hides it (#230).
+- Boss practice now shows a fight timer and the damage you take. When you win, the result shows your time and damage taken, and your best time for each champion is kept on this device. Nothing from practice goes into records or cloud saves (#227).
 
 ## [1.23.0] - 2026-12-29
 
