@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- The pause screen now explains the stick deadzone and controller aim speed sliders under each one (#148).
 - The browser smoke test now covers the prep room salvage bench and the minimap marks for the bench, the Ash Market, chests and gear (#147).
 
 ### Fixed
