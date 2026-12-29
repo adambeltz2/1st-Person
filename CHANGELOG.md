@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-29
+
 ### Changed
 
 - The Ash Stalker is now the Flayed Runner: a new, leaner and less blocky look with bone forearm blades (#141).
