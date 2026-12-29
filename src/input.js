@@ -164,7 +164,9 @@ export function createInput({
     } else {
       screenStack.push(root);
     }
-    ensurePadFocus(true);
+    // A new screen: its open code usually set a default already (a seed link on the
+    // title, the first mission on the war map). Keep that, or pick a default.
+    ensurePadFocus();
   }
 
   // Move the focus ring with the stick or D-pad. Left and right adjust a focused slider.
