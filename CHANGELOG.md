@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-29
+
 ### Changed
 
 - The pause screen now explains the stick deadzone and controller aim speed sliders under each one (#148).
