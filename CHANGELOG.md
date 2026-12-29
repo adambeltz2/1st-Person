@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Floors take far fewer draw calls (about 45% fewer on a Pit floor), which should help the frame rate on slower computers. They look the same (#28).
+
 ### Added
 
 - Boss practice on the title screen: jump straight to the Bell Tyrant, The Pulpit or the Iron Mother with fitting gear. Nothing counts toward records, and your saved run is not touched (#142).

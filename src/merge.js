@@ -10,7 +10,7 @@ const TEXTURE_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'bumpMap',
 // Materials merge only when they draw the same way. Everything that changes the look or
 // the draw state must match, or the first material would be used for every part.
 const materialKey = (m) => [
-  m.type, m.color ? m.color.getHex() : '', m.side, m.toneMapped, m.fog, m.flatShading, m.vertexColors,
+  m.type, m.soot ?? '', m.color ? m.color.getHex() : '', m.side, m.toneMapped, m.fog, m.flatShading, m.vertexColors,
   m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity ?? '',
   m.transparent, m.opacity, m.depthWrite, m.depthTest, m.blending, m.alphaTest, m.wireframe,
 ].join('|');
