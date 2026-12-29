@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeBench, closeInventory, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 }) {
   let lockTimer = null;
 
@@ -29,6 +29,7 @@ export function createInput({
       case 'inventory': return els.inventory;
       case 'market': return els.market;
       case 'bench': return els.bench;
+      case 'warmap': return els.warmap;
       case 'dead': return els.death;
       case 'sealed': return els.sealed;
       case 'victory': return els.victory;
@@ -201,6 +202,11 @@ export function createInput({
     }
     if (state.mode === 'market') {
       if (pad && (pad.back || pad.pause)) { closeMarket(); return; }
+      if (pad && pad.confirm) padActivate();
+      return;
+    }
+    if (state.mode === 'warmap') {
+      if (pad && (pad.back || pad.pause)) { closeWarMap(); return; }
       if (pad && pad.confirm) padActivate();
       return;
     }
@@ -435,6 +441,10 @@ export function createInput({
     if (state.mode === 'market') {
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+      return;
+    }
+    if (state.mode === 'warmap') {
+      if (code === 'Escape') { e.preventDefault(); closeWarMap(); }
       return;
     }
     if (state.mode === 'bench') {

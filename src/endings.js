@@ -3,7 +3,7 @@ import { RARITIES } from './loot.js';
 import { runSummary, seedLinkText } from './run.js';
 
 export function createEndings({
-  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, champion,
+  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, failMission, champion,
 }) {
   // ---------------------------------------------------------------------------
   // End states
@@ -74,6 +74,7 @@ export function createEndings({
 
   function die() {
     if (state.mode !== 'playing') return;
+    if (failMission()) return; // a mission sends you back to camp instead
     state.endedAt = performance.now();
     state.clock.active = false;
     state.mode = 'dead';

@@ -45,7 +45,7 @@
         </div>
 
         <div class="hud-top-center">
-          <div class="wave-chip">DEPTH <b id="hud-wave">1</b><span class="wave-chip-sep">/</span><span id="hud-wave-total">∞</span></div>
+          <div id="wave-chip" class="wave-chip">DEPTH <b id="hud-wave">1</b><span class="wave-chip-sep">/</span><span id="hud-wave-total">∞</span></div>
           <div id="ash-clock" class="ash-clock hidden" aria-label="Ash Clock">
             <div class="ac-head">
               <span class="ac-label" id="ash-clock-label">ASH CLOCK</span>
@@ -167,6 +167,7 @@
               <span class="btn-hero-top">SOLO RUN · RANDOM FLOORS</span>
               <span class="btn-hero-main">ENTER THE PIT <span class="btn-arrow">→</span></span>
             </button>
+            <button id="btn-camp" class="btn btn-ghost hidden" type="button">WAR CAMP</button>
             <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
           </div>
           <div class="seed-row">
@@ -406,12 +407,28 @@
           <p class="end-line">The Choir's champion is dead in the dust. Marshal Vey has a war for you.</p>
           <div class="end-stats" id="victory-stats"></div>
           <div class="end-actions">
-            <button id="btn-endless" class="btn btn-primary">KEEP FIGHTING <span class="btn-arrow">→</span></button>
+            <button id="btn-victory-camp" class="btn btn-primary" type="button">RIDE TO THE WAR CAMP <span class="btn-arrow">→</span></button>
+            <button id="btn-endless" class="btn btn-ghost">KEEP FIGHTING</button>
             <button class="btn btn-ghost btn-summary" type="button">COPY SUMMARY</button>
             <button class="btn btn-ghost btn-seed-link" type="button">COPY SEED LINK</button>
             <button id="btn-victory-menu" class="btn btn-ghost">RETURN TO TITLE</button>
           </div>
-          <p class="victory-note">The Warlands open in a coming update. Until then the Pit has no bottom: endless floors go deeper, and every fifth depth sends another champion.</p>
+          <p class="victory-note">The war camp is open, and stays open from the title screen. Or keep fighting: the Pit has no bottom.</p>
+        </div>
+      </section>
+
+      <!-- War map -->
+      <section id="warmap" class="screen overlay hidden">
+        <div class="overlay-card warmap-card">
+          <div class="overlay-kicker gold-text">MARSHAL VEY’S WAR MAP</div>
+          <p id="warmap-line" class="warmap-line" aria-live="polite"></p>
+          <div class="warmap-body">
+            <canvas id="warmap-canvas" width="900" height="620" role="img" aria-label="The Warlands: the Iron Mother holds the salt graves to the west, the Tithe King the toll keep to the north, and Sister Cinder the pyre wood to the east."></canvas>
+            <div id="warmap-missions" class="warmap-missions"></div>
+          </div>
+          <div class="end-actions">
+            <button id="btn-warmap-close" class="btn btn-ghost" type="button">BACK TO CAMP</button>
+          </div>
         </div>
       </section>
 
@@ -448,6 +465,8 @@
               <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to reach the <b>prep room</b>, where you try guns on targets and look over your loot with no clock. The targets show the total damage and the damage per second for each test. Its gate leads down. Every fifth depth holds a champion. Break The Pulpit on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore. It marks an unopened chest with a purple square, the bench with a gold square, a gun or gear piece with a diamond in its rarity colour, and the Ash Market with a gold coin. A mark vanishes when you take the item, open the chest or buy the stall out.</p>
               <h3>CHAMPION</h3>
               <p>Kill The Pulpit on depth 10 to become Champion of the Pit and hear what waits above it. The title screen remembers.</p>
+              <h3>WAR CAMP</h3>
+              <p>A champion can ride to the <b>war camp</b> from the title screen. It has the bench, the Ash Market, targets and Marshal Vey's <b>war table</b>, marked with a red square on your map. Pick a mission there: <b>hunt</b> the rig boss, where only he has to die, or <b>hold</b> the salt post through every wave. A won mission opens a gold gate back to camp. If you fall or the Ash Clock runs out, you return to camp with the gear you rode out with. The war party's gear is saved on this device, apart from your runs in the Pit.</p>
               <h3>ECHOES</h3>
               <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit has none.</p>
               <h3>LOOT</h3>

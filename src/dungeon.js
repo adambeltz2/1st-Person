@@ -92,14 +92,15 @@ const cellCenter = (c) => ORIGIN + (c + 0.5) * CELL;
 export function generateLayout(opts = {}) {
   const depth = Math.max(1, opts.depth || 1);
   const isPrep = !!opts.prep; // the safe room between depths
-  const isBoss = !isPrep && (!!opts.boss || depth % 5 === 0);
+  const isBoss = !isPrep && !opts.kind && (!!opts.boss || depth % 5 === 0);
   const seed = (opts.seed ?? ((Math.random() * 0xffffffff) >>> 0)) >>> 0;
   const rng = makeRng(seed);
   const randInt = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
 
   // Floor kind: a dungeon of rooms and corridors, an open arena, or the champion arena.
-  const kind = isPrep ? 'prep' : opts.menu ? 'dungeon' : isBoss ? 'boss' : floorKind(depth, seed);
+  // War missions choose their own kind of floor.
+  const kind = isPrep ? 'prep' : opts.kind || (opts.menu ? 'dungeon' : isBoss ? 'boss' : floorKind(depth, seed));
   const isArena = kind === 'arena' || kind === 'boss';
 
   // --- Grid helpers ----------------------------------------------------------

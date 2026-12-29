@@ -3775,3 +3775,17 @@ body.no-grain .fx-grain {
 /* With a saved run, "Enter the Pit" steps back to the outline style: keep its words light. */
 .btn-hero.btn-ghost .btn-hero-main,
 .btn-hero.btn-ghost .btn-hero-top { color: var(--bone); }
+
+/* War map */
+#warmap.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+.warmap-card { width: min(1180px, 96vw); max-height: 94vh; overflow: auto; text-align: center; }
+.warmap-line { margin: 4px 0 12px; color: var(--bone-dim); font-size: calc(15px * var(--text-scale, 1)); font-weight: 700; }
+.warmap-body { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+#warmap-canvas { flex: 3 1 440px; min-width: 0; max-width: 100%; height: auto; border: 2px solid var(--ink); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+.warmap-missions { flex: 1 1 260px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.warmap-mission { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; background: var(--panel); border: 2px solid #6a2f22; border-radius: 4px; color: var(--bone); font-family: var(--font-ui); text-align: left; cursor: pointer; }
+.warmap-mission b { font-family: var(--font-display); font-weight: 400; font-size: calc(19px * var(--text-scale, 1)); letter-spacing: 0.06em; color: var(--gold); }
+.warmap-mission span { font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; color: var(--bone-dim); }
+.warmap-mission em { font-style: normal; font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
+.warmap-mission:hover:not(:disabled), .warmap-mission:focus-visible { border-color: var(--gold); outline: none; }
+.warmap-mission:disabled { opacity: 0.45; cursor: default; }
