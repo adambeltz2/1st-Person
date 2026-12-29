@@ -18,7 +18,7 @@ import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
-import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO } from './enemies.js';
+import { createEnemyModel, preloadEnemyModels, animateEnemy, setEnemyFlash, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
 import { AudioEngine } from './audio.js';
 import { mergeStatic } from './merge.js';
 import { readPad, vibratePad, touchOnlyDevice } from './gamepad.js';
@@ -522,6 +522,27 @@ function spawnEnemy(kind, x, z) {
   for (const proxy of model.hitProxies) proxy.userData.enemy = enemy;
   enemies.push(enemy);
   createEnemyBar(enemy);
+  if (kind === 'cantor') {
+    // The cyan ring on the floor shows the slow zone; it is not part of the hit shape.
+    const aura = new THREE.Group();
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x6ce8ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(CANTOR_SLOW_RADIUS - 0.14, CANTOR_SLOW_RADIUS, 64), auraMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.07;
+    ring.renderOrder = 1;
+    aura.add(ring);
+    // Three bright motes drift around the ring so the song reads at a glance.
+    const moteMat = new THREE.MeshBasicMaterial({ color: 0xaef6ff, fog: false });
+    for (let i = 0; i < 3; i++) {
+      const mote = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), moteMat);
+      const a = (i / 3) * Math.PI * 2;
+      mote.position.set(Math.cos(a) * CANTOR_SLOW_RADIUS, 0.12, Math.sin(a) * CANTOR_SLOW_RADIUS);
+      aura.add(mote);
+    }
+    group.add(aura);
+    enemy.aura = aura;
+    enemy.auraMat = auraMat;
+  }
   if (info.boss) {
     applyChampion(enemy, state.layout?.champion || 'plain');
     bossMoves.setup(enemy);
@@ -1108,6 +1129,8 @@ function updatePlayer(dt, t) {
   const gm = player.gearMods;
   let speed = player.sprinting ? 8.4 * (1 + ((gm.move || 0) + (gm.sprint || 0)) / 100) : 5.3 * (1 + (gm.move || 0) / 100);
   if (player.windstep.timer > 0) speed *= 1 + 0.08 * player.windstep.stacks;
+  const cantorSlow = cantorSlowFactor(enemies, player.pos.x, player.pos.z);
+  if (cantorSlow < 1) speed *= cantorSlow;
   speed *= 1 - 0.3 * player.aim;
   const c = state.clock;
   if (gm.effects.lastmile && c.active && c.left < c.limit / 3) speed *= 1.25;

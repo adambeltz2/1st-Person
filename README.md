@@ -49,7 +49,7 @@ npm run dev -- --port 3000 --strictPort
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
-- **Five enemies.** Stalkers, gunners, brutes, kegs on legs and two champions.
+- **Seven enemies.** Flayed Runners, Choir Gunners, Bone Husks, Powder Penitents, Choir Cantors that slow you, and two champions.
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
 - **Explosive barrels.** Shoot a red barrel to blow up what is near it, you included.
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.

@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
-import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
+import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -148,6 +149,14 @@ check('RB throws and keeps the gun', throwPad && throwPad.bomb && !throwPad.next
 const kindsAt = (depth) => Array.from({ length: 40 }, (_, i) => generateLayout({ depth, seed: i + 1 })).flatMap((l) => (l.waves ? l.waves.flat() : l.spawns).map((e) => e.kind));
 check('no Powder Penitents above depth 4', !kindsAt(3).includes('bomber'));
 check('Powder Penitents appear from depth 4', kindsAt(4).includes('bomber'));
+check('no Choir Cantors above depth 6', !kindsAt(5).includes('cantor') && !kindsAt(4).includes('cantor'));
+check('Choir Cantors appear from depth 6', kindsAt(CANTOR_DEPTH).includes('cantor'));
+const bossKinds = Array.from({ length: 20 }, (_, i) => generateLayout({ depth: 15, seed: i + 1 })).flatMap((l) => l.spawns.map((s) => s.kind));
+check('champion floors keep their adds', bossKinds.includes('tyrant') && !bossKinds.includes('cantor'));
+check('Choir Cantor stats are set and it does no direct damage', ENEMY_INFO.cantor.label === 'Choir Cantor' && ENEMY_INFO.cantor.hp > 0 && ENEMY_INFO.cantor.damage === 0 && !ENEMY_INFO.cantor.boss);
+const cantor = { kind: 'cantor', x: 0, z: 0, dead: false, spawning: false };
+check('the Cantor slows the player inside its ring', cantorSlowFactor([cantor], 3, 0) === 1 - CANTOR_SLOW && cantorSlowFactor([cantor], CANTOR_SLOW_RADIUS, 0) === 1 - CANTOR_SLOW);
+check('the slow ends outside the ring or when the Cantor is down', cantorSlowFactor([cantor], CANTOR_SLOW_RADIUS + 0.5, 0) === 1 && cantorSlowFactor([{ ...cantor, dead: true }], 1, 0) === 1 && cantorSlowFactor([{ ...cantor, spawning: true }], 1, 0) === 1 && cantorSlowFactor([{ kind: 'stalker', x: 0, z: 0, dead: false, spawning: false }], 1, 0) === 1);
 const floors = Array.from({ length: 80 }, (_, i) => generateLayout({ depth: 3, seed: i + 1 }));
 const withChest = floors.filter((l) => l.chest);
 check('some dungeon floors hold a cursed chest', withChest.length > 0 && withChest.length < floors.length, `${withChest.length}`);
