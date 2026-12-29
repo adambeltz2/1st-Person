@@ -10,8 +10,10 @@ export const SETTING_RANGES = {
   fov: { def: 78, min: 65, max: 100 },
   deadzone: { def: 0.18, min: 0.05, max: 0.35 },
   controllerAim: { def: 1, min: 0.5, max: 2 },
+  textSize: { def: 1, min: 0, max: 2 },
 };
-export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'vibration', 'tutorialDone'];
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'vibration', 'toggleAim', 'toggleSprint', 'tutorialDone'];
+export const TEXT_SIZE_SCALE = [0.9, 1, 1.15];
 // Flags that start on for a new player. The rest start off.
 export const SETTING_FLAG_DEFAULTS = { grain: true };
 
@@ -23,6 +25,7 @@ export function normalizeSettings(raw) {
     out[key] = Number.isFinite(s[key]) ? Math.min(max, Math.max(min, s[key])) : def;
   }
   for (const key of SETTING_FLAGS) out[key] = s[key] === undefined ? !!SETTING_FLAG_DEFAULTS[key] : !!s[key];
+  out.textSize = Math.round(out.textSize);
   out.bindings = normalizeBindings(s.bindings);
   return out;
 }
