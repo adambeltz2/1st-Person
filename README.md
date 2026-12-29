@@ -173,4 +173,4 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 
 ## License
 
-Private project. No license is set yet; ask the repository owner before reusing code.
+[MIT](LICENSE). You can use, change and share the code as long as you keep the copyright notice.

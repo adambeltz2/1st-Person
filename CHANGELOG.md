@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - The Ash Stalker is now the Flayed Runner: a new, leaner and less blocky look with bone forearm blades (#141).
+- The project is now under the MIT license.
 
 ## [1.11.0] - 2026-12-29
 
