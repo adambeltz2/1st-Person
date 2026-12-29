@@ -14,7 +14,8 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
 import { createEchoes } from './echoes.js';
 import { createChampion } from './champion.js';
-import { createWar, MISSIONS } from './war.js';
+import { createWar, MISSIONS, mothersFlats } from './war.js';
+import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
@@ -86,6 +87,7 @@ const els = {
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
   echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
+  btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
   storyText: $('story-text'), storyDots: $('story-dots'), storyNext: $('btn-story-next'), storySkip: $('btn-story-skip'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
@@ -1497,6 +1499,7 @@ function saveRecord() {
 }
 // Add whatever this run has not yet counted toward the lifetime totals.
 function bankRunTotals() {
+  if (state.practice) return;
   const run = state.run;
   // A resumed floor replays kills that were banked when the tab closed, so never count back.
   const kills = run.bankedKills || 0, legendaries = run.bankedLegendaries || 0;
@@ -1508,7 +1511,7 @@ function bankRunTotals() {
 
 // A closed tab must not lose the run. The run can still go on if the page comes back.
 function saveOnLeave() {
-  if (state.mode === 'menu' || state.runRecorded || !state.run.startedAt) return;
+  if (state.mode === 'menu' || state.practice || state.runRecorded || !state.run.startedAt) return;
   bankRunTotals();
   if (state.war) {
     war.saveOnLeave();
@@ -1535,6 +1538,7 @@ function refreshDailyUI() {
 }
 
 function commitRunRecord(final = true) {
+  if (state.practice) return; // practice never counts
   if (final) {
     if (state.runRecorded || !state.run.startedAt) return;
     state.runRecorded = true;
@@ -1813,9 +1817,9 @@ function releaseControls() {
 }
 
 function openPause() {
-  els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : 'RESTART RUN';
+  els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
   els.btnPauseRestart.classList.toggle('hidden', !!state.war && !state.war.mission);
-  els.btnPauseQuit.textContent = state.war ? 'RETURN TO TITLE' : 'ABANDON RUN';
+  els.btnPauseQuit.textContent = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
   input.fireHeld = false;
@@ -2200,6 +2204,7 @@ function setGateNote(show, label, sub) {
 function sealFloor() {
   if (state.mode !== 'playing' || state.floorCleared) return;
   if (state.war) { war.fail('time'); return; }
+  if (state.practice) { practice.lost('time'); return; }
   const c = state.clock;
   c.active = false;
   c.sealed = true;
@@ -2282,6 +2287,7 @@ function clearFloorEntities() {
 function beginFloor(n, seed, kind) {
   const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n), kind });
   war.prepare(layout);
+  if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
   els.waveChip.classList.remove('hidden');
   state.layout = layout;
   state.wave = n;
@@ -2301,7 +2307,7 @@ function beginFloor(n, seed, kind) {
   rebuildRayTargets();
   layout.updateFlow(layout.entry.x, layout.entry.z);
   if (layout.chest) spawnChest(layout.chest);
-  const echo = state.war ? null : echoes.place(layout);
+  const echo = state.war || state.practice ? null : echoes.place(layout);
   player.pos.set(layout.entry.x, 0, layout.entry.z);
   player.vel.set(0, 0, 0);
   player.yaw = layout.entry.yaw;
@@ -2328,7 +2334,7 @@ function beginFloor(n, seed, kind) {
   startFloorClock(layout);
   if (player.gearMods.effects.warden) player.shield = player.maxShield;
   // Depth 1 always hands over a Plating and Boots so the gear system shows up at once.
-  if (n === 1 && !state.war) {
+  if (n === 1 && !state.war && !state.practice) {
     const dx = layout.exit.x - layout.entry.x, dz = layout.exit.z - layout.entry.z;
     const dl = Math.hypot(dx, dz) || 1;
     const fx = layout.entry.x + (dx / dl) * 3.2, fz = layout.entry.z + (dz / dl) * 3.2;
@@ -2350,7 +2356,7 @@ function enterPrep() {
   if (state.mode !== 'playing' || state.prep) return;
   const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear, manual: p.manual }));
   clearFloorEntities();
-  if (!state.war) echoes.commit();
+  if (!state.war && !state.practice) echoes.commit();
   state.prep = true;
   const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
   state.layout = layout;
@@ -2602,6 +2608,11 @@ function endFloor() {
   const cleared = state.wave;
   const layout = state.layout;
   const flat = !!(layout && layout.waves);
+  if (state.practice) {
+    state.waveInProgress = false;
+    practice.won();
+    return;
+  }
   state.waveInProgress = false;
   state.floorCleared = true;
   state.gateOpen = true;
@@ -2720,6 +2731,10 @@ function maybeEndFloor() {
 }
 
 function updateFloor(dt) {
+  if (state.practice) {
+    practice.update(dt);
+    if (state.mode !== 'playing') return;
+  }
   if (state.victoryPending) {
     state.victoryTimer -= dt;
     if (state.victoryTimer <= 0 && state.mode === 'playing') showVictory();
@@ -2757,7 +2772,7 @@ function updateFloor(dt) {
   if (state.waveInProgress) return;
   // Gate is open: walk into it to go deeper.
   const portal = layout.portal;
-  if (state.war && state.prep) return;
+  if (state.practice || (state.war && state.prep)) return; // no gate to walk into
   if (Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z) < 1.5) {
     if (state.war) { war.ride(); return; }
     if (state.prep) descendFloor();
@@ -2900,9 +2915,12 @@ function startGame(opts = {}) {
   els.hud.classList.remove('hidden');
   els.warmap.classList.add('hidden');
   state.war = opts.war ? { mission: null, cleared: false, failed: '' } : null;
+  state.practice = opts.practice || null;
+  els.practicePanel.classList.add('hidden');
   resetRun();
   if (saved) resume.restore(saved);
   if (opts.war) war.arrive();
+  if (opts.practice) practice.begin();
   syncSettingsUI(false);
   requestLock();
 }
@@ -2911,6 +2929,7 @@ function restartRun() {
   if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
   keyCapture = null;
   if (state.war) { war.abandon(); return; }
+  if (state.practice) { startGame({ practice: state.practice }); return; }
   commitRunRecord(true);
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
@@ -2931,6 +2950,7 @@ function quitToTitle() {
   war.saveOnLeave();
   commitRunRecord(true);
   state.war = null;
+  state.practice = null;
   state.mode = 'menu';
   els.warmap.classList.add('hidden');
   els.pause.classList.add('hidden');
@@ -3287,6 +3307,12 @@ function registerEvents() {
   els.storySkip.addEventListener('click', () => { champion.finish(); audio.ui(); ensurePadFocus(true); });
   els.btnVictoryMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnCamp.addEventListener('click', () => { startGame({ war: true }); });
+  els.btnPractice.addEventListener('click', () => {
+    els.practiceResult.textContent = '';
+    els.practicePanel.classList.toggle('hidden');
+    ensurePadFocus();
+  });
+  for (const btn of els.practicePanel.querySelectorAll('[data-fight]')) btn.addEventListener('click', () => { startGame({ practice: btn.dataset.fight }); });
   els.btnVictoryCamp.addEventListener('click', () => { quitToTitle(); startGame({ war: true }); });
   els.btnWarmapClose.addEventListener('click', () => { war.closeMap(); });
   els.warmapMissions.addEventListener('click', (e) => {
@@ -3406,7 +3432,12 @@ const {
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock: (...args) => requestLock(...args),
-  leaveEcho: () => echoes.leave(), failMission: () => { if (!state.war) return false; war.fail('fell'); return true; }, champion: { begin: (d) => champion.begin(d), next: () => champion.next(), telling: () => champion.telling() },
+  leaveEcho: () => echoes.leave(), failMission: () => {
+    if (state.practice) { practice.lost('fell'); return true; }
+    if (!state.war) return false;
+    war.fail('fell');
+    return true;
+  }, champion: { begin: (d) => champion.begin(d), next: () => champion.next(), telling: () => champion.telling() },
 });
 
 const {
@@ -3421,6 +3452,12 @@ const echoes = createEchoes({
 });
 
 const champion = createChampion({ els, readStorage, writeStorage, removeStorage, record, audio, onChange: () => pushCloudSave() });
+
+const practice = createPractice({
+  els, state, player, beginFloor, clearFloorEntities, equipWeapon, refreshGearMods,
+  updateHud: () => { updateHudWeapons(); updateVitalsHud(); updateCreditsHud(); },
+  quitToTitle, showBanner,
+});
 
 const war = createWar({
   els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage,

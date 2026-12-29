@@ -15,7 +15,7 @@ export function createResume({
     return s && s.version === VERSION && s.wave >= 1 && s.seed && s.player && s.run ? s : null;
   };
   // The war camp keeps its own save (see war.js).
-  const skip = () => !!state.war || state.seed.kind === 'daily' || state.runRecorded;
+  const skip = () => !!state.war || !!state.practice || state.seed.kind === 'daily' || state.runRecorded;
 
   // Practice ammo in the prep room is lent, so save what the gun really holds.
   const gun = (w) => (w ? { ...w, ...state.lentAmmo.get(w) } : null);

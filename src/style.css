@@ -3790,6 +3790,13 @@ body.no-grain .fx-grain {
 .warmap-mission:hover:not(:disabled), .warmap-mission:focus-visible { border-color: var(--gold); outline: none; }
 .warmap-mission:disabled { opacity: 0.45; cursor: default; }
 
+/* Boss practice, on the title screen. */
+.practice-panel { margin-top: 10px; }
+.practice-fights { display: flex; flex-wrap: wrap; gap: 8px; }
+.practice-result { margin: 0 0 8px; color: #ffcf7a; font-weight: 700; }
+.practice-result:empty { display: none; }
+.practice-note { margin: 6px 0 0; font-size: 12px; opacity: 0.7; }
+
 /* Field codex */
 #codex.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
 .codex-wrap { position: relative; width: min(980px, 96vw); max-height: 94vh; margin: auto; padding: 24px 26px; overflow: auto; background: linear-gradient(170deg, rgba(26, 19, 29, 0.98), rgba(10, 8, 12, 0.99)); border: 3px solid var(--ink); box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.55); }
