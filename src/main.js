@@ -1854,6 +1854,13 @@ function restartRun() {
   requestLock();
 }
 
+// Start a new run on the seed that just ended. Same as typing it on the title screen.
+function replaySeed() {
+  if (!state.seed.label || state.seed.kind === 'daily') return;
+  els.seedInput.value = state.seed.label;
+  startGame();
+}
+
 function quitToTitle() {
   if (state.mode === 'menu') return;
   keyCapture = null;
@@ -2123,6 +2130,7 @@ function registerEvents() {
   els.btnStart.addEventListener('click', () => { audio.init(); startGame(); });
   for (const button of document.querySelectorAll('.btn-summary')) button.addEventListener('click', () => copySummary(button));
   for (const button of document.querySelectorAll('.btn-seed-link')) button.addEventListener('click', () => copySeedLink(button));
+  for (const button of document.querySelectorAll('.btn-replay-seed')) button.addEventListener('click', () => replaySeed());
   els.seedInput.addEventListener('input', () => els.seedLinkNote.classList.add('hidden'));
   els.btnContinue.addEventListener('click', () => { const saved = resume.read(); if (saved) startGame({ saved }); });
   els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });

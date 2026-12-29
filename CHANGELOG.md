@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The death, sealed and victory screens have a REPLAY SEED button. It starts a new run on the same seed at once. The Daily Pit hides it (#230).
+
 ## [1.23.0] - 2026-12-29
 
 ### Added

@@ -49,6 +49,8 @@ export function createEndings({
     });
     for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';
     for (const button of document.querySelectorAll('.btn-seed-link')) button.textContent = 'COPY SEED LINK';
+    // The Daily Pit uses its own seed, so there is nothing to replay.
+    for (const button of document.querySelectorAll('.btn-replay-seed')) button.classList.toggle('hidden', state.seed.kind === 'daily');
   }
 
   function copySummary(button) {

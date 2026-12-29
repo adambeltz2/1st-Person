@@ -16,6 +16,28 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
   check('Enter starts again', true);
 
+  // Replay seed: a new run on the seed that just ended. The Daily Pit hides it.
+  const replay = await page(() => {
+    const g = window.__game;
+    g.die();
+    const button = document.querySelector('#death .btn-replay-seed');
+    const shown = !!button && !button.classList.contains('hidden');
+    if (button) button.click();
+    return { shown, text: button ? button.textContent : '' };
+  });
+  await until(() => window.__game.state.mode === 'playing', 'a run replayed from the death screen');
+  const replayed = await page(() => ({ label: window.__game.state.seed.label, kind: window.__game.state.seed.kind, depth: window.__game.state.wave }));
+  check('Replay seed starts a new run on the same seed', replay.shown && replay.text === 'REPLAY SEED' && replayed.label === 'SMOKE LINK' && replayed.kind === 'seeded' && replayed.depth === 1, JSON.stringify({ replay, replayed }));
+  const dailyReplay = await page(() => {
+    const g = window.__game;
+    g.die();
+    g.quitToTitle();
+    document.querySelector('#btn-daily').click();
+    g.die();
+    return { kind: g.state.seed.kind, hidden: document.querySelector('#death .btn-replay-seed').classList.contains('hidden') };
+  });
+  check('Replay seed is hidden for the Daily Pit', dailyReplay.kind === 'daily' && dailyReplay.hidden, JSON.stringify(dailyReplay));
+
   // The music calms down on a results screen and drops in volume while paused.
   await page(() => { const g = window.__game; g.restartRun(); g.spawnAt('stalker', 12); });
   await until(() => window.__game.audio.mood === 'fight', 'the fight track');
