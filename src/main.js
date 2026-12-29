@@ -3427,7 +3427,8 @@ function adaptResolution(raw) {
 // The soundtrack's mood: quiet between floors, harder while something is after you.
 let fightUntil = 0;
 function musicMood() {
-  if (state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
+  const over = ['dead', 'victory', 'sealed'].includes(state.mode); // the run has stopped: results screens
+  if (over || state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
   if (enemies.some((e) => !e.dead && !e.dummy)) fightUntil = sceneTime + 3;
   if (state.boss) return 'boss';
   return sceneTime < fightUntil ? 'fight' : 'explore';
@@ -3452,6 +3453,7 @@ const animate = guardLoop((now) => {
   }
   tutorial.update(dt);
   audio.setMood(musicMood());
+  audio.setMusicDuck(state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
   sparks.update(dt);
@@ -3690,7 +3692,7 @@ const tutorial = createTutorial({
 // Hidden debug helpers for automated checks
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
+  audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending,
