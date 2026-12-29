@@ -11,6 +11,7 @@ export class AudioEngine {
     this.ambienceLevel = 1;
     this.effectsLevel = 1;
     this.musicLevel = 0.6;
+    this.musicDuck = 1;
     this.music = null;
     this.mood = 'calm';
     this.sfx = null;
@@ -85,7 +86,7 @@ export class AudioEngine {
     this.drive.connect(this.sfx);
 
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = this.musicLevel;
+    this.musicGain.gain.value = this.musicLevel * this.musicDuck;
     this.musicGain.connect(this.master);
     this.music = new Music(this.ctx, this.musicGain, this.reverb, buf);
     this.music.setMood(this.mood);
@@ -100,7 +101,18 @@ export class AudioEngine {
 
   setMusicLevel(level) {
     this.musicLevel = level;
-    if (this.musicGain) this.musicGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.05);
+    this.applyMusicGain();
+  }
+
+  // Turned down while the game is paused.
+  setMusicDuck(duck) {
+    if (duck === this.musicDuck) return;
+    this.musicDuck = duck;
+    this.applyMusicGain();
+  }
+
+  applyMusicGain() {
+    if (this.musicGain) this.musicGain.gain.setTargetAtTime(this.musicLevel * this.musicDuck, this.ctx.currentTime, 0.08);
   }
 
   // Hidden tabs keep audio nodes running in most browsers, so the drone would play on

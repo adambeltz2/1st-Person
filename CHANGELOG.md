@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- The music calms down on the death and victory screens (#138).
+- The music turns down while the game is paused (#139).
+
 ## [1.10.0] - 2026-12-29
 
 ### Added
