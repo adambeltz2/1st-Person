@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-29
+
 ### Added
 
 - The war camp: champions can ride there from the title screen, choose a mission on Marshal Vey's war map, and hunt the rig boss or hold the salt post (#184). The war party has its own gear and save.
