@@ -1,0 +1,98 @@
+// The war camp: the champion's button, the war map, both missions and failing one.
+export default async function war({ page, until, key, check, gameSeconds, reload, startRun, draw }) {
+  check('the war camp is hidden until you are champion', await page(() => document.querySelector('#btn-camp').classList.contains('hidden')));
+  // A Pit run is waiting to be continued; the war must leave it alone.
+  await startRun();
+  await page(() => window.__game.beginFloor(2, 5));
+  await page(() => localStorage.setItem('dust-and-bone-champion-v1', JSON.stringify({ since: '2026-01-01' })));
+  await reload();
+  const pitSave = await page(() => localStorage.getItem('dust-and-bone-run-v1'));
+  const best = await page(() => document.querySelector('#menu-best-wave').textContent);
+
+  await page(() => document.querySelector('#btn-camp').click());
+  await until(() => window.__game.state.mode === 'playing' && window.__game.state.prep, 'the war camp');
+  const camp = await page(() => {
+    const g = window.__game;
+    return { guns: g.player.weapons.filter(Boolean).map((w) => w.type), kinds: ['wartable', 'market', 'bench'].map((k) => g.pickups.some((p) => p.kind === k)) };
+  });
+  check('the champion arrives in camp with a war kit, table, market and bench', camp.guns.join() === 'rifle,pistol' && camp.kinds.every(Boolean), JSON.stringify(camp));
+  await draw();
+
+  const openMap = async () => {
+    await page(() => {
+      const g = window.__game, table = g.pickups.find((p) => p.kind === 'wartable');
+      g.state.nearestPickup = table;
+      g.tryInteract();
+    });
+  };
+  await openMap();
+  const map = await page(() => {
+    const c = document.querySelector('#warmap-canvas');
+    const seen = new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 4001 === 0));
+    return { mode: window.__game.state.mode, shades: seen.size, open: document.querySelectorAll('#warmap-missions button:not([disabled])').length };
+  });
+  check('the war table opens the painted map with two missions', map.mode === 'warmap' && map.shades > 20 && map.open === 2, JSON.stringify(map));
+  await key('Escape', 'Escape');
+  check('Esc puts the map away', await page(() => window.__game.state.mode === 'playing' && document.querySelector('#warmap').classList.contains('hidden')));
+
+  const launch = async (id) => {
+    await openMap();
+    await page((m) => document.querySelector(`#warmap-missions [data-mission="${m}"]`).click(), id);
+  };
+
+  // Hunt: only the captain matters.
+  await launch('hunt');
+  const hunt = await page(() => {
+    const g = window.__game;
+    g.player.hp = g.player.maxHp = 100000;
+    const marked = g.state.floorSpawns.find((s) => s.captain);
+    if (!marked) return { marked: false };
+    g.wakeRoom(marked.room);
+    const marn = g.enemies.find((e) => e.captain);
+    return { marked: true, name: marn.barEl.querySelector('.eb-name').textContent, big: marn.maxHp > marn.info.hp * 4, others: g.state.floorSpawns.filter((s) => !s.awake).length };
+  });
+  check('a hunt has one tough, named captain', hunt.marked && hunt.name === 'RIG BOSS MARN' && hunt.big, JSON.stringify(hunt));
+  await gameSeconds(1);
+  await page(() => window.__game.killEnemy(window.__game.enemies.find((e) => e.captain)));
+  check('killing the captain completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
+  const through = () => page(() => { const g = window.__game, p = g.state.layout.portal; g.player.pos.set(p.x, 0, p.z); });
+  await through();
+  await until(() => window.__game.state.prep, 'the ride back to camp');
+  check('the gate leads back to camp and counts the win', await page(() => JSON.parse(localStorage.getItem('dust-and-bone-war-v1')).won.hunt === 1 && window.__game.pickups.some((p) => p.kind === 'wartable')));
+
+  // Hold: every wave must die.
+  await launch('hold');
+  const waves = await page(() => window.__game.state.pit.waves);
+  for (let i = 0; i < waves; i++) {
+    await page((n) => { const g = window.__game; g.player.hp = g.player.maxHp = 100000; g.startPitWave(n); }, i);
+    await until(() => window.__game.state.pit.queue.length === 0, 'the wave to arrive', 30);
+    // Enemies still rising cannot be shot yet, so end them directly.
+    await page(() => { const g = window.__game; for (const e of [...g.enemies]) if (!e.dead) g.killEnemy(e); });
+    await gameSeconds(0.2);
+  }
+  check('holding the post through every wave completes it', waves >= 3 && await page(() => window.__game.state.war.cleared), String(waves));
+  await through();
+  await until(() => window.__game.state.prep, 'the ride back to camp');
+
+  // Falling costs nothing but the mission.
+  const before = await page(() => window.__game.player.weapons.map((w) => w && w.name).join());
+  await launch('hunt');
+  await page(() => { window.__game.player.weapons[2] = window.__game.player.weapons[0]; window.__game.die(); });
+  check('falling on a mission shows the map, not the death screen', await page(() => window.__game.state.mode === 'warmap' && document.querySelector('#warmap-line').textContent.includes('You fell')));
+  await new Promise((done) => setTimeout(done, 1000));
+  await page(() => document.querySelector('#btn-warmap-close').click());
+  check('you return to camp with what you rode out with', await page((guns) => window.__game.state.prep && window.__game.player.hp === window.__game.player.maxHp && window.__game.player.weapons.map((w) => w && w.name).join() === guns, before));
+
+  await launch('hold');
+  await page(() => window.__game.openPause());
+  await page(() => document.querySelector('#btn-pause-restart').click());
+  check('a mission can be given up from the pause screen', await page(() => window.__game.state.prep && window.__game.state.mode === 'playing' && !window.__game.state.war.mission));
+
+  await page(() => { window.__game.openPause(); window.__game.quitToTitle(); });
+  const after = await page(() => ({ pit: localStorage.getItem('dust-and-bone-run-v1'), best: document.querySelector('#menu-best-wave').textContent }));
+  check('the war leaves the saved Pit run and best depth alone', !!pitSave && after.pit === pitSave && after.best === best, JSON.stringify({ same: after.pit === pitSave, best, now: after.best }));
+  await reload();
+  await page(() => document.querySelector('#btn-camp').click());
+  await until(() => window.__game.state.mode === 'playing' && window.__game.state.prep, 'the war camp again');
+  check('the camp remembers your gear after a reload', await page((guns) => window.__game.player.weapons.map((w) => w && w.name).join() === guns, before));
+}

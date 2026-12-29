@@ -11,7 +11,7 @@ const colours = () => new Promise((done) => requestAnimationFrame(() => {
   const copy = document.createElement('canvas');
   copy.width = 64; copy.height = 36;
   const ctx = copy.getContext('2d');
-  ctx.drawImage([...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0], 0, 0, 64, 36);
+  ctx.drawImage(document.querySelector('#game-canvas'), 0, 0, 64, 36);
   const { data } = ctx.getImageData(0, 0, 64, 36);
   const seen = new Set();
   for (let i = 0; i < data.length; i += 4) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);

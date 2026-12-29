@@ -14,10 +14,40 @@ export function createResume({
     const s = readStorage(KEY, null);
     return s && s.version === VERSION && s.wave >= 1 && s.seed && s.player && s.run ? s : null;
   };
-  const skip = () => state.seed.kind === 'daily' || state.runRecorded;
+  // The war camp keeps its own save (see war.js).
+  const skip = () => !!state.war || state.seed.kind === 'daily' || state.runRecorded;
 
   // Practice ammo in the prep room is lent, so save what the gun really holds.
   const gun = (w) => (w ? { ...w, ...state.lentAmmo.get(w) } : null);
+
+  // Level, guns and gear, as they are saved.
+  const loadout = () => ({ level: player.level, xp: player.xp, xpNext: player.xpNext, weapons: player.weapons.map(gun), gear: player.gear, bag: player.bag, presets: player.presets });
+
+  // Put a saved loadout back on the player.
+  function applyLoadout(p) {
+    // One restored copy per saved item id, so a preset that points at worn or bagged
+    // gear still points at the same piece after loading.
+    const seen = new Map();
+    const own = (item) => {
+      if (!item) return null;
+      const savedId = item.id;
+      if (savedId !== undefined && seen.has(savedId)) return seen.get(savedId);
+      const fresh = claimItemId(item);
+      if (savedId !== undefined) seen.set(savedId, fresh);
+      return fresh;
+    };
+    Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, weapons: p.weapons.map(own), bag: p.bag.map(own) });
+    for (const slot of Object.keys(player.gear)) player.gear[slot] = own(p.gear[slot]);
+    const presets = (Array.isArray(p.presets) ? p.presets : []).slice(0, 3).map((preset) => {
+      if (!preset || typeof preset !== 'object') return null;
+      const out = {};
+      for (const slot of Object.keys(player.gear)) out[slot] = own(preset[slot] || null);
+      return out;
+    });
+    while (presets.length < 3) presets.push(null);
+    player.presets = presets;
+    return own;
+  }
 
   function save() {
     if (skip() || !state.run.startedAt) return;
@@ -34,10 +64,7 @@ export function createResume({
       credits: state.credits,
       victoryShown: state.victoryShown,
       run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
-      player: {
-        hp: player.hp, shield: player.shield, level: player.level, xp: player.xp, xpNext: player.xpNext,
-        weapons: player.weapons.map(gun), slot: player.slot, gear: player.gear, bag: player.bag, presets: player.presets,
-      },
+      player: { hp: player.hp, shield: player.shield, slot: player.slot, ...loadout() },
       loot: state.prep ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: gun(p.weapon), gear: p.gear, manual: p.manual })) : [],
       stall: state.prep && stall ? { stock: stall.stock, sold: [...stall.sold] } : null,
     });
@@ -65,28 +92,8 @@ export function createResume({
 
   // Call right after a fresh run has been set up, to turn it into the saved one.
   function restore(s) {
-    // One restored copy per saved item id, so a preset that points at worn or bagged
-    // gear still points at the same piece after loading.
-    const seen = new Map();
-    const own = (item) => {
-      if (!item) return null;
-      const savedId = item.id;
-      if (savedId !== undefined && seen.has(savedId)) return seen.get(savedId);
-      const fresh = claimItemId(item);
-      if (savedId !== undefined) seen.set(savedId, fresh);
-      return fresh;
-    };
     const p = s.player;
-    Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, weapons: p.weapons.map(own), bag: p.bag.map(own) });
-    for (const slot of Object.keys(player.gear)) player.gear[slot] = own(p.gear[slot]);
-    const restoredPresets = (Array.isArray(p.presets) ? p.presets : []).slice(0, 3).map((preset) => {
-      if (!preset || typeof preset !== 'object') return null;
-      const out = {};
-      for (const slot of Object.keys(player.gear)) out[slot] = own(preset[slot] || null);
-      return out;
-    });
-    while (restoredPresets.length < 3) restoredPresets.push(null);
-    player.presets = restoredPresets;
+    const own = applyLoadout(p);
     refreshGearMods();
     const { seconds, ...run } = s.run;
     Object.assign(state.run, run, { startedAt: performance.now() - seconds * 1000 });
@@ -139,5 +146,5 @@ export function createResume({
     if (s) els.btnContinue.textContent = `CONTINUE RUN · DEPTH ${s.wave}`;
   }
 
-  return { read, save, saveOnLeave, clear, restore, refreshButton };
+  return { read, save, saveOnLeave, clear, restore, refreshButton, loadout, applyLoadout };
 }
