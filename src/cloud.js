@@ -31,6 +31,26 @@ export function normalizeDaily(d) {
   return { date, depth: Math.floor(num(d.depth, 0, 0, 9999)), kills: Math.floor(num(d.kills, 0, 0, 1e9)) };
 }
 
+// The champion profile: when the player first beat The Pulpit, and how.
+// `since` is an ISO timestamp, `gun` is the best gun's name or null, `seed` is the run seed text.
+export function normalizeChampion(c) {
+  if (!c || typeof c !== 'object') return null;
+  const since = typeof c.since === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(c.since) ? c.since : '';
+  if (!since) return null;
+  const gun = typeof c.gun === 'string' && c.gun.length > 0 ? c.gun.slice(0, 80) : null;
+  const seed = typeof c.seed === 'string' ? c.seed.slice(0, 40) : '';
+  return { since, gun, seed, kills: Math.floor(num(c.kills, 0, 0, 1e9)) };
+}
+
+// Merge two champion profiles: the earliest first win wins, so it is never lost.
+export function mergeChampion(localChampion, cloudChampion) {
+  const l = normalizeChampion(localChampion);
+  const c = normalizeChampion(cloudChampion);
+  if (!l) return c;
+  if (!c) return l;
+  return l.since <= c.since ? l : c;
+}
+
 // Make any save object safe to store and use: plain numbers, known keys, sane limits.
 export function normalizeSave(save) {
   const s = save && typeof save === 'object' ? save : {};
@@ -43,6 +63,7 @@ export function normalizeSave(save) {
       legendaries: Math.floor(num(r.legendaries, 0, 0, 1e9)),
     },
     daily: normalizeDaily(s.daily),
+    champion: normalizeChampion(s.champion),
     settings: normalizeSettings(st),
     updatedAt: num(s.updatedAt, 0, 0, Number.MAX_SAFE_INTEGER),
   };
@@ -56,7 +77,7 @@ export function recordIsForeign(ownerUid, accountUid) {
 }
 export function localRecordForAccount(save, ownerUid, accountUid) {
   if (!recordIsForeign(ownerUid, accountUid)) return save;
-  return { ...save, record: { bestWave: 0, totalKills: 0, legendaries: 0 }, daily: null };
+  return { ...save, record: { bestWave: 0, totalKills: 0, legendaries: 0 }, daily: null, champion: null };
 }
 
 // Merge two Daily Pit bests. The later day wins; for the same day the better run wins.
@@ -78,10 +99,12 @@ export function mergeSave(localSave, cloudSave) {
     legendaries: c ? Math.max(l.record.legendaries, c.record.legendaries) : l.record.legendaries,
   };
   const daily = c ? mergeDaily(l.daily, c.daily) : l.daily;
+  const champion = c ? mergeChampion(l.champion, c.champion) : l.champion;
   const useCloudSettings = !!c && c.updatedAt > l.updatedAt;
   return {
     record,
     daily,
+    champion,
     settings: useCloudSettings ? c.settings : l.settings,
     updatedAt: Math.max(l.updatedAt, c ? c.updatedAt : 0),
   };
@@ -163,6 +186,7 @@ export function mergeIntoCloud(store, ref, localSave) {
     tx.set(ref, {
       record: merged.record,
       daily: merged.daily,
+      champion: merged.champion,
       settings: merged.settings,
       updatedAt: merged.updatedAt,
     });

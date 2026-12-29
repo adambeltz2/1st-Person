@@ -1,7 +1,7 @@
 // Firestore security rules for DUST & BONE cloud saves.
 // Paste this into: Firebase console -> Firestore Database -> Rules -> Publish.
 // Each player can read and write only their own save document. The document must
-// match the shape src/cloud.js writes: record, optional daily, settings, updatedAt.
+// match the shape src/cloud.js writes: record, optional daily, optional champion, settings, updatedAt.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -30,6 +30,17 @@ service cloud.firestore {
           && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && wholeNumber(d.depth, 0, 9999)
           && wholeNumber(d.kills, 0, 1000000000)
+        );
+      }
+      function validChampion(c) {
+        return c == null || (
+          c is map
+          && c.keys().hasOnly(['since', 'gun', 'seed', 'kills'])
+          && c.since is string
+          && c.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?Z$')
+          && (c.gun == null || (c.gun is string && c.gun.size() > 0 && c.gun.size() <= 80))
+          && c.seed is string && c.seed.size() <= 40
+          && wholeNumber(c.kills, 0, 1000000000)
         );
       }
       function keyCode(v) {
@@ -73,11 +84,12 @@ service cloud.firestore {
           && validBindings(s.bindings);
       }
       function validSave(d) {
-        return d.keys().hasOnly(['record', 'daily', 'settings', 'updatedAt'])
+        return d.keys().hasOnly(['record', 'daily', 'champion', 'settings', 'updatedAt'])
           && d.keys().hasAll(['record', 'settings', 'updatedAt'])
           && validRecord(d.record)
           && validSettings(d.settings)
           && (!('daily' in d) || validDaily(d.daily))
+          && (!('champion' in d) || validChampion(d.champion))
           && amount(d.updatedAt, 0, 9007199254740991);
       }
       allow read: if isOwner();

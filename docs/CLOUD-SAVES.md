@@ -14,11 +14,12 @@ One Firestore document per player: `players/{uid}`.
 | `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). |
 | `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
+| `champion` | Champion profile: `{ since, gun, seed, kills }`, or `null`. `since` is the ISO time of the first win, `gun` is the best gun's name or `null`, `seed` is the run seed text, and `kills` is the run's kills. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 
 The account email is **not** stored in the save document. The account bar reads it from Firebase Auth while signed in.
 
-Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`, `dust-and-bone-daily-v1`, `dust-and-bone-record-owner-v1` (the Google account uid that earned the local records).
+Local storage stays the base copy. Local keys: `dust-and-bone-record-v1`, `dust-and-bone-settings-v1`, `dust-and-bone-daily-v1`, `dust-and-bone-champion-v1`, `dust-and-bone-record-owner-v1` (the Google account uid that earned the local records).
 
 Not synced: guns, gear, credits and anything else inside a run. Those reset on every new run.
 
@@ -28,8 +29,9 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 
 - All values go through `normalizeSave()` first, so junk or missing fields become safe defaults (records 0+, volume 0–1, booleans coerced).
 - Records keep the **maximum** of both copies. Signing in on a new device can add progress; it can never erase it.
-- Records and the Daily Pit best belong to the Google account that earned them. A fresh guest browser (no owner key yet) brings its guest records into the first account that signs in. If a different account signs in later on the same browser, its own cloud records replace the local ones; the first account's records are not handed over. `localRecordForAccount()` in `src/cloud.js` makes this decision.
+- Records, the Daily Pit best and the champion profile belong to the Google account that earned them. A fresh guest browser (no owner key yet) brings its guest records into the first account that signs in. If a different account signs in later on the same browser, its own cloud records replace the local ones; the first account's records are not handed over. `localRecordForAccount()` in `src/cloud.js` makes this decision.
 - Daily Pit bests merge with `mergeDaily()` in `src/cloud.js`: the later day wins, and for the same day `betterDaily()` picks the deeper run, then more kills.
+- Champion profiles merge with `mergeChampion()` in `src/cloud.js`: if both copies have one, the earliest `since` wins, so the first win is never lost. A missing or junk profile becomes `null`.
 - Settings come from whichever copy has the newer `updatedAt`.
 - `updatedAt` becomes the larger of the two.
 - The merged save is written to local storage and pushed back to Firestore.
@@ -91,7 +93,8 @@ Closing the popup is treated as a cancel, not an error.
 ```js
 import { cloudReady, mergeSave } from './src/cloud.js';
 // No env vars → cloudReady === false
-// mergeSave keeps the bigger record values and the newer settings; junk input becomes defaults
+// mergeSave keeps the bigger record values, the newer settings and the earliest champion profile; junk input becomes defaults
+// mergeChampion keeps the earliest first win; mergeIntoCloud stores the champion field
 ```
 
 With real values saved, verify in a browser:

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Your champion profile now syncs with your cloud save, and follows the same account as your records (#187).
+
 ## [1.15.0] - 2026-12-29
 
 ### Added
