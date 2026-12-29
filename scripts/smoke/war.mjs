@@ -112,6 +112,21 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await page(() => window.__game.applyDamage(window.__rig, 1e6, { weak: true }));
   await gameSeconds(0.3);
   check('killing her completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
+  const spoils = await page(() => ({ glory: window.__game.war.glory(), ram: window.__game.pickups.some((p) => p.weapon?.name === 'Mother’s Ram'), saved: JSON.parse(localStorage.getItem('dust-and-bone-war-v1')).glory }));
+  check('she drops her relic, and three wins have banked glory', spoils.ram && spoils.glory >= 600 && spoils.saved === spoils.glory, JSON.stringify(spoils));
+  // The Ram shoves an ordinary enemy away.
+  check('the relic shoves what it hits', await page(() => {
+    const g = window.__game, p = g.player.pos;
+    const target = g.spawnEnemy('stalker', p.x, p.z - 5);
+    target.spawning = false;
+    target.hp = target.maxHp = 100000;
+    const w = { name: 'Mother’s Ram', effect: 'ram', element: 'none', rarity: 'legendary', stats: { damage: 1 } };
+    const before = Math.hypot(target.x - p.x, target.z - p.z);
+    g.handleOnHit(w, target, 1, null);
+    const moved = Math.hypot(target.x - p.x, target.z - p.z) - before;
+    g.killEnemy(target);
+    return moved > 0.2;
+  }));
   await through();
   await until(() => window.__game.state.prep, 'the ride back to camp');
 
