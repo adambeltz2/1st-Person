@@ -1071,6 +1071,23 @@ body.no-grain .fx-grain {
   white-space: nowrap;
 }
 
+/* Shown under the crosshair while a reload runs. No blink, so it is calm and easy to read. */
+.reload-cue {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 28px);
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  background: rgba(11, 8, 13, 0.72);
+  border: 2px solid #000;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #f5e8d2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 @keyframes blinkWarn {
   from {
     opacity: 0.55;

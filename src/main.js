@@ -59,7 +59,7 @@ const els = {
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
   crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'),
-  interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'),
+  interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
@@ -385,6 +385,8 @@ function setViewmodel(weapon) {
   vmRoot.add(model);
 }
 
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
 function updateViewmodel(dt, t) {
   if (!vm.model) return;
   const w = activeWeapon();
@@ -400,7 +402,7 @@ function updateViewmodel(dt, t) {
   vm.sprintBlend = damp(vm.sprintBlend, player.sprinting ? 1 : 0, 9, dt);
   const reloading = player.reloading;
   const rp = reloading ? clamp(player.reloadTimer / Math.max(0.01, player.reloadTotal), 0, 1) : 0;
-  const rl = poseReload(vm.model, w?.type, rp);
+  const rl = poseReload(vm.model, w?.type, rp, reducedMotion());
   const moving = player.grounded ? clamp(player.moving, 0, 1.3) : 0;
   const bobT = player.bobTime;
   const bobX = Math.sin(bobT) * 0.011 * moving * (player.sprinting ? 1.5 : 1);
@@ -2053,6 +2055,7 @@ function releaseControls() {
   document.body.classList.remove('playing-cursor');
   els.interactPrompt.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
+  els.reloadCue.classList.add('hidden');
   state.promptKey = '';
 }
 
@@ -2074,6 +2077,7 @@ function openPause() {
   els.interactPrompt.classList.add('hidden');
   audio.reloadCancel();
   els.ammoWarning.classList.add('hidden');
+  els.reloadCue.classList.add('hidden');
   renderPauseStats();
   keyCapture = null;
   renderKeybinds();
@@ -2134,6 +2138,7 @@ function openInventory(mode = 'manage', pickup = null) {
   }
   els.interactPrompt.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
+  els.reloadCue.classList.add('hidden');
   els.inventory.classList.remove('hidden');
   els.inventory.scrollTop = 0;
   renderInventory();
@@ -2576,6 +2581,7 @@ function sealFloor() {
   document.body.classList.remove('playing-cursor');
   els.interactPrompt.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
+  els.reloadCue.classList.add('hidden');
   els.bossBar.classList.add('hidden');
   els.gateNote.classList.add('hidden');
   updateClockHud();
@@ -2628,6 +2634,7 @@ function clearFloorEntities() {
   els.gateNote.classList.add('hidden');
   els.interactPrompt.classList.add('hidden');
   els.ammoWarning.classList.add('hidden');
+  els.reloadCue.classList.add('hidden');
   state.rayTargets = [];
 }
 
@@ -3296,6 +3303,7 @@ function updateHudDynamic(dt) {
   }
   const noAmmo = !!w && !w.infinite && w.mag <= 0 && w.reserve <= 0;
   els.ammoWarning.classList.toggle('hidden', !(noAmmo && !player.reloading));
+  els.reloadCue.classList.toggle('hidden', !player.reloading);
 
   const boss = state.boss;
   if (boss && !boss.dead) {
@@ -3699,12 +3707,12 @@ if (import.meta.env.DEV) window.__game = {
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
-  restartRun, quitToTitle, openPause, resumeGame, fireWeapon, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
-  // How far a gun's reload moves it, halfway through and once finished.
-  reloadMotion(type) {
+  restartRun, quitToTitle, openPause, resumeGame, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
+  // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.
+  reloadMotion(type, calm = false) {
     const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });
     const measure = (t) => {
-      const body = poseReload(model, type, t);
+      const body = poseReload(model, type, t, calm);
       let total = Object.values(body).reduce((sum, v) => sum + Math.abs(v), 0);
       model.traverse((o) => { if (o.userData.home) total += o.position.distanceTo(o.userData.home); });
       return total;
