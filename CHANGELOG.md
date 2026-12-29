@@ -8,12 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- The pause screen now explains the stick deadzone and controller aim speed sliders under each one (#148).
 - Automated checks now cover the music volume setting and the reload animations for all five gun types (#145).
 
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).
 - The music turns down while the game is paused (#139).
+- Cloud saves now accept every setting the game writes, including music volume, the tutorial flag and saved keys. `npm run check` keeps the rules and docs in step with the game (#151).
 
 ## [1.10.0] - 2026-12-29
 
