@@ -20,6 +20,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `index.html` | Every overlay and HUD layer: menu, HUD (vitals, depth chip, Ash Clock, boss bar, gate note, minimap, weapon panel, prompts), pause, Field Arsenal (`#inventory`), death, sealed, victory, Field Manual. |
 | `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
 | `src/resume.js` | Saves the run at each floor and in the prep room, and continues it after a reload. Not for the Daily Pit, and not synced to the cloud. |
+| `src/presets.js` | Saved gear loadout presets: saving, wearing and deleting them. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
 | `src/champion.js` | The champion story and the saved champion profile. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |

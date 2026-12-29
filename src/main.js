@@ -35,6 +35,7 @@ import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createResume } from './resume.js';
+import { createPresets, PRESET_COUNT } from './presets.js';
 import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
 import { poseReload } from './reload.js';
@@ -69,7 +70,7 @@ const els = {
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
-  invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'),
+  invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), btnBenchLeave: $('btn-bench-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
@@ -276,6 +277,7 @@ const player = {
   weapons: [null, null, null, null], slot: 0,
   gear: { plating: null, boots: null, mask: null, sigil: null },
   bag: [], // spare gear, swapped in between fights
+  presets: [null, null, null], // saved loadouts, see presets.js
   gearMods: emptyGearMods(),
   windstep: { stacks: 0, timer: 0 },
   fireCooldown: 0, reloading: false, reloadTimer: 0, reloadTotal: 0,
@@ -1891,6 +1893,18 @@ function renderInventory() {
     return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot] })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
   }).join('');
   els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
+  if (els.invPresets) {
+    const presetLocked = locked || isSwap;
+    els.invPresets.innerHTML = Array.from({ length: PRESET_COUNT }, (_, i) => {
+      const p = player.presets[i];
+      const pieces = p ? GEAR_ORDER.filter((slot) => p[slot]).length : 0;
+      const presetSets = p ? activeSets(p) : [];
+      const desc = p
+        ? `${pieces} ${pieces === 1 ? 'PIECE' : 'PIECES'}${presetSets.length ? ` · ${presetSets.map((k) => `${GEAR_SETS[k].name} SET`).join(' · ')}` : ''}`
+        : 'EMPTY';
+      return `<div class="preset-row"><span class="preset-label">PRESET ${i + 1}</span><span class="preset-desc">${desc}</span><span class="preset-actions"><button class="chip-btn" type="button" data-preset-save="${i}" data-pad-key="preset-save-${i}"${presetLocked ? ' disabled' : ''}>SAVE</button><button class="chip-btn" type="button" data-preset-wear="${i}" data-pad-key="preset-wear-${i}"${presetLocked || !p ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-preset-delete="${i}" data-pad-key="preset-delete-${i}"${presetLocked || !p ? ' disabled' : ''}>DELETE</button></span></div>`;
+    }).join('');
+  }
   els.invIncoming.innerHTML = isSwap ? incomingCardHTML(incoming, player.weapons[selected]) : '';
   els.invGrid.innerHTML = player.weapons.map((w, i) => {
     if (!w) return emptyCardHTML(i);
@@ -2697,6 +2711,7 @@ function resetRun() {
   player.lastHurt = -20; player.shieldRecharging = false; player.swapTimer = 0;
   player.gear = { plating: null, boots: null, mask: null, sigil: null };
   player.bag = [];
+  player.presets = [null, null, null];
   player.windstep.stacks = 0; player.windstep.timer = 0;
   refreshGearMods();
   resetClock();
@@ -3142,6 +3157,14 @@ function registerEvents() {
     else if (btn.dataset.salvageCancel !== undefined) { cancelSalvage(); return; }
     ensurePadFocus();
   });
+  if (els.invPresets) els.invPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.presetSave !== undefined) presets.save(Number(btn.dataset.presetSave));
+    else if (btn.dataset.presetWear !== undefined) presets.wear(Number(btn.dataset.presetWear));
+    else if (btn.dataset.presetDelete !== undefined) presets.remove(Number(btn.dataset.presetDelete));
+    ensurePadFocus();
+  });
   els.invActions.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
@@ -3282,6 +3305,11 @@ const echoes = createEchoes({
 
 const champion = createChampion({ els, readStorage, writeStorage, removeStorage, record, audio, onChange: () => pushCloudSave() });
 
+const presets = createPresets({
+  player, gearOrder: GEAR_ORDER, bagSize: GEAR_BAG_SIZE, pickups, refreshGearMods, updateVitalsHud, saveRun: () => resume.save(),
+  audio, showToast, spawnGearPickup: (...args) => spawnGearPickup(...args), inCombat, render: () => { if (state.mode === 'inventory') renderInventory(); },
+});
+
 const bossMoves = createBossMoves({
   state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,
   showBanner, addShake, applyLifesteal, spawnFloater,
@@ -3304,7 +3332,7 @@ if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
-  startPitWave, updatePitFloor, bossStanding, pitPending, echoes, champion,
+  startPitWave, updatePitFloor, bossStanding, pitPending, echoes, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
