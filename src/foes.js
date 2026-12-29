@@ -212,6 +212,14 @@ export function createFoes({
           e.burstLeft = e.kind === 'shade' ? 5 : 3;
           e.burstTimer = 0.12;
         }
+      } else if (e.kind === 'cantor') {
+        // Keeps its distance and sings. It never attacks; the slow ring is its weapon.
+        e.strafeTimer -= dt;
+        if (e.strafeTimer <= 0) { e.strafeTimer = randRange(2.0, 4.0); e.strafeDir = Math.random() < 0.5 ? -1 : 1; }
+        if (!e.hasLOS) { moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul; }
+        else if (dist > 16) { moveX = nx * 0.8 - nz * e.strafeDir * 0.4; moveZ = nz * 0.8 + nx * e.strafeDir * 0.4; moveSpeed = e.speed * slowMul; }
+        else if (dist < 9) { moveX = -nx * 0.9 - nz * e.strafeDir * 0.5; moveZ = -nz * 0.9 + nx * e.strafeDir * 0.5; moveSpeed = e.speed * slowMul; }
+        else { moveX = -nz * e.strafeDir; moveZ = nx * e.strafeDir; moveSpeed = e.speed * slowMul * 0.7; }
       } else if (e.kind === 'husk') {
         if (e.attackCooldown <= 0 && dist <= 3.7) {
           startEnemyAttack(e, 'slam', 0.95, 0.62, 5.0, 1.9 + Math.random() * 0.4);
@@ -247,6 +255,10 @@ export function createFoes({
         e.moveAmt = damp(e.moveAmt, 1, 10, dt);
       } else {
         e.moveAmt = damp(e.moveAmt, 0, 10, dt);
+      }
+      if (e.aura) {
+        e.aura.rotation.y = t * 0.7;
+        e.auraMat.opacity = 0.3 + Math.sin(t * 2.6 + e.phase) * 0.1;
       }
       animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0 });
       e.group.position.set(e.x, 0, e.z);

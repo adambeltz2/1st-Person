@@ -24,6 +24,10 @@ export const ENEMY_INFO = {
     label: 'Powder Penitent', hp: 46, speed: 5.3, damage: 28, radius: 0.55, height: 2.2,
     xp: 22, credits: [12, 26], lootChance: 0.3, lootLuck: 0.5, scale: 1.0,
   },
+  cantor: {
+    label: 'Choir Cantor', hp: 68, speed: 2.35, damage: 0, radius: 0.55, height: 2.25,
+    xp: 26, credits: [14, 30], lootChance: 0.5, lootLuck: 1.2, scale: 1.0,
+  },
   shade: {
     label: 'Your Echo', hp: 180, speed: 3.6, damage: 6, radius: 0.55, height: 2.1,
     xp: 70, credits: [20, 40], lootChance: 0, lootLuck: 0, scale: 1.05,
@@ -37,6 +41,17 @@ export const ENEMY_INFO = {
     xp: 220, credits: [160, 260], lootChance: 1.0, lootLuck: 6, scale: 1.2, boss: true,
   },
 };
+
+// Choir Cantor: while it is awake and alive inside its ring, the player moves slower.
+export const CANTOR_SLOW_RADIUS = 7.5;
+export const CANTOR_SLOW = 0.35;
+export function cantorSlowFactor(list, x, z) {
+  for (const e of list) {
+    if (e.kind !== 'cantor' || e.dead || e.spawning) continue;
+    if (Math.hypot(e.x - x, e.z - z) <= CANTOR_SLOW_RADIUS) return 1 - CANTOR_SLOW;
+  }
+  return 1;
+}
 
 let sharedGlowTex = null;
 function glowTexture() {
@@ -635,6 +650,81 @@ function buildModel(kind) {
     }
   }
 
+  if (kind === 'cantor') {
+    // ------------------------------------------------------------------
+    // Choir Cantor: a tall, thin singer in a violet cope with a gold hem,
+    // a tall mitre and a glowing cyan halo. It holds a long staff with a
+    // bright orb and keeps back to sing; its song slows you down.
+    // ------------------------------------------------------------------
+    const robe = toon(0x5b567e);
+    const robeLight = toon(0x8078a8);
+    const robeUp = cloth(0x4c476c);
+    const trim = toon(0xd6b25e);
+    const dark = toon(0x221c29);
+    const bone = toon(0xe0d0b3);
+    const skin = toon(0x6d5a66);
+    const gold = toon(0xc19044);
+    const cyan = ember(0x6ce8ff);
+
+    for (const side of [-1, 1]) {
+      const leg = pivot(group, side * 0.14, 1.0, 0);
+      LATHE(leg, [[0.06, -0.48], [0.085, -0.24], [0.095, -0.03]], robe, [0, 0, 0], { scale: [1, 1, 0.96] });
+      LATHE(leg, [[0.05, -0.97], [0.065, -0.8], [0.085, -0.55]], dark, [0, 0, 0], { scale: [1, 1, 0.96] });
+      RB(leg, 0.15, 0.09, 0.27, 0.045, dark, [0, -0.96, 0.05]);
+      parts[side < 0 ? 'legL' : 'legR'] = leg;
+    }
+
+    const body = pivot(group, 0, 1.0, 0);
+    parts.body = body;
+    parts.bodyBaseY = 1.0;
+    // Long cope down to the knees with a gold hem.
+    LATHE(body, [[0.35, -0.72], [0.31, -0.5], [0.26, -0.2], [0.22, 0.06], [0.21, 0.3], [0.19, 0.56], [0.13, 0.68]], robeUp, [0, 0, 0], { scale: [1, 1, 0.82], segments: 20, ink: 1.04 });
+    RING(body, 0.354, 0.346, 0.05, trim, [0, -0.71, 0], { seg: 20, scale: [1, 1, 0.82], ink: 1.06 });
+    // White stole down the front with glowing cyan runes.
+    RB(body, 0.13, 0.95, 0.035, 0.02, robeLight, [0, -0.18, 0.265], { rot: [0.08, 0, 0], ink: 1.06 });
+    for (const y of [-0.5, -0.25, 0, 0.25]) SPH(body, 0.03, cyan, [0, y, 0.288 + y * 0.02], { scale: [1, 1, 0.5], castShadow: false });
+    // Waist rope and tassels.
+    TOR(body, 0.225, 0.03, gold, [0, 0.05, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.04, 0.84, 1], ink: 1.065 });
+    for (const side of [-1, 1]) CAP(body, 0.022, 0.22, gold, [side * 0.07, -0.05, 0.24], { rot: [0.1, 0, side * 0.12], ink: 1.09 });
+    // Rounded shoulders with gold trim.
+    for (const side of [-1, 1]) {
+      SPH(body, 0.14, robeLight, [side * 0.3, 0.62, 0], { scale: [1.1, 0.84, 1.0], ink: 1.05 });
+      RB(body, 0.2, 0.045, 0.17, 0.02, trim, [side * 0.32, 0.7, 0], { rot: [0, 0, -side * 0.16], ink: 1.065 });
+    }
+    // High collar around a narrow head.
+    RING(body, 0.2, 0.16, 0.2, robeUp, [0, 0.75, -0.01], { thetaStart: 0.9, thetaLength: Math.PI * 2 - 1.8, scale: [1, 1, 0.92], ink: 1.05 });
+    const head = pivot(body, 0, 0.84, 0.02);
+    parts.head = head;
+    SPH(head, 0.15, skin, [0, 0.04, 0], { scale: [0.9, 1.05, 0.92], ink: 1.05 });
+    // Tall mitre with a gold band, cyan gem and a small gold finial.
+    LATHE(head, [[0.15, 0.1], [0.17, 0.18], [0.14, 0.3], [0.09, 0.46], [0.03, 0.56], [0.001, 0.58]], robeLight, [0, 0.02, -0.01], { scale: [1, 1, 0.88], segments: 18, ink: 1.045 });
+    TOR(head, 0.165, 0.026, gold, [0, 0.2, -0.01], { rot: [Math.PI / 2, 0, 0], scale: [1, 0.88, 1], ink: 1.07 });
+    GEM(head, 0.055, cyan, [0, 0.34, 0.13]);
+    TUBE(head, [[0, 0.56, -0.01], [0.02, 0.7, -0.03], [0.07, 0.78, -0.06]], 0.018, gold);
+    // Bright cyan eyes and a dark open mouth.
+    for (const side of [-1, 1]) GEM(head, 0.032, cyan, [side * 0.055, 0.08, 0.135], { scale: [1.2, 0.8, 0.5] });
+    RB(head, 0.045, 0.09, 0.03, 0.01, dark, [0, -0.025, 0.13]);
+    // Halo: a bright cyan ring floating above the mitre.
+    TOR(head, 0.3, 0.035, cyan, [0, 0.82, -0.02], { rot: [Math.PI / 2 - 0.25, 0, 0], ink: false, castShadow: false });
+
+    for (const side of [-1, 1]) {
+      const arm = pivot(body, side * 0.31, 0.58, 0.02);
+      arm.rotation.x = -0.25;
+      arm.rotation.z = side * 0.16;
+      LATHE(arm, [[0.075, -0.5], [0.095, -0.3], [0.12, -0.08], [0.09, 0.02]], robeUp, [0, 0, 0], { ink: 1.05 });
+      if (side > 0) RING(arm, 0.105, 0.125, 0.09, trim, [0, -0.36, 0], { open: true, ink: 1.075 });
+      SPH(arm, 0.075, bone, [0, -0.53, 0.01]);
+      parts[side < 0 ? 'armL' : 'armR'] = arm;
+      parts.armBase[side < 0 ? 'L' : 'R'] = -0.25;
+      parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.16;
+    }
+    // Tall staff in the right hand, topped with a glowing orb.
+    const staff = pivot(parts.armR, 0, -0.53, 0.02);
+    CAP(staff, 0.035, 1.75, dark, [0, -0.35, 0], { ink: 1.07 });
+    TOR(staff, 0.1, 0.025, gold, [0, 0.48, 0], { ink: 1.08 });
+    SPH(staff, 0.1, cyan, [0, 0.52, 0], { ink: false, castShadow: false });
+  }
+
   const model = { group, parts, flashMats, kind, height: ENEMY_INFO[kind].height };
   // Mark the head subtree so hitscan can detect headshots.
   const headMeshes = new Set();
@@ -813,6 +903,10 @@ export function animateEnemy(model, dt, time, opts = {}) {
     armRTarget += Math.sin(time * strideFreq + phase) * 0.07 * move;
     if (p.gun) p.gun.position.z = p.gunBaseZ - (opts.recoil || 0) * 0.1;
     lean -= (opts.recoil || 0) * 0.025;
+  } else if (kind === 'cantor') {
+    // Arms raised in song, swaying with the chant.
+    armLTarget = (p.armBase.L ?? 0) - 0.85 + Math.sin(time * 2.1 + phase) * 0.22;
+    armRTarget = (p.armBase.R ?? 0) - 0.85 + Math.sin(time * 2.1 + phase + 1.4) * 0.22;
   } else if (boss) {
     // The Pulpit walks on its knuckles, so its arms stride; the Tyrant's only sway.
     const type = opts.attackType;

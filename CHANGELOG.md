@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - Save up to three gear loadout presets in the Field Arsenal, and wear them when no enemy is awake (#182).
+- A new Choir support enemy, the Choir Cantor, joins packs and arena waves from depth 6. Its cyan ring slows you while you stand inside it, so kill it first (#181).
 
 ## [1.16.0] - 2026-12-29
 

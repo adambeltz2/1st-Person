@@ -628,7 +628,8 @@ export function generateLayout(opts = {}) {
     const huskChance = depth >= 3 ? 0.14 + Math.min(0.08, depth * 0.004) : 0;
     if (roll < huskChance) return 'husk';
     if (roll < huskChance + 0.44) return 'choirman';
-    // Powder Penitents come out of the Stalker share from BOMBER_DEPTH down.
+    // Cantors and Penitents come out of the Stalker share from their depths down.
+    if (depth >= CANTOR_DEPTH && roll > 0.94) return 'cantor';
     if (depth >= BOMBER_DEPTH && roll > 0.88) return 'bomber';
     return 'stalker';
   };
@@ -864,6 +865,7 @@ export function generateLayout(opts = {}) {
 }
 
 export const BOMBER_DEPTH = 4;
+export const CANTOR_DEPTH = 6;
 export const CHEST_DEPTH = 2;
 
 // The red barrels blow up when shot. The other two looks are ordinary cover.
