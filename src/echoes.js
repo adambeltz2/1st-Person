@@ -12,6 +12,17 @@ const MAX_ECHOES = 5;
 export const ECHO_MIN_KILLS = 3; // a run this short leaves nothing behind
 export const ECHO_COLOR = '#7fe6ff';
 
+// Fight stats for an echo at a depth, with the rarity of the gun it holds.
+// Deeper echoes take more hits; rarer guns make the echo hit harder.
+export function echoStats(depth, rarity = 'common') {
+  const w = Math.max(0, (Math.round(depth) || 1) - 1);
+  const tier = Math.max(0, Math.min(4, RARITIES[rarity]?.tier ?? 0));
+  return {
+    hp: Math.round((170 + 34 * w + 3 * w * w) * (1 + 0.12 * tier)),
+    damage: Math.round((6 + 0.45 * w) * (1 + 0.06 * tier) * 10) / 10,
+  };
+}
+
 export function createEchoes({
   state, player, pickups, scene, glowTex, newPickupId, readStorage, writeStorage, removePickupAt,
   spawnEnemy, spawnWeaponPickup, spawnPickup, addCredits, wallBetween, world, sparks, audio, showBanner, showToast,
@@ -145,6 +156,10 @@ export function createEchoes({
     p.group.visible = false;
     state.promptKey = null;
     const e = spawnEnemy('shade', p.x, p.z);
+    const stats = echoStats(p.depth, p.gun.rarity);
+    e.maxHp = stats.hp;
+    e.hp = stats.hp;
+    e.dmgMul = stats.damage / e.info.damage;
     e.echo = p;
     const held = buildWeaponModel(p.gun, { detail: 'low' });
     held.rotation.y = Math.PI; // gun models point down -Z; enemies face +Z

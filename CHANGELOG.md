@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- Your echo now scales with its depth and with the rarity of the gun it holds, so the fight stays fair on shallow and endless depths (#178).
+
+### Documentation
+
+- The Field Manual enemy heading now says "THE CHOIR" (#177).
+- The README now lists all source files and no longer claims its screenshots come from version 1.10.0 (#177).
+- `docs/ASH-CLOCK.md` now names the Bell Tyrant, The Pulpit and Flayed Runners, and lists the echo checks (#177).
+
 ## [1.13.0] - 2026-12-29
 
 ### Added
