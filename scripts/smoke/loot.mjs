@@ -108,6 +108,8 @@ export default async function loot({ page, until, key, check, startRun }) {
     g.enterPrep();
     const ctx = document.getElementById('minimap').getContext('2d');
     const p0 = { x: g.player.pos.x, z: g.player.pos.z };
+    const dummy = g.enemies.find((e) => e.dummy);
+    const dummyAt = dummy ? { x: dummy.x, z: dummy.z } : null;
     const enemies0 = g.enemies.splice(0, g.enemies.length);
     g.player.pos.x = -999; g.player.pos.z = -999; // keep the player arrow off the marks
     const sample = (x, z) => {
@@ -118,7 +120,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     };
     const bench = g.pickups.find((p) => p.kind === 'bench');
     const market = g.pickups.find((p) => p.kind === 'market');
-    const out = { bench: sample(bench.x, bench.z), market: sample(market.x, market.z) };
+    const out = { bench: sample(bench.x, bench.z), market: sample(market.x, market.z), target: dummyAt ? sample(dummyAt.x, dummyAt.z) : null };
     market.sold = new Set(market.stock.map((item) => item.id));
     out.marketSold = sample(market.x, market.z);
     const gear = g.generateGear({ slot: 'mask', rarity: 'rare', level: 1 });
@@ -134,4 +136,5 @@ export default async function loot({ page, until, key, check, startRun }) {
   const coinShade = (rgb) => rgb[2] < rgb[1] && rgb[1] < rgb[0] && rgb[0] >= 95 && rgb[0] <= 175 && rgb[1] <= 120 && rgb[2] <= 50;
   check('the minimap marks the bench as a gold square and the market as a gold coin', mapMarks.bench.join() === '255,194,74' && coinShade(mapMarks.market), JSON.stringify(mapMarks));
   check('the market and gear marks vanish when the stall sells out or the gear is taken', mapMarks.marketSold.join() !== '255,194,74' && !coinShade(mapMarks.marketSold) && mapMarks.gear.join() === '66,184,255' && mapMarks.gearTaken.join() !== '66,184,255', JSON.stringify(mapMarks));
+  check('the minimap marks practice targets with a pale bullseye, not an enemy dot', mapMarks.target && mapMarks.target.join() === '223,233,245', JSON.stringify(mapMarks));
 }
