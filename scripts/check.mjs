@@ -3,7 +3,7 @@
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
-import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave } from '../src/cloud.js';
+import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
@@ -540,6 +540,7 @@ const ram = generateWeapon({ relic: 'Mother’s Ram', level: 9 });
 check('asking for a relic gives that gun', ram.name === 'Mother’s Ram' && ram.effect === 'ram' && ram.rarity === 'legendary' && ram.type === 'shotgun');
 const relicNames = new Set(LEGENDARIES.filter((l) => l.relic).map((l) => l.name));
 check('relics never come from a random roll', Array.from({ length: 600 }, (_, i) => generateWeapon({ forceLegendary: true, type: i % 2 ? 'shotgun' : undefined })).every((w) => !relicNames.has(w.name)));
+check('a refused save says the database rules are out of date', syncErrorMessage({ code: 'permission-denied' }).includes('rules') && !syncErrorMessage({ code: 'unavailable' }).includes('rules') && syncErrorMessage(null).startsWith('Sync failed'));
 const device = (pointer, fine, hover) => (q) => (q === '(pointer: coarse)' ? pointer : q === '(any-pointer: fine)' ? fine : hover);
 check('a phone gets the keyboard notice', touchOnlyDevice(device(true, false, false)));
 check('a desktop does not get the keyboard notice', !touchOnlyDevice(device(false, true, true)));
