@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Automated checks now cover the music volume setting and the reload animations for all five gun types (#145).
+
 ### Fixed
 
 - The music calms down on the death and victory screens (#138).

@@ -187,6 +187,10 @@ check('grain starts on and the low-quality preset starts off', freshSettings.gra
 check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
 check('the tutorial starts on and remembers when skipped', freshSettings.tutorialDone === false && normalizeSettings({ tutorialDone: true }).tutorialDone === true);
 check('old settings gain controller defaults', freshSettings.deadzone === 0.18 && freshSettings.controllerAim === 1 && freshSettings.vibration === false);
+check('music starts at 0.6', freshSettings.music === 0.6);
+check('music stays between silence and full', normalizeSettings({ music: 9 }).music === 1 && normalizeSettings({ music: -1 }).music === 0 && normalizeSettings({ music: 0.35 }).music === 0.35);
+const musicAt = (music, updatedAt) => ({ record: { bestWave: 1 }, settings: { volume: 0.5, muted: false, music }, updatedAt });
+check('newer music volume wins and older music stays local', mergeSave(musicAt(0.1, 1), musicAt(0.9, 5)).settings.music === 0.9 && mergeSave(musicAt(0.1, 9), musicAt(0.9, 5)).settings.music === 0.1 && mergeSave(musicAt(0.4, 1), null).settings.music === 0.4);
 const controllerHigh = normalizeSettings({ deadzone: 9, controllerAim: 9, vibration: true });
 const controllerLow = normalizeSettings({ deadzone: -1, controllerAim: 0, vibration: 0 });
 check('controller settings stay in range', controllerHigh.deadzone === 0.35 && controllerHigh.controllerAim === 2 && controllerHigh.vibration === true && controllerLow.deadzone === 0.05 && controllerLow.controllerAim === 0.5 && controllerLow.vibration === false);
