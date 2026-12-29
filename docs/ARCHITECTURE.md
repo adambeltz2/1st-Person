@@ -21,6 +21,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
 | `src/resume.js` | Saves the run at each floor and in the prep room, and continues it after a reload. Not for the Daily Pit, and not synced to the cloud. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
+| `src/champion.js` | The champion story and the saved champion profile. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |
 | `src/runner.js` | The Flayed Runner model. |
 | `src/foes.js` | Enemy behaviour: chasing, attacking, the Penitent's fuse and dying. |

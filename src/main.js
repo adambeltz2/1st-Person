@@ -13,6 +13,7 @@ import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
 import { createEchoes } from './echoes.js';
+import { createChampion } from './champion.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
@@ -80,7 +81,8 @@ const els = {
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
-  echoNote: $('echo-note'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
+  echoNote: $('echo-note'), championNote: $('champion-note'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
+  storyText: $('story-text'), storyDots: $('story-dots'), storyNext: $('btn-story-next'), storySkip: $('btn-story-skip'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
@@ -1377,6 +1379,9 @@ function pickupWeapon(pickup, auto = false) {
 // Record, settings, pause
 // ---------------------------------------------------------------------------
 function refreshRecordUI() {
+  const championNote = champion.note();
+  els.championNote.textContent = championNote;
+  els.championNote.classList.toggle('hidden', !championNote);
   const echoNote = echoes.note();
   els.echoNote.textContent = echoNote;
   els.echoNote.classList.toggle('hidden', !echoNote);
@@ -3143,6 +3148,8 @@ function registerEvents() {
   els.btnRetry.addEventListener('click', () => { restartRun(); });
   els.btnDeathMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnEndless.addEventListener('click', () => { continueEndless(); });
+  els.storyNext.addEventListener('click', () => { champion.next(); ensurePadFocus(true); });
+  els.storySkip.addEventListener('click', () => { champion.finish(); audio.ui(); ensurePadFocus(true); });
   els.btnVictoryMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnSealedRetry.addEventListener('click', () => { restartRun(); });
   els.btnSealedMenu.addEventListener('click', () => { quitToTitle(); });
@@ -3257,7 +3264,7 @@ const {
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock: (...args) => requestLock(...args),
-  leaveEcho: () => echoes.leave(),
+  leaveEcho: () => echoes.leave(), champion: { begin: (d) => champion.begin(d), next: () => champion.next(), telling: () => champion.telling() },
 });
 
 const {
@@ -3270,6 +3277,8 @@ const echoes = createEchoes({
   state, player, pickups, scene, glowTex, newPickupId, readStorage, writeStorage, removePickupAt,
   spawnEnemy, spawnWeaponPickup, spawnPickup, addCredits, wallBetween, world, sparks, audio, showBanner, showToast,
 });
+
+const champion = createChampion({ els, readStorage, writeStorage, record, audio });
 
 const bossMoves = createBossMoves({
   state, player, audio, els, sparks, dust, damagePlayer, fireEnemyBolt, startEnemyAttack, resolveEnemyCircle,
@@ -3293,7 +3302,7 @@ if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
-  startPitWave, updatePitFloor, bossStanding, pitPending, echoes,
+  startPitWave, updatePitFloor, bossStanding, pitPending, echoes, champion,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,

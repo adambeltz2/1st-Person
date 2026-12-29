@@ -1,6 +1,6 @@
 # The Warlands: campaign plan
 
-Status: proposed. Nothing here is built yet. Names and numbers can change.
+Status: in progress. Becoming champion (phase 1) is built; the rest is not. Names and numbers can change.
 
 ## The story
 
