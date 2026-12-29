@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The minimap now marks practice targets in the prep room with a pale bullseye, so they stand apart from enemies. The bench and the Ash Market keep their gold square and gold coin (#229).
+
 ### Changed
 
 - For developers: `src/main.js` is about a third smaller. Weapon handling, the Arsenal and bench screens and the floor flow are now in `src/weapons.js`, `src/inventory.js` and `src/floors.js`. The game plays the same (#143).
