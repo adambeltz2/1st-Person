@@ -10,6 +10,19 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   check('W walks', await page(() => window.__game.player.pos.distanceTo(window.__from) > 0.3));
   await key('KeyP', 'p');
   check('P pauses', await page(() => window.__game.state.mode === 'paused'));
+  const fullscreenButton = await page(() => {
+    const b = document.getElementById('btn-fullscreen');
+    const hint = document.getElementById('hint-fullscreen');
+    const label = document.getElementById('fullscreen-label');
+    const supported = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+    return {
+      exists: !!b && !!hint && !!label,
+      supported,
+      hidden: b?.classList.contains('hidden'), hintHidden: hint?.classList.contains('hidden'), labelHidden: label?.classList.contains('hidden'),
+      text: b?.textContent, pressed: b?.getAttribute('aria-pressed'), hint: hint?.textContent || '',
+    };
+  });
+  check('the pause screen has a fullscreen toggle with an F11 hint, hidden when unsupported', fullscreenButton.exists && fullscreenButton.hidden === !fullscreenButton.supported && fullscreenButton.hintHidden === !fullscreenButton.supported && fullscreenButton.labelHidden === !fullscreenButton.supported && fullscreenButton.text === 'OFF' && fullscreenButton.pressed === 'false' && fullscreenButton.hint.includes('F11'), JSON.stringify(fullscreenButton));
   await page(() => document.querySelector('#keybind-grid button[data-action="jump"]').click());
   await key('Escape', 'Escape');
   const captureCancel = await page(() => ({ mode: window.__game.state.mode, label: document.querySelector('#keybind-grid button[data-action="jump"]').textContent }));
