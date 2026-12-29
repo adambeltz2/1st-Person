@@ -6,12 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Your champion profile now syncs with your cloud save, and follows the same account as your records (#187).
+
 ## [1.15.0] - 2026-12-29
 
 ### Added
 
 - Killing The Pulpit now makes you Champion of the Pit: a short story introduces Marshal Vey and the Warlands, and the title screen remembers (#183).
-- Your champion profile now syncs with your cloud save, and follows the same account as your records (#187).
 
 ### Changed
 
