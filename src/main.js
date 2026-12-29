@@ -91,7 +91,7 @@ const els = {
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
   echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
-  btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'),
+  btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'), practiceTimer: $('practice-timer'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
   storyText: $('story-text'), storyDots: $('story-dots'), storyNext: $('btn-story-next'), storySkip: $('btn-story-skip'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
@@ -834,6 +834,7 @@ function damagePlayer(amount, srcX, srcZ) {
   }
   if (dmg > 0) {
     player.hp -= dmg;
+    if (state.practice) practice.noteDamage(dmg);
     if (dmg > 2) audio.hurt();
     hurtFlash = Math.min(1, hurtFlash + 0.35 + dmg * 0.022);
     addShake(0.18 + Math.min(0.38, dmg * 0.016));
@@ -2358,7 +2359,7 @@ const champion = createChampion({ els, readStorage, writeStorage, removeStorage,
 const practice = createPractice({
   els, state, player, beginFloor: (...args) => beginFloor(...args), clearFloorEntities: (...args) => clearFloorEntities(...args), equipWeapon: (...args) => equipWeapon(...args), refreshGearMods,
   updateHud: () => { updateHudWeapons(); updateVitalsHud(); updateCreditsHud(); },
-  quitToTitle, showBanner,
+  quitToTitle, showBanner, readStorage, writeStorage,
 });
 
 const war = createWar({

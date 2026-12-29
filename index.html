@@ -68,6 +68,7 @@
             <div class="int-label">DEPTH CLEARED</div>
             <div class="int-sub" id="gate-sub">The rune gate is open. Walk into the gold gate to go down.</div>
           </div>
+          <div id="practice-timer" class="practice-timer hidden" role="status"></div>
         </div>
 
         <div class="hud-top-right">
@@ -175,11 +176,11 @@
           <div id="practice-panel" class="practice-panel hidden">
             <p id="practice-result" class="practice-result" role="status"></p>
             <div class="practice-fights">
-              <button class="chip-btn" type="button" data-fight="tyrant">BELL TYRANT</button>
-              <button class="chip-btn" type="button" data-fight="pulpit">THE PULPIT</button>
-              <button class="chip-btn" type="button" data-fight="mother">IRON MOTHER</button>
+              <button class="chip-btn practice-fight" type="button" data-fight="tyrant">BELL TYRANT <span class="practice-best" data-best="tyrant"></span></button>
+              <button class="chip-btn practice-fight" type="button" data-fight="pulpit">THE PULPIT <span class="practice-best" data-best="pulpit"></span></button>
+              <button class="chip-btn practice-fight" type="button" data-fight="mother">IRON MOTHER <span class="practice-best" data-best="mother"></span></button>
             </div>
-            <p class="practice-note">Fitting gear is handed to you. Nothing counts toward records, and your saved run is safe.</p>
+            <p class="practice-note">A timer runs during the fight. Your best time for each champion stays on this device. Fitting gear is handed to you. Nothing counts toward records, and your saved run is safe.</p>
           </div>
           <div class="seed-row">
             <input id="seed-input" type="text" maxlength="32" placeholder="SEED (OPTIONAL)" aria-label="Run seed" autocomplete="off" spellcheck="false" />
@@ -509,7 +510,7 @@
               <h3>CHAMPION</h3>
               <p>Kill The Pulpit on depth 10 to become Champion of the Pit and hear what waits above it. The title screen remembers.</p>
               <h3>BOSS PRACTICE</h3>
-              <p><b>Boss practice</b> on the title screen starts a fight with a champion at once, with fitting gear. Nothing counts toward records.</p>
+              <p><b>Boss practice</b> on the title screen starts a fight with a champion at once, with fitting gear. A timer runs during the fight, and the result shows your time and damage taken. Your best time for each champion is kept on this device. Nothing counts toward records.</p>
               <h3>FIELD CODEX</h3>
               <p>The <b>Field Codex</b> sits on the title screen and the pause screen. It holds pages on Marshal Vey and the warlords of the Warlands. A page unlocks when you meet the person in it. Become champion of the Pit to meet Marshal Vey, then win both missions at the war camp to draw out the Iron Mother. The other two warlords wait behind closed roads.</p>
               <h3>WAR CAMP</h3>
