@@ -6,12 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Killing The Pulpit now makes you Champion of the Pit: a short story introduces Marshal Vey and the Warlands, and the title screen remembers (#183).
+
 ## [1.13.1] - 2026-12-29
 
 ### Added
 
 - A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
-- Killing The Pulpit now makes you Champion of the Pit: a short story introduces Marshal Vey and the Warlands, and the title screen remembers (#183).
 
 ### Changed
 
