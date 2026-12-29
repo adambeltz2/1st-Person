@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
-import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
@@ -356,10 +356,24 @@ check('a discount lowers every price', marketStock(3, 0.3).every((item, i) => it
 
 check('two of a set activate it', activeSets({ a: { set: 'ash' }, b: { set: 'ash' }, c: { set: 'bone' } }).join() === 'ash');
 check('one piece is not a set', activeSets({ a: { set: 'choir' }, b: null }).length === 0);
+check('three pieces of a two-piece set still activate it once', activeSets({ a: { set: 'ash' }, b: { set: 'ash' }, c: { set: 'ash' } }).join() === 'ash');
+check('the Aegis set needs all four pieces', activeSets({ a: { set: 'aegis' }, b: { set: 'aegis' }, c: { set: 'aegis' } }).length === 0 && activeSets({ a: { set: 'aegis' }, b: { set: 'aegis' }, c: { set: 'aegis' }, d: { set: 'aegis' } }).join() === 'aegis');
+const oldSetStats = new Set(['ash', 'bone', 'choir'].flatMap((k) => Object.keys(GEAR_SETS[k].stats)));
+check('the new two-piece sets use new stats', ['gale', 'lodestone', 'toll'].every((k) => Object.keys(GEAR_SETS[k].stats).some((s) => !oldSetStats.has(s))));
+check('every set has a name, known stats and a piece count', Object.keys(GEAR_SETS).length === 7 && Object.keys(GEAR_SETS).every((k) => !!GEAR_SETS[k].name && setPiecesNeeded(k) >= 2 && setPiecesNeeded(k) <= GEAR_ORDER.length && Object.keys(GEAR_SETS[k].stats).every((s) => s in GEAR_STAT_INFO) && setText(k).includes(`(${setPiecesNeeded(k)})`)));
+check('only Aegis needs four pieces', Object.keys(GEAR_SETS).every((k) => setPiecesNeeded(k) === (k === 'aegis' ? 4 : 2)));
 for (let i = 0; i < 60; i++) {
   const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
 }
+const slotSets = Object.fromEntries(GEAR_ORDER.map((slot) => [slot, new Set()]));
+for (let i = 0; i < 1600; i++) {
+  const slot = GEAR_ORDER[i % GEAR_ORDER.length];
+  const g = generateGear({ slot, level: 4, rarity: 'rare' });
+  if (g.set) slotSets[slot].add(g.set);
+}
+check('every slot can roll every set', GEAR_ORDER.every((slot) => Object.keys(GEAR_SETS).every((k) => slotSets[slot].has(k))), JSON.stringify(Object.fromEntries(Object.entries(slotSets).map(([s, v]) => [s, v.size]))));
+check('legendary and common gear never join a set', generateGear({ rarity: 'common', forceLegendary: false }).set === null && [0, 1, 2, 3].every(() => generateGear({ rarity: 'legendary', forceLegendary: true }).set === null));
 
 const prep = generateLayout({ depth: 3, seed: 1, prep: true });
 const prepRoom = prep.rooms[0];

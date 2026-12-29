@@ -8,7 +8,7 @@ A stall waits in the prep room after every cleared floor. Each item sells once p
 
 ## Gear sets and the gear bag
 
-Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload. Legendary and common gear have no set. The bag holds four spares, and spares can be worn only when no enemy is awake; practice targets in the prep room do not count.
+Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload, Gale +10% sprint and +3% move speed, Lodestone +50% pickup reach, Toll +25% credits and +1 luck. The Aegis set needs all four pieces worn and gives +25 health, +25 shield, +4s clock and +10% reload. A set bonus is never counted twice, even with three or four pieces of a two-piece set. Legendary and common gear have no set. Every slot can roll any set. The bag holds four spares, and spares can be worn only when no enemy is awake; practice targets in the prep room do not count.
 
 ## Choir Cantor
 

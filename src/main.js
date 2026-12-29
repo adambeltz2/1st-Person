@@ -1905,7 +1905,7 @@ function renderInventory() {
     els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
   }
   const sets = activeSets(player.gear);
-  els.invSets.textContent = sets.length ? `ACTIVE: ${sets.map(setText).join(' · ')}` : 'Wear two pieces from one set for a bonus.';
+  els.invSets.textContent = sets.length ? `ACTIVE: ${sets.map(setText).join(' · ')}` : 'Wear two pieces from one set for a bonus, or four for Aegis.';
   const locked = inCombat();
   els.invBag.innerHTML = player.bag.map((g, i) => {
     const refund = salvageRefund(g);
