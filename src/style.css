@@ -2230,6 +2230,34 @@ body.no-grain .fx-grain {
   margin-bottom: 12px;
 }
 
+/* One-time hint in the pause card when frames stay slow in play. */
+.lowq-hint {
+  margin-bottom: 14px;
+  padding: 12px 12px 14px;
+  border: 1px solid rgba(255, 196, 92, 0.5);
+  border-radius: 8px;
+  background: rgba(255, 196, 92, 0.08);
+}
+.lowq-hint .overlay-kicker { margin-bottom: 4px; }
+.lowq-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: calc(26px * var(--text-scale, 1));
+  line-height: 1;
+  letter-spacing: 0.03em;
+  color: #ffd27a;
+}
+.lowq-text {
+  margin: 0 0 10px;
+  font-size: calc(12.5px * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: 1.45;
+  color: #e9dcc9;
+}
+.lowq-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lowq-actions .btn { flex: 1 1 auto; }
+
 .pause-stats {
   display: flex;
   gap: 14px;

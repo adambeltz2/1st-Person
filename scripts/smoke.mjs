@@ -7,7 +7,7 @@
 // Set CHROME_BIN if Chrome or Chromium is not found on its own.
 import { launch } from './smoke/harness.mjs';
 
-const AREAS = ['start', 'combat', 'floors', 'controls', 'keyboard', 'loot', 'endings', 'reload', 'bosses', 'war', 'practice', 'resume', 'crash', 'build'];
+const AREAS = ['start', 'combat', 'floors', 'controls', 'keyboard', 'hint', 'loot', 'endings', 'reload', 'bosses', 'war', 'practice', 'resume', 'crash', 'build'];
 
 const wanted = process.argv.slice(2);
 const unknown = wanted.filter((n) => !AREAS.includes(n));

@@ -17,6 +17,7 @@ import { createChampion } from './champion.js';
 import { createWar, MISSIONS, mothersFlats } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
+import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
@@ -81,6 +82,7 @@ const els = {
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
+  lowqHint: $('lowq-hint'), btnLowqOn: $('btn-lowq-on'), btnLowqLater: $('btn-lowq-later'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
@@ -233,6 +235,7 @@ audio.setMusicLevel(settings.music);
 const state = {
   mode: 'menu', // menu | playing | paused | inventory | market | bench | dead | sealed | victory | warmap
   war: null, // { mission, cleared, failed } while in the war camp or on a mission
+  slowHint: false, // the low-quality hint is on the pause screen
   time: 0,
   locked: false,
   pointerFallback: false,
@@ -1817,6 +1820,7 @@ function releaseControls() {
 }
 
 function openPause() {
+  if (!state.slowHint) els.lowqHint.classList.add('hidden');
   els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
   els.btnPauseRestart.classList.toggle('hidden', !!state.war && !state.war.mission);
   els.btnPauseQuit.textContent = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
@@ -1848,8 +1852,36 @@ function openPause() {
   audio.ui();
 }
 
+// Slow frames in play: offer the low-quality preset once, paused so the buttons can
+// be clicked. It never turns the preset on by itself.
+function offerLowQuality() {
+  if (state.mode !== 'playing' || state.slowHint || !shouldSuggestLowQuality(settings)) return;
+  state.slowHint = true;
+  els.lowqHint.classList.remove('hidden');
+  openPause(); // releases the mouse and puts focus on Turn on (the first primary button)
+}
+
+function finishSlowHint(turnOn) {
+  if (!state.slowHint) return;
+  state.slowHint = false;
+  els.lowqHint.classList.add('hidden');
+  settings.lowQualitySuggested = true;
+  if (turnOn) settings.lowQuality = true;
+  saveSettings();
+  syncSettingsUI(false);
+  audio.ui();
+  resumeGame();
+}
+
 function resumeGame() {
   if (state.mode !== 'paused') return;
+  // Leaving the hint with Esc or Backspace counts as "not now".
+  if (state.slowHint) {
+    state.slowHint = false;
+    els.lowqHint.classList.add('hidden');
+    settings.lowQualitySuggested = true;
+    saveSettings();
+  }
   keyCapture = null;
   els.pause.classList.add('hidden');
   state.mode = 'playing';
@@ -2915,6 +2947,9 @@ function startGame(opts = {}) {
   els.warmap.classList.add('hidden');
   state.war = opts.war ? { mission: null, cleared: false, failed: '' } : null;
   state.practice = opts.practice || null;
+  state.slowHint = false;
+  els.lowqHint.classList.add('hidden');
+  slowFrames.reset();
   els.practicePanel.classList.add('hidden');
   resetRun();
   if (saved) resume.restore(saved);
@@ -2927,6 +2962,9 @@ function startGame(opts = {}) {
 function restartRun() {
   if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
   keyCapture = null;
+  state.slowHint = false;
+  els.lowqHint.classList.add('hidden');
+  slowFrames.reset();
   if (state.war) { war.abandon(); return; }
   if (state.practice) { startGame({ practice: state.practice }); return; }
   commitRunRecord(true);
@@ -2950,6 +2988,9 @@ function quitToTitle() {
   commitRunRecord(true);
   state.war = null;
   state.practice = null;
+  state.slowHint = false;
+  els.lowqHint.classList.add('hidden');
+  slowFrames.reset();
   state.mode = 'menu';
   els.warmap.classList.add('hidden');
   els.pause.classList.add('hidden');
@@ -3120,15 +3161,18 @@ let lastTime = performance.now();
 let sceneTime = 0; // drives ambient animation, which keeps moving behind menus
 let perfFrames = 0;
 let perfTime = 0;
+const slowFrames = createSlowHint();
 // Dynamic resolution: if frames run slow for a moment, render fewer pixels so weaker GPUs stay playable.
 function adaptResolution(raw) {
-  if (raw > 0.5) return; // Ignore stalls after a hidden tab or a breakpoint.
+  if (raw > 0.5) { slowFrames.reset(); return; } // Ignore stalls after a hidden tab or a breakpoint.
   perfFrames++;
   perfTime += raw;
   if (perfFrames < 16) return;
   const avg = perfTime / perfFrames;
+  const block = perfTime;
   perfFrames = 0;
   perfTime = 0;
+  if (slowFrames.add(block, avg, state.mode === 'playing')) offerLowQuality();
   const cap = maxPixelRatio();
   let next = Math.min(pixelRatio, cap);
   if (avg > 0.034 && pixelRatio > 0.62) next = Math.max(0.62, pixelRatio - 0.18);
@@ -3240,6 +3284,8 @@ function registerEvents() {
   els.btnPauseCodex.addEventListener('click', () => { openCodex(); });
   els.btnCodexClose.addEventListener('click', () => { closeCodex(); });
   els.btnResume.addEventListener('click', () => { resumeGame(); });
+  els.btnLowqOn.addEventListener('click', () => { finishSlowHint(true); });
+  els.btnLowqLater.addEventListener('click', () => { finishSlowHint(false); });
   els.btnPauseInventory.addEventListener('click', () => { openInventory('manage'); });
   els.btnPauseRestart.addEventListener('click', () => { restartRun(); });
   els.btnPauseQuit.addEventListener('click', () => { quitToTitle(); });
@@ -3503,7 +3549,7 @@ if (import.meta.env.DEV) window.__game = {
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
-  restartRun, quitToTitle, openPause, resumeGame, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
+  restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.
   reloadMotion(type, calm = false) {
     const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });

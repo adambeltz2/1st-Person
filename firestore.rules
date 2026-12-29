@@ -65,7 +65,7 @@ service cloud.firestore {
           && s.keys().hasOnly([
             'volume', 'music', 'ambience', 'effects', 'sensitivity', 'fov',
             'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality',
-            'deadzone', 'controllerAim', 'vibration', 'toggleAim', 'toggleSprint', 'textSize', 'tutorialDone', 'bindings'
+            'deadzone', 'controllerAim', 'vibration', 'toggleAim', 'toggleSprint', 'textSize', 'tutorialDone', 'lowQualitySuggested', 'bindings'
           ])
           && amount(s.volume, 0, 1)
           && amount(s.music, 0, 1)
@@ -78,6 +78,7 @@ service cloud.firestore {
           && s.muted is bool && s.invertY is bool
           && s.reduceShake is bool && s.reduceFlash is bool
           && s.grain is bool && s.lowQuality is bool && s.vibration is bool
+          && s.lowQualitySuggested is bool
           && s.toggleAim is bool && s.toggleSprint is bool
           && wholeNumber(s.textSize, 0, 2)
           && s.tutorialDone is bool
