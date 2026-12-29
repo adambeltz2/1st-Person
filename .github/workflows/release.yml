@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check dependencies for known security problems
+        run: npm audit --audit-level=high
+
       - name: Run headless checks
         run: npm run check
 

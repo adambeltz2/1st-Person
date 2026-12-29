@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - Every menu now works with the keyboard alone, including the war map: Tab and Shift+Tab move the focus ring, Enter or Space press the focused control, arrow keys change a focused slider, and Esc or Backspace go back or close. Focus stays inside the open screen and returns to the button behind it (#162).
+- CI now runs `npm audit` on pull requests, pushes to `main` and release builds. Known high or critical problems in dependencies fail the check, and low or moderate ones are listed in the log (#167).
 
 ## [1.21.0] - 2026-12-29
 

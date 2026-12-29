@@ -30,7 +30,7 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
   - `chore/<short-name>` for tooling and release chores
 - Keep pull requests small and about one thing. Big features can land in steps.
 - Commit messages use a simple prefix: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`. A short body explains why when it is not obvious.
-- Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check`, `npm run build` and `npm run smoke`).
+- Every PR goes through the template in `.github/PULL_REQUEST_TEMPLATE.md` and needs green CI (`npm run check`, `npm run build`, `npm audit --audit-level=high` and `npm run smoke`).
 - Link the issue or milestone the PR belongs to. Ask for a review when the PR is ready.
 - Keep `CHANGELOG.md` current under `## [Unreleased]` while you work. The release PR moves those lines under the version number.
 - **One release owner.** Only the release owner opens release PRs and tags versions. The release owner is **Freebuff**. The repository owner can change this by editing this line.
@@ -50,10 +50,13 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 ## Checks before you open a PR
 
 ```bash
-npm run check   # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
-npm run build   # production build
-npm run smoke   # headless Chrome: scripted play on the dev server and the built game (set CHROME_BIN if it is not found)
+npm run check                  # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
+npm audit --audit-level=high   # known high or critical dependency problems fail; low and moderate are listed
+npm run build                  # production build
+npm run smoke                  # headless Chrome: scripted play on the dev server and the built game (set CHROME_BIN if it is not found)
 ```
+
+If `npm audit` reports a high or critical problem, update the dependency in the same PR and run `npm install` so the lockfile changes with it. Low and moderate findings are printed in the log and do not fail CI; fix them in the same way when a safe update exists. Never hide a finding with `--ignore` flags or a lower audit level.
 
 The smoke test is split by area in `scripts/smoke/`. Run only the areas you are working on, for example `npm run smoke -- loot bosses`; CI runs them all.
 
