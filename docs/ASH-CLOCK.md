@@ -17,7 +17,7 @@ Depths 5 and 10 fight the plain Bell Tyrant and Pulpit. From depth 15 the floor 
 | Variant | Rule | Clock limit |
 | --- | --- | --- |
 | Quick | 30% faster, attacks 35% more often, 15% less health | x1.0 |
-| Caller | Two Ash Stalkers at 66% and at 33% health | x1.2 |
+| Caller | Two Flayed Runners at 66% and at 33% health | x1.2 |
 | Warded | A ward worth 35% of its health; Shock removes it twice as fast | x1.2 |
 
 ## Sound cues
@@ -76,7 +76,7 @@ Example limits from real layouts (verified by `npm run check` and the test seeds
 | Arena, depth 4 (seed 2) | 14 enemies, 3 waves | 1:13 |
 | Champion, depth 5 (seed 12) | Champion + 6 adds | 1:18 |
 | Arena, depth 8 (seed 6) | 22 enemies, 3 waves | 1:53 |
-| Champion, depth 10 (seed 1) | Herald + 8 adds | 2:08 |
+| Champion, depth 10 (seed 1) | The Pulpit + 8 adds | 2:08 |
 
 Across 750 generated floors (depths 1–30, 25 seeds each), limits range from 46 s to 328 s (the depth-30 champion).
 
@@ -153,7 +153,7 @@ All worn stats are summed by `refreshGearMods()` into `player.gearMods` (`shield
 | Depth 1 entry | One common plating and one common boots, 3.2 m ahead in the entry room |
 | Normal enemy (stalker, choirman) | 13% chance, common or better, item level = loot level |
 | Bone Husk | 50% chance, uncommon or better, +1 luck |
-| Herald of Ash | Always one piece, rare or better, +4 luck, item level +1 |
+| Champion (Bell Tyrant or The Pulpit) | Always one gear piece, rare or better, +4 luck, item level +1 (plus two guns) |
 | Time cache (STEADY / SWIFT clear) | Always one piece, see the grades table |
 
 - Gear sits on the ground with a colored beam like guns. Walk within reach and press `E` (prompt shows `WEAR` or `SWAP` plus up to three stat lines).
@@ -199,12 +199,12 @@ First tuning knobs if real play shows problems:
 - **Too much time carried:** lower `CLOCK_CARRY_CAP` or change `clockCarry` from half to a third.
 - **Gear drops too rare / too common:** change the 13% and 50% chances in `spawnDrops`.
 
-## Verification status (as of 1.4.3)
+## Verification status (as of 1.13.1)
 
 Checked by automation:
 
 - `npm run check`: 750 generated floors (kinds, boss schedule, determinism, limit bounds, formula match), grade and carry boundaries, 80 gear pieces across all slots/rarities/levels, legendary fields, 3,000 natural gear rolls for legendary reachability. It also covers later additions: champion variants, seed parsing and the Daily Pit seed, market stock, settings limits, gamepad mapping, cloud save merging and account ownership, static mesh merging, prep-room layout, damage-over-time refresh, ground-soot material flags and the semi-automatic click buffer.
-- Browser runs on the dev server (debug helpers): the 1.1.0 smoke run (depth 1 starter gear pickup via `E`, HUD clock, Field Arsenal worn gear cards, clear grades and carry text, carried time applied on the next floor, Gate Sealed flow and Try Again, arena clear through the normal wave loop with a rare time cache on walkable floor, legendary gear effects: Warden shield, Hare +0.6 s per kill, Windstep stack, Quickdraw stats). Later browser checks covered: the Field Manual with keyboard and controller, mouse-capture retry, one gun per wheel gesture, one count per legendary piece, leftover enemies falling with the Herald, the click buffer, sound pausing in a hidden tab, soot off for guns, loot and enemies, and guest records staying local. No page errors.
+- Browser runs on the dev server (debug helpers): the 1.1.0 smoke run (depth 1 starter gear pickup via `E`, HUD clock, Field Arsenal worn gear cards, clear grades and carry text, carried time applied on the next floor, Gate Sealed flow and Try Again, arena clear through the normal wave loop with a rare time cache on walkable floor, legendary gear effects: Warden shield, Hare +0.6 s per kill, Windstep stack, Quickdraw stats). Later browser checks covered: the Field Manual with keyboard and controller, mouse-capture retry, one gun per wheel gesture, one count per legendary piece, leftover enemies falling with the champion, the click buffer, sound pausing in a hidden tab, soot off for guns, loot and enemies, and guest records staying local. The echo checks cover leaving an echo with the best gun when a run ends, and waking and beating the echo to get the gun back once. `npm run check` checks that echo stats grow with depth and with the gun's rarity. No page errors.
 
 Not yet checked:
 
