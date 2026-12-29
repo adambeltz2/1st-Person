@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { softBox, toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
 import { saltTexture, crag, rockMaterials } from './saltflats.js';
+import { mergeStatic } from './merge.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -1071,6 +1072,20 @@ function makePortalTexture() {
 // ---------------------------------------------------------------------------
 // Geometry builder: turns a layout into meshes, colliders and animated bits
 // ---------------------------------------------------------------------------
+const BLOCK = CELL * 4;
+
+function batchStill(group, moving) {
+  const blocks = new Map();
+  for (const child of [...group.children]) {
+    if (moving.has(child) || child.isLight || child.isSprite) continue;
+    const key = `${Math.floor(child.position.x / BLOCK)},${Math.floor(child.position.z / BLOCK)}`;
+    if (!blocks.has(key)) blocks.set(key, new THREE.Group());
+    blocks.get(key).add(child);
+  }
+  for (const block of blocks.values()) group.add(block);
+  mergeStatic(group, new Set(blocks.values()));
+}
+
 export function buildDungeon(layout, renderer) {
   const glowTex = makeGlowTexture();
   const flameTex = makeFlameTexture();
@@ -1518,6 +1533,10 @@ export function buildDungeon(layout, renderer) {
     portalRingMat.color.copy(portalColors.closed).lerp(new THREE.Color(0xffa13a), ease);
     portalLight.intensity = ease * 78 * (0.86 + 0.14 * pulse);
   }
+
+  // Draw calls: everything that never moves is merged, block by block, so what is
+  // behind the player is still skipped. Shots go on testing the original shapes.
+  batchStill(group, new Set([floorMesh, portal, padRing, padRing2, ...(arenaRings ? Object.values(arenaRings) : []), ...explosives.map((b) => b.group)]));
 
   return {
     group, hitMeshes, colliderGroups, flames, portalLight, explosives,
