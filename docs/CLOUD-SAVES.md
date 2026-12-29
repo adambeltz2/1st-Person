@@ -11,8 +11,8 @@ One Firestore document per player: `players/{uid}`.
 | `record.bestWave` | Deepest depth reached. |
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
-| `settings.volume`, `settings.muted` | Sound settings. |
-| `settings` also holds | `ambience`, `effects`, `sensitivity`, `fov`, `deadzone`, `controllerAim`, `invertY`, `reduceShake`, `reduceFlash`, `vibration`. |
+| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `tutorialDone` and `bindings`. |
+| `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 
@@ -54,60 +54,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 5. **Firestore Database:** create a database (production mode).
 6. **Firestore → Rules:** paste the contents of [`firestore.rules`](../firestore.rules) and publish.
 
-   ```
-   rules_version = '2';
-   service cloud.firestore {
-     match /databases/{database}/documents {
-       match /players/{uid} {
-         function isOwner() { return request.auth != null && request.auth.uid == uid; }
-         function wholeNumber(v, lo, hi) { return v is int && v >= lo && v <= hi; }
-         function amount(v, lo, hi) { return (v is int || v is float) && v >= lo && v <= hi; }
-         function validRecord(r) {
-           return r is map
-             && r.keys().hasOnly(['bestWave', 'totalKills', 'legendaries'])
-             && wholeNumber(r.bestWave, 0, 9999)
-             && wholeNumber(r.totalKills, 0, 1000000000)
-             && wholeNumber(r.legendaries, 0, 1000000000);
-         }
-         function validDaily(d) {
-           return d == null || (
-             d is map
-             && d.keys().hasOnly(['date', 'depth', 'kills'])
-             && d.date is string
-             && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-             && wholeNumber(d.depth, 0, 9999)
-             && wholeNumber(d.kills, 0, 1000000000)
-           );
-         }
-         function validSettings(s) {
-           return s is map
-             && s.keys().hasOnly(['volume', 'ambience', 'effects', 'sensitivity', 'fov',
-               'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality',
-               'deadzone', 'controllerAim', 'vibration'])
-             && amount(s.volume, 0, 1) && amount(s.ambience, 0, 1) && amount(s.effects, 0, 1)
-             && amount(s.sensitivity, 0.2, 3) && amount(s.fov, 65, 100)
-             && amount(s.deadzone, 0.05, 0.35) && amount(s.controllerAim, 0.5, 2)
-             && s.muted is bool && s.invertY is bool
-             && s.reduceShake is bool && s.reduceFlash is bool
-             && s.grain is bool && s.lowQuality is bool && s.vibration is bool;
-         }
-         function validSave(d) {
-           return d.keys().hasOnly(['record', 'daily', 'settings', 'updatedAt'])
-             && d.keys().hasAll(['record', 'settings', 'updatedAt'])
-             && validRecord(d.record)
-             && validSettings(d.settings)
-             && (!('daily' in d) || validDaily(d.daily))
-             && amount(d.updatedAt, 0, 9007199254740991);
-         }
-         allow read: if isOwner();
-         allow create, update: if isOwner() && validSave(request.resource.data);
-         allow delete: if false;
-       }
-     }
-   }
-   ```
-
-   `firestore.rules` in the repo is the full, commented copy. It accepts only the save fields the game writes, with type and range checks, and refuses deletes.
+   `firestore.rules` in the repo is the only copy of the rules. It accepts only the save fields the game writes, with type and range checks, and refuses deletes. `npm run check` fails if its settings list drifts from the game.
 
 7. Set these environment variables:
 

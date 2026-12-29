@@ -13,6 +13,7 @@ import { refreshDot } from '../src/status.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
+import { readFileSync } from 'node:fs';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -187,6 +188,10 @@ check('grain starts on and the low-quality preset starts off', freshSettings.gra
 check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
 check('the tutorial starts on and remembers when skipped', freshSettings.tutorialDone === false && normalizeSettings({ tutorialDone: true }).tutorialDone === true);
 check('old settings gain controller defaults', freshSettings.deadzone === 0.18 && freshSettings.controllerAim === 1 && freshSettings.vibration === false);
+check('music starts at 0.6', freshSettings.music === 0.6);
+check('music stays between silence and full', normalizeSettings({ music: 9 }).music === 1 && normalizeSettings({ music: -1 }).music === 0 && normalizeSettings({ music: 0.35 }).music === 0.35);
+const musicAt = (music, updatedAt) => ({ record: { bestWave: 1 }, settings: { volume: 0.5, muted: false, music }, updatedAt });
+check('newer music volume wins and older music stays local', mergeSave(musicAt(0.1, 1), musicAt(0.9, 5)).settings.music === 0.9 && mergeSave(musicAt(0.1, 9), musicAt(0.9, 5)).settings.music === 0.1 && mergeSave(musicAt(0.4, 1), null).settings.music === 0.4);
 const controllerHigh = normalizeSettings({ deadzone: 9, controllerAim: 9, vibration: true });
 const controllerLow = normalizeSettings({ deadzone: -1, controllerAim: 0, vibration: 0 });
 check('controller settings stay in range', controllerHigh.deadzone === 0.35 && controllerHigh.controllerAim === 2 && controllerHigh.vibration === true && controllerLow.deadzone === 0.05 && controllerLow.controllerAim === 0.5 && controllerLow.vibration === false);
@@ -209,6 +214,22 @@ check('held keys follow the chosen keys', isActionDown({ ShiftRight: true }, DEF
 check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W A S D' && bindingHint(DEFAULT_BINDINGS, 'pause') === 'P / ESC' && bindingHint(DEFAULT_BINDINGS, 'pause-key') === 'P' && bindingHint({ ...DEFAULT_BINDINGS, interact: 'KeyF' }, 'interact') === 'F' && actionKeyLabel(swapKeys, 'back') === 'W');
 const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
 check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
+
+// --- Settings stay in step across the game, rules and docs -------------------
+const rulesText = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const cloudDoc = readFileSync(new URL('../docs/CLOUD-SAVES.md', import.meta.url), 'utf8');
+const settingsKeys = Object.keys(normalizeSettings({})).sort();
+const settingsBlock = rulesText.match(/function validSettings\(s\) \{([\s\S]*?)\n      \}/);
+const rulesKeys = settingsBlock ? [...settingsBlock[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+check('cloud rules allow every settings key the game saves', rulesKeys.join() === settingsKeys.join(), rulesKeys.join() || 'no validSettings block');
+const bindingsBlock = rulesText.match(/function validBindings\(b\) \{([\s\S]*?)\n      \}/);
+const bindingIds = BINDABLE_ACTIONS.map((a) => a.id).sort();
+const ruleBindingIds = bindingsBlock ? [...bindingsBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+const ruleBindingChecks = bindingsBlock ? [...bindingsBlock[1].matchAll(/b\.get\('([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
+check('cloud rules allow each bindable action with a key code', ruleBindingIds.join() === bindingIds.join() && ruleBindingChecks.join() === bindingIds.join(), `${ruleBindingIds.join()} / ${ruleBindingChecks.join()}`);
+const docSettingsRow = cloudDoc.split('\n').find((line) => line.startsWith('| `settings` |')) || '';
+check('cloud docs list every settings key', settingsKeys.every((k) => docSettingsRow.includes('`' + k + '`')), docSettingsRow);
+check('cloud docs describe the saved key bindings', cloudDoc.includes('| `settings.bindings` |'));
 
 // --- First-run tutorial -----------------------------------------------------
 const tip = (id) => TUTORIAL_STEPS.find((s) => s.id === id);

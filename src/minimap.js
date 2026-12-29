@@ -10,6 +10,18 @@ export function createMinimap({
   // ---------------------------------------------------------------------------
   let mapAccum = 0;
 
+  // Canvas pixel for a world point; the browser smoke test uses it to sample marks.
+  function mapPoint(wx, wz) {
+    const canvas = els.minimap;
+    const W = canvas.width, H = canvas.height;
+    const pad = 8;
+    const s = Math.min((W - pad * 2) / GRID, (H - pad * 2) / GRID);
+    return {
+      x: (W - GRID * s) / 2 + ((wx - ORIGIN) / CELL) * s,
+      y: (H - GRID * s) / 2 + ((wz - ORIGIN) / CELL) * s,
+    };
+  }
+
   function drawMinimap(dt) {
     const canvas = els.minimap;
     const layout = state.layout;
@@ -135,5 +147,5 @@ export function createMinimap({
     ctx.stroke();
   }
 
-  return { drawMinimap };
+  return { drawMinimap, mapPoint };
 }
