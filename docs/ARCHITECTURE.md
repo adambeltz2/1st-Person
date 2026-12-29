@@ -21,6 +21,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/input.js` | Keyboard, mouse, controller, pointer lock and menu focus. |
 | `src/resume.js` | Saves the run at each floor and in the prep room, and continues it after a reload. Not for the Daily Pit, and not synced to the cloud. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
+| `src/runner.js` | The Flayed Runner model. |
 | `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |

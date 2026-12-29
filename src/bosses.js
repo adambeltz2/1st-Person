@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const UP = new THREE.Vector3(0, 1, 0);
 
 // Shapes both bosses share.
-function shapes(k) {
+export function shapes(k) {
   // A tapered limb from a to b, thickest a third of the way down, like a muscle.
   const limb = (parent, a, b, r0, r1, mat) => {
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);

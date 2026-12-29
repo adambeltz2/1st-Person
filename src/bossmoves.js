@@ -1,7 +1,7 @@
 // How the two champions fight. main.js calls `update` for a boss each frame and moves it
 // by what comes back; `setup`, `hurtPreacher` and `drawBar` cover the rest of their state.
 //   Bell Tyrant: slam, fan of fire, a bell sweep you jump over, and a toll that rings at
-//   set health marks, calling Stalkers and sending out a low ring of fire.
+//   set health marks, calling Flayed Runners and sending out a low ring of fire.
 //   The Pulpit: the giant slams and charges (a wall or pillar stalls it); the preacher
 //   on top fires the fan and has his own health. Killing him sends the giant berserk.
 import * as THREE from 'three';

@@ -5,10 +5,11 @@ import {
 } from './render.js';
 import { mergeStatic } from './merge.js';
 import { buildTyrant, buildPulpit } from './bosses.js';
+import { buildRunner } from './runner.js';
 
 export const ENEMY_INFO = {
   stalker: {
-    label: 'Ash Stalker', hp: 58, speed: 5.0, damage: 12, radius: 0.55, height: 2.1,
+    label: 'Flayed Runner', hp: 58, speed: 5.0, damage: 12, radius: 0.55, height: 2.1,
     xp: 15, credits: [7, 16], lootChance: 0.24, lootLuck: 0, scale: 1.0,
   },
   choirman: {
@@ -137,141 +138,7 @@ function buildModel(kind) {
   };
 
   if (kind === 'stalker') {
-    // ------------------------------------------------------------------
-    // Ash Stalker: lean hooded duelist. Tapered limbs, wrapped leather,
-    // split crimson coat tails, bone mask and paired curved sabres.
-    // ------------------------------------------------------------------
-    const pants = toon(0x312a3c);
-    const wrap = toon(0x7c4038);
-    const wrapLight = toon(0x9c584a);
-    const clothMain = toon(0x8c222d);
-    const clothDark = toon(0x5b161f);
-    const armor = toon(0x573a31);
-    const armorLight = toon(0x765044);
-    const bone = toon(0xdccaa9);
-    const bladeMat = toon(0xd8d0c2);
-    const dark = toon(0x1d1922);
-    const brass = toon(0xb17b39);
-    const hoodUp = cloth(0x8c222d);
-    const capeUp = cloth(0x5b161f);
-    const eyeMat = ember(0xff9a3d);
-
-    for (const side of [-1, 1]) {
-      const leg = pivot(group, side * 0.16, 1.08, 0);
-      LATHE(leg, [[0.072, -0.5], [0.1, -0.43], [0.113, -0.28], [0.118, -0.1], [0.094, -0.035]], pants, [0, 0, 0], { scale: [1, 1, 0.95], ink: 1.065 });
-      TOR(leg, 0.108, 0.024, armor, [0, -0.33, 0], { rot: [Math.PI / 2, 0, 0], ink: 1.08 });
-      SPH(leg, 0.093, armorLight, [0, -0.52, 0.04], { scale: [0.95, 0.98, 1.02] });
-      CONE(leg, 0.06, 0.14, bone, [0, -0.52, 0.11], { rot: [1.15, 0, 0], seg: 8, ink: 1.09 });
-      LATHE(leg, [[0.06, -0.92], [0.082, -0.87], [0.101, -0.72], [0.092, -0.58], [0.08, -0.52]], wrap, [0, 0, 0], { scale: [1, 1, 0.94], ink: 1.06 });
-      for (const [y, r] of [[-0.62, 0.091], [-0.7, 0.094], [-0.79, 0.096], [-0.87, 0.086]]) {
-        TOR(leg, r, 0.017, wrapLight, [0, y, 0], { rot: [Math.PI / 2, 0, 0], ink: 1.1 });
-      }
-      RB(leg, 0.175, 0.12, 0.31, 0.055, dark, [0, -0.97, 0.07], { ink: 1.06 });
-      SPH(leg, 0.085, dark, [0, -0.975, 0.225], { scale: [1.0, 0.78, 1.15], ink: 1.06 });
-      RB(leg, 0.19, 0.045, 0.35, 0.02, toon(0x141118), [0, -1.045, 0.075], { ink: 1.055, castShadow: false });
-      RB(leg, 0.13, 0.045, 0.08, 0.02, wrapLight, [0, -0.93, 0.14], { ink: 1.09 });
-      parts[side < 0 ? 'legL' : 'legR'] = leg;
-    }
-
-    const body = pivot(group, 0, 1.08, 0);
-    parts.body = body;
-    parts.bodyBaseY = 1.08;
-
-    // Hips, belt and split coat tails.
-    SPH(body, 0.2, pants, [0, 0.02, 0], { scale: [1.12, 0.7, 0.82] });
-    TOR(body, 0.19, 0.042, armor, [0, 0.085, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.05, 0.86, 1], ink: 1.07 });
-    RB(body, 0.085, 0.075, 0.045, 0.02, brass, [0, 0.085, 0.158], { rot: [0, 0, Math.PI / 4], ink: 1.08 });
-    RB(body, 0.115, 0.13, 0.08, 0.035, wrap, [-0.205, -0.005, 0.07], { rot: [0, 0.25, 0.08], ink: 1.06 });
-    RB(body, 0.07, 0.07, 0.025, 0.014, brass, [-0.21, 0.02, 0.114], { rot: [0, 0.25, 0], ink: 1.09 });
-    LATHE(body, [[0.3, -0.62], [0.275, -0.4], [0.235, -0.16], [0.205, 0.06]], capeUp, [0, 0, 0], { thetaStart: Math.PI - 0.9, thetaLength: 1.8, scale: [1, 1, 0.72], segments: 18, ink: 1.04 });
-    for (const [x, y, ry, len] of [[-0.14, -0.4, 0.1, 0.42], [0.02, -0.48, -0.05, 0.5], [0.17, -0.37, -0.12, 0.38]]) {
-      RB(body, 0.13, len, 0.04, 0.025, clothDark, [x, y, -0.205], { rot: [0.13, ry, 0], ink: 1.055 });
-    }
-    // Split front coat tails, open at the centre so the legs stay readable.
-    for (const side of [-1, 1]) {
-      const start = side > 0 ? 0.24 : -1.02;
-      LATHE(body, [[0.268, -0.42], [0.245, -0.24], [0.215, -0.06], [0.195, 0.04]], clothMain, [0, 0, 0], { thetaStart: start, thetaLength: 0.78, scale: [1, 1, 0.78], segments: 12, ink: 1.05 });
-      RING(body, 0.272, 0.262, 0.032, clothDark, [0, -0.41, 0], { thetaStart: start, thetaLength: 0.78, seg: 12, scale: [1, 1, 0.78], ink: 1.065 });
-    }
-
-    // Tapered torso, layered cuirass and sash.
-    LATHE(body, [[0.165, 0.09], [0.16, 0.17], [0.185, 0.3], [0.232, 0.44], [0.252, 0.54], [0.2, 0.62], [0.115, 0.67]], clothDark, [0, 0, 0], { scale: [1, 1, 0.74], ink: false });
-    LATHE(body, [[0.188, 0.27], [0.228, 0.35], [0.265, 0.47], [0.268, 0.56], [0.225, 0.61]], armor, [0, 0, 0], { scale: [1, 1, 0.79], ink: 1.04 });
-    SPH(body, 0.245, armorLight, [0, 0.55, 0.075], { scale: [0.95, 0.46, 0.55], ink: 1.06 });
-    TOR(body, 0.255, 0.034, clothMain, [0, 0.36, 0], { rot: [0.15, 0, 0.62], scale: [1.0, 1.1, 0.8], ink: 1.075, tubularSegments: 22 });
-    TOR(body, 0.225, 0.025, wrap, [0, 0.42, 0], { rot: [0.12, 0, -0.58], scale: [1.0, 1.1, 0.82], ink: 1.08, tubularSegments: 22 });
-    for (const y of [0.34, 0.44, 0.52]) {
-      SPH(body, 0.02, brass, [0.135 - (y - 0.34) * 0.25, y, 0.158 - (y - 0.34) * 0.04], { ink: 1.12, widthSegments: 8, heightSegments: 6 });
-    }
-    // Belt chain.
-    for (let i = 0; i < 4; i++) TOR(body, 0.036, 0.011, brass, [0.205, -0.045 - i * 0.055, 0.045], { rot: [0.15 + i * 0.2, 0.9, 0], scale: [1, 1.25, 1], ink: 1.1, radialSegments: 6, tubularSegments: 10 });
-
-    // Asymmetric pauldrons: heavier on the sword arm.
-    for (const side of [-1, 1]) {
-      const big = side > 0;
-      SPH(body, 0.152, armor, [side * 0.315, 0.615, 0], { scale: [1.1, 0.86, 1.0], ink: 1.05 });
-      SPH(body, big ? 0.128 : 0.11, armorLight, [side * (big ? 0.36 : 0.35), 0.67, 0], { scale: [1.12, 0.62, 1.02], ink: 1.06 });
-      TOR(body, big ? 0.135 : 0.12, 0.028, wrap, [side * (big ? 0.365 : 0.35), 0.6, 0], { rot: [Math.PI / 2, 0, 0], scale: [1.06, 0.96, 1], ink: 1.075 });
-      STUD_ARC(body, big ? 4 : 3, big ? 0.143 : 0.127, brass, 0.665, 0.025, side * (big ? 0.365 : 0.35), { r: 0.02, squashY: 0.5 });
-      CLAW(body, [[side * 0.37, 0.72, 0], [side * 0.46, 0.86, -0.02], [side * 0.52, 0.99, -0.06]], 0.052, bone, { tip: 0.2 });
-      CLAW(body, [[side * 0.32, 0.74, -0.08], [side * 0.34, 0.88, -0.14], [side * 0.32, 1.0, -0.2]], 0.042, bone, { tip: 0.16 });
-      if (big) CLAW(body, [[side * 0.4, 0.69, 0.07], [side * 0.48, 0.8, 0.11], [side * 0.53, 0.9, 0.12]], 0.038, bone, { tip: 0.14 });
-    }
-
-    // Hooded head with a carved bone mask and breather tubes.
-    const head = pivot(body, 0, 0.735, 0.035);
-    parts.head = head;
-    SPH(head, 0.24, hoodUp, [0, 0.06, -0.015], { scale: [1.0, 1.06, 1.03], ink: 1.045 });
-    TOR(head, 0.208, 0.05, clothDark, [0, 0.012, 0.06], { rot: [0.16, 0, 0], scale: [1.04, 1.0, 0.98], ink: 1.065, tubularSegments: 22 });
-    CONE(head, 0.095, 0.34, hoodUp, [0, 0.31, -0.14], { rot: [-1.0, 0, 0], seg: 12, ink: 1.055 });
-    CONE(head, 0.06, 0.24, clothDark, [0, 0.145, -0.24], { rot: [-1.5, 0, 0], seg: 10, ink: 1.065 });
-    // Mask shell and brow.
-    SPH(head, 0.165, bone, [0, 0.036, 0.12], { scale: [0.92, 1.05, 0.64], ink: 1.05 });
-    RB(head, 0.25, 0.048, 0.065, 0.025, dark, [0, 0.135, 0.19], { rot: [-0.18, 0, 0], ink: 1.07 });
-    for (const side of [-1, 1]) {
-      RB(head, 0.1, 0.036, 0.035, 0.016, dark, [side * 0.064, 0.078, 0.203], { rot: [0, 0, side * 0.25], ink: 1.085 });
-      GEM(head, 0.035, eyeMat, [side * 0.064, 0.077, 0.222], { scale: [1.35, 0.58, 0.45], rot: [0, 0, side * 0.25], ink: false });
-      RB(head, 0.075, 0.03, 0.05, 0.014, bone, [side * 0.095, -0.02, 0.165], { rot: [0, 0, side * 0.12], ink: 1.075 });
-      for (let i = 0; i < 3; i++) RB(head, 0.013, 0.058, 0.025, 0.006, dark, [side * (0.06 + i * 0.018), -0.052, 0.198 - i * 0.006], { ink: 1.1 });
-      TUBE(head, [[side * 0.125, 0.0, 0.12], [side * 0.205, -0.045, 0.1], [side * 0.235, -0.16, 0.085], [side * 0.23, -0.3, 0.03], [side * 0.2, -0.4, -0.06]], 0.024, dark, [0, 0, 0], { ink: 1.12, segments: 12 });
-      TOR(head, 0.036, 0.012, brass, [side * 0.2, -0.08, 0.11], { rot: [0.25, side * 0.4, 0], ink: 1.1 });
-    }
-    RB(head, 0.036, 0.115, 0.06, 0.015, bone, [0, 0.025, 0.215], { ink: 1.08 });
-    RB(head, 0.155, 0.068, 0.075, 0.03, dark, [0, -0.092, 0.16], { rot: [0.1, 0, 0], ink: 1.07 });
-    for (let i = 0; i < 3; i++) RB(head, 0.022, 0.075, 0.035, 0.01, bone, [-0.05 + i * 0.05, -0.055, 0.205], { ink: 1.1 });
-
-    // Arms with paired curved sabres.
-    for (const side of [-1, 1]) {
-      const arm = pivot(body, side * 0.315, 0.6, 0);
-      arm.rotation.x = -0.3;
-      arm.rotation.z = side * 0.07;
-      SPH(arm, 0.09, pants, [0, -0.015, 0]);
-      LATHE(arm, [[0.072, -0.27], [0.086, -0.22], [0.09, -0.12], [0.08, -0.035]], pants, [0, 0, 0], { scale: [1, 1, 0.95], ink: 1.065 });
-      SPH(arm, 0.08, wrap, [0, -0.3, 0.025], { scale: [0.98, 0.95, 1.02] });
-      CONE(arm, 0.05, 0.12, armorLight, [0, -0.3, 0.085], { rot: [1.25, 0, 0], seg: 8, ink: 1.09 });
-      LATHE(arm, [[0.058, -0.545], [0.076, -0.49], [0.086, -0.4], [0.074, -0.3]], wrap, [0, 0, 0.02], { scale: [1, 1, 0.95], ink: 1.06 });
-      for (const y of [-0.35, -0.43, -0.5]) TOR(arm, 0.084, 0.016, wrapLight, [0, y, 0.02], { rot: [Math.PI / 2, 0, 0], ink: 1.1 });
-      // Glove and knuckle plate.
-      SPH(arm, 0.08, dark, [0, -0.6, 0.035], { scale: [1.0, 0.9, 1.08] });
-      RB(arm, 0.105, 0.035, 0.075, 0.015, armorLight, [0, -0.575, 0.06], { rot: [0.2, 0, 0], ink: 1.08 });
-      // Grip and fingers around the wrapped hilt.
-      const blades = pivot(arm, 0, -0.62, 0.13);
-      CAP(blades, 0.034, 0.19, dark, [0, 0, 0.03], { rot: [Math.PI / 2, 0, 0], ink: 1.07 });
-      for (let i = 0; i < 3; i++) {
-        TOR(blades, 0.048, 0.017, dark, [0, -0.006, -0.015 + i * 0.045], { arc: 4.7, rot: [0, 0, 0.6], ink: 1.1, radialSegments: 6, tubularSegments: 10 });
-        TOR(blades, 0.039, 0.009, wrapLight, [-0.0, -0.006, -0.0 + i * 0.045], { rot: [Math.PI / 2, 0, 0], ink: 1.12, radialSegments: 6, tubularSegments: 10 });
-      }
-      RB(blades, 0.17, 0.04, 0.06, 0.02, wrap, [0, 0, 0.185], { ink: 1.07 });
-      SPH(blades, 0.052, brass, [0, 0, 0.19], { scale: [1.0, 0.55, 0.8], ink: 1.09 });
-      const len = side < 0 ? 0.86 : 1.03;
-      BLADE(blades, len, 0.125, 0.038, bladeMat, [0, 0, 0.2], { taper: 0.46, ink: 1.06 });
-      BLADE(blades, len * 0.86, 0.036, 0.044, dark, [0, 0, 0.24], { taper: 0.4, ink: 1.12 });
-      BLADE(blades, len * 0.7, 0.09, 0.032, bladeMat, [side * 0.01, 0, 0.2], { rot: [0, side * 0.22, 0], taper: 0.34, ink: 1.075 });
-      CONE(blades, 0.03, 0.11, brass, [0, 0.075, 0.17], { rot: [1.5, 0, 0], seg: 8, ink: 1.1 });
-      parts[side < 0 ? 'armL' : 'armR'] = arm;
-      parts.armBase[side < 0 ? 'L' : 'R'] = -0.3;
-      parts.armZ[side < 0 ? 'L' : 'R'] = side * 0.07;
-    }
+    buildRunner({ toon, ember, RB, CAP, SPH, TOR, LATHE, TUBE, CONE, BLADE, pivot }, group, parts);
   } else if (kind === 'choirman') {
     // ------------------------------------------------------------------
     // Choir Gunner: tall preacher in a long greatcoat. Slouch hat, brass
@@ -867,7 +734,7 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const float = boss ? Math.sin(time * 1.6 + phase) * 0.025 : 0; // heavy breathing
   p.body.position.y = p.bodyBaseY + bob + float;
 
-  let lean = kind === 'bomber' ? 0.14 + move * 0.16 : kind === 'stalker' ? 0.08 + move * 0.14 : kind === 'choirman' ? 0.04 + move * 0.06 : boss ? 0.04 + move * 0.05 : 0.06 + move * 0.08;
+  let lean = kind === 'bomber' ? 0.14 + move * 0.16 : kind === 'stalker' ? 0.2 + move * 0.2 : kind === 'choirman' ? 0.04 + move * 0.06 : boss ? 0.04 + move * 0.05 : 0.06 + move * 0.08;
   const t = opts.attackT;
   let armLTarget = p.armBase.L ?? 0;
   let armRTarget = p.armBase.R ?? 0;
