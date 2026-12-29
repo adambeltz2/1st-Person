@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
-import { generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
@@ -21,6 +21,7 @@ import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
+import { RANKS, rankFor, rankLine, gloryFor } from '../src/glory.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -516,6 +517,14 @@ check('presets save with the run and stay linked to the same gear after Continue
 
 console.log(`floors: ${limits.count} checked — dungeon ${kinds.dungeon}, arena ${kinds.arena}, boss ${kinds.boss}; clocks ${limits.min}s..${limits.max}s`);
 console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots, ${GEAR_LEGENDARIES.length} legendaries, ${legendaryRolls}/3000 natural legendary rolls`);
+check('ranks start at Pit-Born and rise with glory', rankFor(0).name === 'PIT-BORN' && rankFor(299).name === 'PIT-BORN' && rankFor(300).name === 'BLADE' && rankFor(1e6).name === 'WARBRINGER' && !rankFor(1e6).next);
+check('ranks are listed from lowest to highest', RANKS.every((r, i) => !i || r.at > RANKS[i - 1].at));
+check('the rank line says how far the next rank is', rankLine(100) === 'PIT-BORN · 100 GLORY · 200 TO BLADE');
+check('glory pays for the mission, kills and speed', gloryFor('hunt', 10, 'swift') === 190 && gloryFor('mother', 0, 'scraped') === 400 && gloryFor('hold', -3, undefined) === 100);
+const ram = generateWeapon({ relic: 'Mother’s Ram', level: 9 });
+check('asking for a relic gives that gun', ram.name === 'Mother’s Ram' && ram.effect === 'ram' && ram.rarity === 'legendary' && ram.type === 'shotgun');
+const relicNames = new Set(LEGENDARIES.filter((l) => l.relic).map((l) => l.name));
+check('relics never come from a random roll', Array.from({ length: 600 }, (_, i) => generateWeapon({ forceLegendary: true, type: i % 2 ? 'shotgun' : undefined })).every((w) => !relicNames.has(w.name)));
 const device = (pointer, fine, hover) => (q) => (q === '(pointer: coarse)' ? pointer : q === '(any-pointer: fine)' ? fine : hover);
 check('a phone gets the keyboard notice', touchOnlyDevice(device(true, false, false)));
 check('a desktop does not get the keyboard notice', !touchOnlyDevice(device(false, true, true)));

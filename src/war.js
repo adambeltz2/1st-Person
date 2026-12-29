@@ -6,6 +6,7 @@ import { generateWeapon, generateGear } from './loot.js';
 import { ashClockLimit } from './dungeon.js';
 import { boxMesh, toonMaterial } from './render.js';
 import { warMapCanvas } from './warmap.js';
+import { gloryFor, rankFor, rankLine, MISSION_GLORY } from './glory.js';
 
 const KEY = 'dust-and-bone-war-v1';
 const VERSION = 1;
@@ -49,6 +50,7 @@ export function createWar({
   updateHud, releaseControls, requestLock, clearKeys, ensurePadFocus, audio, showBanner, endScreenReady,
 }) {
   let launched = null; // what the war party carried when it rode out
+  let killsAtLaunch = 0;
 
   const read = () => {
     const s = readStorage(KEY, null);
@@ -60,8 +62,9 @@ export function createWar({
     const d = CAMP_DEPTH + 1 + Math.min(5, wins());
     return d % 5 === 0 ? d + 1 : d; // every fifth depth belongs to the Pit's champions
   };
+  const glory = () => read()?.glory || 0;
   const snapshot = () => ({ party: loadout(), credits: state.credits });
-  const save = (extra) => writeStorage(KEY, { version: VERSION, won: won(), ...snapshot(), ...extra });
+  const save = (extra) => writeStorage(KEY, { version: VERSION, won: won(), glory: glory(), ...snapshot(), ...extra });
 
   // A champion rides out better armed than someone falling into the Pit.
   function issueKit() {
@@ -135,8 +138,8 @@ export function createWar({
     const failed = state.war.failed;
     els.warmapLine.textContent = failed === 'time' ? 'The Ash Clock ran out. Vey’s riders pull you back to camp.'
       : failed ? 'You fell. Vey’s riders drag you back to camp.'
-        : `Missions won: ${wins()}. Pick your next one.`;
-    const open = Object.entries(MISSIONS).filter(([, m]) => unlocked(m)).map(([id, m]) => `<button type="button" class="warmap-mission" data-mission="${id}"><b>${m.name}</b><span>${m.brief}</span><em>THE SALT GRAVES · DEPTH ${depth()} · WON ${tally[id] || 0}</em></button>`);
+        : `${rankLine(glory())}. Pick your next mission.`;
+    const open = Object.entries(MISSIONS).filter(([, m]) => unlocked(m)).map(([id, m]) => `<button type="button" class="warmap-mission" data-mission="${id}"><b>${m.name}</b><span>${m.brief}</span><em>THE SALT GRAVES · DEPTH ${depth()} · WON ${tally[id] || 0} · ${MISSION_GLORY[id]}+ GLORY</em></button>`);
     const hidden = unlocked(MISSIONS.mother) ? [] : [['THE IRON MOTHER', 'Win both missions above to draw her out.']];
     const locked = [...hidden, ['TOLL KEEP AND PYRE WOOD', 'These roads are still closed.']]
       .map(([name, why]) => `<button type="button" class="warmap-mission" disabled><b>${name}</b><span>${why}</span><em>COMING LATER</em></button>`);
@@ -182,6 +185,7 @@ export function createWar({
     state.mode = 'playing';
     clearFloorEntities(); // hands back any lent practice ammo first
     launched = snapshot();
+    killsAtLaunch = state.run.kills;
     save();
     state.war.mission = id;
     state.prep = false;
@@ -225,12 +229,16 @@ export function createWar({
 
   const captainStanding = () => state.floorSpawns.some((s) => s.captain) || enemies.some((e) => e.captain && !e.dead);
 
-  // The mission is won. The gate now leads back to camp.
-  function complete() {
+  // The mission is won: bank the glory. The gate now leads back to camp.
+  function complete(grade) {
     const tally = { ...won() };
     tally[state.war.mission] = (tally[state.war.mission] || 0) + 1;
+    const earned = gloryFor(state.war.mission, state.run.kills - killsAtLaunch, grade);
+    const before = glory(), total = before + earned;
     state.war.cleared = true;
-    save({ won: tally });
+    save({ won: tally, glory: total });
+    const rank = rankFor(total).name;
+    return { earned, total, rank, rankedUp: rank !== rankFor(before).name };
   }
 
   // The gate at the end of a won mission.
@@ -275,5 +283,5 @@ export function createWar({
     return `HOLD THE SALT POST · WAVE ${Math.max(1, state.pit.waveIndex + 1)} / ${state.pit.waves}`;
   }
 
-  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, complete, ride, fail, abandon, saveOnLeave, objective, wins, won };
+  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, complete, ride, fail, abandon, saveOnLeave, objective, wins, won, glory };
 }

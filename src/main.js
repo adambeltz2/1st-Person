@@ -689,6 +689,8 @@ function explodeAt(point, damage, radius, primary, w) {
 
 
 
+const RAM_SHOVE = 0.28; // metres for each pellet that lands
+
 function handleOnHit(w, target, dmg, hit, opts = {}) {
   let killedAny = false;
   const el = w.element;
@@ -709,6 +711,13 @@ function handleOnHit(w, target, dmg, hit, opts = {}) {
   }
 
   // Legendary red-text effects.
+  // The Ram shoves what it hits. Bosses and targets do not budge.
+  if (w.effect === 'ram' && !target.dead && !target.dummy && !target.info.boss) {
+    const dx = target.x - player.pos.x, dz = target.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
+    target.x += (dx / d) * RAM_SHOVE;
+    target.z += (dz / d) * RAM_SHOVE;
+    resolveEnemyCircle(target, target.radius);
+  }
   if (w.effect === 'headhunter' && opts.isCrit) applySlow(target, 3.2);
   if (w.name === 'Grave Tide') applySlow(target, 2.8);
   if (w.effect === 'chain') {
@@ -917,6 +926,8 @@ function spawnDrops(enemy) {
     dropWeapon({ forceLegendary: forceLeg, minRarity: forceLeg ? 'common' : 'epic', luck: 5, level: lvl + 1 }, randRange(-1.0, -0.4), randRange(-0.7, 0.7));
     dropWeapon({ minRarity: 'rare', luck: 1.5, level: lvl }, randRange(0.4, 1.0), randRange(-0.7, 0.7));
     dropGear({ minRarity: 'rare', luck: 4, level: lvl + 1 }, randRange(-0.9, 0.9), randRange(0.4, 1.0));
+    // A warlord's relic comes from no other source.
+    if (enemy.kind === 'ironmother') spawnWeaponPickup(generateWeapon({ relic: 'Mother’s Ram', level: lvl + 1 }), px, pz + 2, { arc: true });
     spawnPickup('health', px + randRange(-1.2, 1.2), pz + 1.2);
     spawnPickup('ammo', px + randRange(-1.2, 1.2), pz - 1.0);
   } else if (enemy.kind === 'husk') {
@@ -2628,11 +2639,11 @@ function endFloor() {
   updateVitalsHud();
   updateClockHud();
   if (state.war) {
-    war.complete();
+    const spoils = war.complete(res?.grade);
     saveRecord();
-    setGateNote(true, 'MISSION COMPLETE', 'Take the loot, then walk into the gold gate to ride back to camp.');
+    setGateNote(true, 'MISSION COMPLETE', `+${spoils.earned} glory. Take the loot, then walk into the gold gate to ride back to camp.`);
     const slain = state.war.mission === 'mother';
-    showBanner(slain ? 'THE IRON MOTHER FALLS' : 'MISSION COMPLETE', 'THE GATE LEADS TO CAMP', slain ? 'The salt flats are yours.' : 'Vey will want to hear of this.', 2600, false);
+    showBanner(slain ? 'THE IRON MOTHER FALLS' : 'MISSION COMPLETE', 'THE GATE LEADS TO CAMP', spoils.rankedUp ? `You are now ${spoils.rank}.` : slain ? 'The salt flats are yours.' : 'Vey will want to hear of this.', 2600, false);
     return;
   }
   record.bestWave = Math.max(record.bestWave, cleared);
