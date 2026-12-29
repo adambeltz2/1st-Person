@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Automated checks now cover the music volume setting and the reload animations for all five gun types (#145).
 - A short RELOADING note shows under the crosshair while a reload runs. With the system "reduce motion" setting on, the gun only dips during a reload instead of rolling and spinning (#150).
 - The browser smoke test now covers the prep room salvage bench and the minimap marks for the bench, the Ash Market, chests and gear (#147).
+- The Field Manual now names the colours of the minimap marks (#149).
 
 ### Fixed
 
