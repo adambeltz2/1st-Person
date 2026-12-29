@@ -8,10 +8,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
-- A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
 - Practice targets in the prep room show total damage and damage per second (#179).
 - Pause screen options to toggle sights and sprint instead of holding them (#180).
 - A TEXT SIZE option (small, normal or large) for the HUD and menus (#176).
+
+## [1.13.1] - 2026-12-29
+
+### Added
+
+- A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
+
+### Fixed
+
+- Your echo now scales with its depth and with the rarity of the gun it holds, so the fight stays fair on shallow and endless depths (#178).
+
+### Documentation
+
+- The Field Manual enemy heading now says "THE CHOIR" (#177).
+- The README now lists all source files and no longer claims its screenshots come from version 1.10.0 (#177).
+- `docs/ASH-CLOCK.md` now names the Bell Tyrant, The Pulpit and Flayed Runners, and lists the echo checks (#177).
 
 ## [1.13.0] - 2026-12-29
 

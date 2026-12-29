@@ -18,7 +18,7 @@ Current version: **1.13.0** — see [CHANGELOG.md](CHANGELOG.md).
 | ![The enemy models: Flayed Runner, Choir Gunner, Bone Husk, Powder Penitent, Bell Tyrant and The Pulpit](docs/screenshots/enemies.png) | ![All five gun types with the gloved first-person hands](docs/screenshots/weapons.png) |
 | ![Pause screen with keyboard, mouse and gamepad controls](docs/screenshots/pause.png) | ![Field Manual with controls, enemies, loot and the Ash Clock](docs/screenshots/field-manual.png) |
 
-Screenshots are taken from the dev server at version 1.10.0. They live in `docs/screenshots/`.
+Screenshots are taken from the dev server. They live in `docs/screenshots/`.
 
 ## Quick start
 
@@ -126,8 +126,11 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/effects.js` | Spark and dust particles and shot tracers. |
 | `src/minimap.js` | The corner map. |
 | `src/resume.js` | Saving a run and continuing it later. |
+| `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo, and its scaling. |
 | `src/crash.js` | The message shown when the game breaks. |
 | `src/bosses.js` | The two boss models. |
+| `src/bossmoves.js` | How the two champions fight. |
+| `src/runner.js` | The Flayed Runner model. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Loot on the floor, pickups and the Ash Market stall. |
 | `src/endings.js` | Death and victory screens, run stats and run summary. |
@@ -136,6 +139,9 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
+| `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
+| `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
+| `src/gamepad.js` | Gamepad helper: deadzones, triggers, buttons and touch-only detection. |
 | `src/world.js` | Floor meshes, lights, collision helpers. |
 | `src/viewmodel.js` | First-person weapon models. |
 | `src/render.js` | Shared toon materials and mesh helpers. |

@@ -25,7 +25,7 @@ export const ENEMY_INFO = {
     xp: 22, credits: [12, 26], lootChance: 0.3, lootLuck: 0.5, scale: 1.0,
   },
   shade: {
-    label: 'Your Echo', hp: 240, speed: 3.6, damage: 8, radius: 0.55, height: 2.1,
+    label: 'Your Echo', hp: 180, speed: 3.6, damage: 6, radius: 0.55, height: 2.1,
     xp: 70, credits: [20, 40], lootChance: 0, lootLuck: 0, scale: 1.05,
   },
   tyrant: {
