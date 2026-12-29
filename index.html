@@ -267,11 +267,13 @@
               <output></output>
               <div class="comfort-heading">CONTROLLER</div>
               <label for="set-deadzone">STICK DEADZONE</label>
-              <input id="set-deadzone" type="range" min="5" max="35" />
+              <input id="set-deadzone" type="range" min="5" max="35" aria-describedby="hint-deadzone" />
               <output></output>
+              <p id="hint-deadzone" class="comfort-hint">Raise this if your stick drifts on its own.</p>
               <label for="set-controller-aim">CONTROLLER AIM SPEED</label>
-              <input id="set-controller-aim" type="range" min="50" max="200" />
+              <input id="set-controller-aim" type="range" min="50" max="200" aria-describedby="hint-controller-aim" />
               <output></output>
+              <p id="hint-controller-aim" class="comfort-hint">How fast the right stick turns your aim.</p>
               <span>VIBRATION</span>
               <button id="set-vibration" class="chip-btn" type="button">OFF</button>
               <output></output>
