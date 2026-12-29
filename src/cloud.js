@@ -162,6 +162,14 @@ export function onCloudChange(fn) {
   return () => listeners.delete(fn);
 }
 
+// What to tell the player when a sync fails. A refusal means the database rules in the
+// Firebase console are older than the game: publish firestore.rules again.
+export function syncErrorMessage(err) {
+  return err && err.code === 'permission-denied'
+    ? 'Cloud save was refused: the database rules need updating. Your local save is safe.'
+    : 'Sync failed. Your local save is safe.';
+}
+
 function handleAuthError(err) {
   const code = err && err.code ? String(err.code) : '';
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled') {
@@ -224,7 +232,7 @@ function syncNow(phase = 'saving') {
       }
     } catch (err) {
       pending = true;
-      if (status.user?.uid === uid) setPhase('error', 'Sync failed. Your local save is safe.');
+      if (status.user?.uid === uid) setPhase('error', syncErrorMessage(err));
     }
     inFlight = null;
     if (pending && status.user && (ok || status.user.uid !== uid)) scheduleSync();

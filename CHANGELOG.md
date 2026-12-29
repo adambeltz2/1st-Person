@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The minimap now marks practice targets in the prep room with a pale bullseye, so they stand apart from enemies. The bench and the Ash Market keep their gold square and gold coin (#229).
 - The pause screen has a FULLSCREEN button. Its hint says that F11 does the same in most browsers. The button is hidden when the browser cannot go fullscreen (#235).
 
+### Fixed
+
+- When the cloud refuses a save, the account bar now says the database rules need updating, not just that sync failed. **Owner:** publish `firestore.rules` in the Firebase console; it has changed since it was first published (#52).
+
 ### Changed
 
 - For developers: `src/main.js` is about a third smaller. Weapon handling, the Arsenal and bench screens and the floor flow are now in `src/weapons.js`, `src/inventory.js` and `src/floors.js`. The game plays the same (#143).
