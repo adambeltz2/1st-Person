@@ -1,6 +1,21 @@
 // The war camp: the champion's button, the war map, both missions and failing one.
 export default async function war({ page, until, key, check, gameSeconds, reload, startRun, draw }) {
   check('the war camp is hidden until you are champion', await page(() => document.querySelector('#btn-camp').classList.contains('hidden')));
+
+  // The Field Codex: story pages open from the title and the pause screen, locked until met.
+  await page(() => document.querySelector('#btn-codex').click());
+  const lockedCodex = await page(() => ({
+    open: window.__game.state.codexOpen,
+    menuHidden: document.querySelector('#menu').classList.contains('hidden'),
+    count: document.querySelector('#codex-count').textContent,
+    locked: [...document.querySelectorAll('#codex-pages .codex-page.locked')].map((el) => el.dataset.page).join(),
+    found: document.querySelectorAll('#codex-pages .codex-page.unlocked').length,
+    hint: document.querySelector('#codex-pages .codex-page.locked .codex-hint')?.textContent || '',
+  }));
+  check('the field codex opens from the title with every page locked', lockedCodex.open && lockedCodex.menuHidden && lockedCodex.found === 0 && lockedCodex.count === '0 / 4 PAGES FOUND' && lockedCodex.locked === 'vey,ironmother,titheking,cinder' && /champion/i.test(lockedCodex.hint), JSON.stringify(lockedCodex));
+  await page(() => document.querySelector('#btn-codex-close').click());
+  check('the codex close button returns to the title', await page(() => !window.__game.state.codexOpen && document.querySelector('#codex').classList.contains('hidden') && !document.querySelector('#menu').classList.contains('hidden')));
+
   // A Pit run is waiting to be continued; the war must leave it alone.
   await startRun();
   await page(() => window.__game.beginFloor(2, 5));
@@ -8,6 +23,16 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await reload();
   const pitSave = await page(() => localStorage.getItem('dust-and-bone-run-v1'));
   const best = await page(() => document.querySelector('#menu-best-wave').textContent);
+
+  await page(() => document.querySelector('#btn-codex').click());
+  const veyPage = await page(() => ({
+    count: document.querySelector('#codex-count').textContent,
+    unlocked: [...document.querySelectorAll('#codex-pages .codex-page.unlocked')].map((el) => el.dataset.page).join(),
+    name: document.querySelector('#codex-pages [data-page="vey"] h3')?.textContent || '',
+  }));
+  check('becoming champion unlocks the Marshal Vey page', veyPage.count === '1 / 4 PAGES FOUND' && veyPage.unlocked === 'vey' && veyPage.name === 'MARSHAL VEY', JSON.stringify(veyPage));
+  await key('Escape', 'Escape');
+  check('Esc closes the codex back to the title', await page(() => !window.__game.state.codexOpen && !document.querySelector('#menu').classList.contains('hidden')));
 
   await page(() => document.querySelector('#btn-camp').click());
   await until(() => window.__game.state.mode === 'playing' && window.__game.state.prep, 'the war camp');
@@ -75,6 +100,20 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await until(() => window.__game.state.prep, 'the ride back to camp');
 
   // Both missions won: the Iron Mother comes out.
+  await page(() => window.__game.openPause());
+  await page(() => document.querySelector('#btn-pause-codex').click());
+  const metCodex = await page(() => ({
+    open: window.__game.state.codexOpen,
+    pauseHidden: document.querySelector('#pause').classList.contains('hidden'),
+    count: document.querySelector('#codex-count').textContent,
+    unlocked: [...document.querySelectorAll('#codex-pages .codex-page.unlocked')].map((el) => el.dataset.page).join(),
+    locked: [...document.querySelectorAll('#codex-pages .codex-page.locked')].map((el) => el.dataset.page).join(),
+    text: document.querySelector('#codex-pages [data-page="ironmother"] p')?.textContent || '',
+  }));
+  check('the pause screen opens the codex and both wins unlock the Iron Mother', metCodex.open && metCodex.pauseHidden && metCodex.count === '2 / 4 PAGES FOUND' && metCodex.unlocked === 'vey,ironmother' && metCodex.locked === 'titheking,cinder' && metCodex.text.length > 40, JSON.stringify(metCodex));
+  await key('Escape', 'Escape');
+  check('Esc returns from the codex to the pause screen', await page(() => !window.__game.state.codexOpen && window.__game.state.mode === 'paused' && !document.querySelector('#pause').classList.contains('hidden')));
+  await page(() => window.__game.resumeGame());
   await openMap();
   check('winning both missions opens the Iron Mother', await page(() => !!document.querySelector('#warmap-missions [data-mission="mother"]')));
   await page(() => document.querySelector('#warmap-missions [data-mission="mother"]').click());

@@ -8,6 +8,7 @@ import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
+import { CODEX_PAGES, codexPages } from '../src/codex.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -275,6 +276,16 @@ check('cloud rules keep the champion field optional and checked', !!validSaveBlo
 const docChampionRow = cloudDoc.split('\n').find((line) => line.startsWith('| `champion` |')) || '';
 check('cloud docs describe the champion profile fields', championKeys.every((k) => docChampionRow.includes('`' + k + '`')), docChampionRow);
 
+// --- Field codex: Warlands story pages unlock as their people are met ---------
+const codexLocked = codexPages({});
+const codexVey = codexPages({ champion: true });
+const codexHunt = codexPages({ champion: true, won: { hunt: 1, hold: 0 } });
+const codexBoth = codexPages({ champion: true, won: { hunt: 1, hold: 1 } });
+check('codex pages start locked and each one has a land, a name, text and a hint', CODEX_PAGES.length === 4 && codexLocked.every((p) => !p.unlocked && p.land && p.name && p.text && p.hint) && CODEX_PAGES.map((p) => p.id).join() === 'vey,ironmother,titheking,cinder');
+check('becoming champion unlocks only the Marshal Vey page', codexVey.filter((p) => p.unlocked).map((p) => p.id).join() === 'vey');
+check('the Iron Mother page unlocks only when both camp missions are won', codexHunt.filter((p) => p.unlocked).map((p) => p.id).join() === 'vey' && codexBoth.filter((p) => p.unlocked).map((p) => p.id).join() === 'vey,ironmother');
+check('the later warlords stay locked with a hint even after the Iron Mother', codexBoth.filter((p) => !p.unlocked).length === 2 && codexBoth.filter((p) => !p.unlocked).every((p) => p.hint.length > 10));
+
 // --- First-run tutorial -----------------------------------------------------
 const tip = (id) => TUTORIAL_STEPS.find((s) => s.id === id);
 const tipCtx = (moved = 0) => ({ moved, elapsed: 0 });
@@ -524,5 +535,6 @@ if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
   process.exit(1);
 }
+console.log('codex: Warlands story pages and unlock rules checked');
 console.log('cloud: record and settings merging checked');
 console.log('check passed');
