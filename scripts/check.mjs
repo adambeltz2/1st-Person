@@ -147,8 +147,9 @@ check('LB strikes and keeps the gun', bumper && bumper.melee && !bumper.prev && 
 const throwPad = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.RB])], []);
 check('RB throws and keeps the gun', throwPad && throwPad.bomb && !throwPad.next);
 const kindsAt = (depth) => Array.from({ length: 40 }, (_, i) => generateLayout({ depth, seed: i + 1 })).flatMap((l) => (l.waves ? l.waves.flat() : l.spawns).map((e) => e.kind));
-check('no Powder Penitents above depth 4', !kindsAt(3).includes('bomber'));
-check('Powder Penitents appear from depth 4', kindsAt(4).includes('bomber'));
+check('no Fuse Pilgrims above depth 4', !kindsAt(3).includes('bomber'));
+check('Fuse Pilgrims appear from depth 4', kindsAt(4).includes('bomber'));
+check('the regular enemies use their new names', ENEMY_INFO.choirman.label === 'Scrap Deacon' && ENEMY_INFO.husk.label === 'Reliquary' && ENEMY_INFO.bomber.label === 'Fuse Pilgrim');
 check('no Choir Cantors above depth 6', !kindsAt(5).includes('cantor') && !kindsAt(4).includes('cantor'));
 check('Choir Cantors appear from depth 6', kindsAt(CANTOR_DEPTH).includes('cantor'));
 const bossKinds = Array.from({ length: 20 }, (_, i) => generateLayout({ depth: 15, seed: i + 1 })).flatMap((l) => l.spawns.map((s) => s.kind));

@@ -156,7 +156,7 @@ All worn stats are summed by `refreshGearMods()` into `player.gearMods` (`shield
 | --- | --- |
 | Depth 1 entry | One common plating and one common boots, 3.2 m ahead in the entry room |
 | Normal enemy (stalker, choirman) | 13% chance, common or better, item level = loot level |
-| Bone Husk | 50% chance, uncommon or better, +1 luck |
+| Reliquary | 50% chance, uncommon or better, +1 luck |
 | Champion (Bell Tyrant or The Pulpit) | Always one gear piece, rare or better, +4 luck, item level +1 (plus two guns) |
 | Time cache (STEADY / SWIFT clear) | Always one piece, see the grades table |
 

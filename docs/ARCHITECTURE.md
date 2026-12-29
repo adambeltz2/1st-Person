@@ -27,10 +27,13 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/warmap.js` | Paints the war map on a canvas. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |
 | `src/runner.js` | The Flayed Runner model. |
-| `src/foes.js` | Enemy behaviour: chasing, attacking, the Penitent's fuse and dying. |
+| `src/deacon.js` | The Scrap Deacon model. |
+| `src/reliquary.js` | The Reliquary model. |
+| `src/pilgrim.js` | The Fuse Pilgrim model. |
+| `src/foes.js` | Enemy behaviour: chasing, attacking, the Fuse Pilgrim's fuse and dying. |
 | `src/bolts.js` | Enemy shots: making, flying and hitting. |
 | `src/clock.js` | The Ash Clock: timer, grades, rewards and its HUD. |
-| `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. |
+| `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. `shapes()` also gives the regular enemy builders a tapered limb, a skull, a chain run and a fist. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |
 | `src/endings.js` | Death and victory screens and the run summary. |

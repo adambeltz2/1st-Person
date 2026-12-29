@@ -14,8 +14,8 @@ Current version: **1.19.0** — see [CHANGELOG.md](CHANGELOG.md).
 
 | | |
 | --- | --- |
-| ![The Pulpit in its arena with an Flayed Runner, a Bone Husk and a Choir Gunner](docs/screenshots/boss-arena.png) | ![Gameplay among carved pillars with a legendary rifle](docs/screenshots/gameplay.png) |
-| ![The enemy models: Flayed Runner, Choir Gunner, Bone Husk, Powder Penitent, Bell Tyrant and The Pulpit](docs/screenshots/enemies.png) | ![All five gun types with the gloved first-person hands](docs/screenshots/weapons.png) |
+| ![The Pulpit in its arena with an Flayed Runner, a Reliquary and a Scrap Deacon](docs/screenshots/boss-arena.png) | ![Gameplay among carved pillars with a legendary rifle](docs/screenshots/gameplay.png) |
+| ![The enemy models: Flayed Runner, Scrap Deacon, Reliquary, Fuse Pilgrim, Bell Tyrant and The Pulpit](docs/screenshots/enemies.png) | ![All five gun types with the gloved first-person hands](docs/screenshots/weapons.png) |
 | ![Pause screen with keyboard, mouse and gamepad controls](docs/screenshots/pause.png) | ![Field Manual with controls, enemies, loot and the Ash Clock](docs/screenshots/field-manual.png) |
 
 Screenshots are taken from the dev server. They live in `docs/screenshots/`.
@@ -50,7 +50,7 @@ npm run dev -- --port 3000 --strictPort
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
-- **Seven enemies.** Flayed Runners, Choir Gunners, Bone Husks, Powder Penitents, Choir Cantors that slow you, and two champions.
+- **Seven enemies.** Flayed Runners, Scrap Deacons, Reliquaries, Fuse Pilgrims, Choir Cantors that slow you, and two champions.
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
 - **Explosive barrels.** Shoot a red barrel to blow up what is near it, you included.
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
@@ -133,6 +133,9 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/bosses.js` | The two boss models. |
 | `src/bossmoves.js` | How the two champions fight. |
 | `src/runner.js` | The Flayed Runner model. |
+| `src/deacon.js` | The Scrap Deacon model. |
+| `src/reliquary.js` | The Reliquary model. |
+| `src/pilgrim.js` | The Fuse Pilgrim model. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Loot on the floor, pickups and the Ash Market stall. |
 | `src/endings.js` | Death and victory screens, run stats and run summary. |
