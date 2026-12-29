@@ -283,5 +283,5 @@ export function createWar({
     return `HOLD THE SALT POST · WAVE ${Math.max(1, state.pit.waveIndex + 1)} / ${state.pit.waves}`;
   }
 
-  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, complete, ride, fail, abandon, saveOnLeave, objective, wins, glory };
+  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, complete, ride, fail, abandon, saveOnLeave, objective, wins, won, glory };
 }

@@ -23,6 +23,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/presets.js` | Saved gear loadout presets: saving, wearing and deleting them. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
 | `src/champion.js` | The champion story and the saved champion profile. |
+| `src/codex.js` | The Field Codex: Warlands story pages for Marshal Vey and the warlords, unlocked as they are met, and the codex screen. |
 | `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
 | `src/warmap.js` | Paints the war map on a canvas. |
 | `src/glory.js` | How much glory a won mission pays, and the ranks. |
@@ -171,6 +172,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 ## Persistence
 
 - `localStorage` keys: `dust-and-bone-record-v1` (best depth, total kills, legendaries), `dust-and-bone-settings-v1` (all settings in `settings.js`, plus `updatedAt`) and `dust-and-bone-daily-v1` (today's Daily Pit best; this device only).
+- The Field Codex has no storage key of its own. Its unlocks come from the champion profile and the war camp save: Marshal Vey's page opens when you are champion, and the Iron Mother's page opens when both camp missions are won.
 - `saveRecord()` / `saveSettings()` write local storage and push to the cloud when signed in.
 - `commitRunRecord()` folds a finished run into the lifetime record once. `saveOnLeave()` does the same on `pagehide`, counting only what is not yet banked.
 - Gear, guns and credits live in the current run only. A refresh or a new run starts fresh.
