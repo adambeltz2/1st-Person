@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The Field Codex: story pages for Marshal Vey and the warlords of the Warlands, on the title screen and the pause screen. Pages unlock as you meet each person (#188).
+
 ## [1.21.0] - 2026-12-29
 
 ### Added

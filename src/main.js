@@ -15,6 +15,7 @@ import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHA
 import { createEchoes } from './echoes.js';
 import { createChampion } from './champion.js';
 import { createWar, MISSIONS } from './war.js';
+import { createCodex } from './codex.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
@@ -90,6 +91,8 @@ const els = {
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
+  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'),
+  btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
 };
 
 // ---------------------------------------------------------------------------
@@ -264,6 +267,7 @@ const state = {
   nearestPickup: null,
   rayTargets: [],
   manualOpen: false,
+  codexOpen: false,
 };
 
 // Gear bonuses add up here. The base human never changes: 100 health, no shield, fixed legs.
@@ -2157,6 +2161,17 @@ function closeManual() {
 }
 
 // ---------------------------------------------------------------------------
+// Field codex
+// ---------------------------------------------------------------------------
+// The Field Codex opens from the title screen and the pause screen.
+function openCodex() {
+  if (state.codexOpen) return;
+  if (state.mode === 'menu' && !state.manualOpen) codex.open('menu');
+  else if (state.mode === 'paused') codex.open('paused');
+}
+function closeCodex() { codex.close(); }
+
+// ---------------------------------------------------------------------------
 // Floors: random dungeons, room ambushes and the rune gate
 // ---------------------------------------------------------------------------
 const FLOOR_TITLES = ['FIRST BLOOD', 'THE CHOIR WAKES', 'DUST AND SCREAMING', 'NO GODS LEFT', 'SOMETHING BIGGER', 'ASH AND IRON', 'THEY KEEP COMING', 'THE PIT HUNGERS', 'NO WAY OUT', 'THE PULPIT'];
@@ -2863,6 +2878,7 @@ function startGame(opts = {}) {
   document.activeElement?.blur();
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
+  codex.reset();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
@@ -2913,6 +2929,7 @@ function quitToTitle() {
   els.sealed.classList.add('hidden');
   els.market.classList.add('hidden');
   els.manual.classList.add('hidden');
+  codex.reset();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
     state.prevHadLock = false;
@@ -3189,6 +3206,9 @@ function registerEvents() {
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
   els.btnManualClose.addEventListener('click', () => { closeManual(); });
+  els.btnCodex.addEventListener('click', () => { openCodex(); });
+  els.btnPauseCodex.addEventListener('click', () => { openCodex(); });
+  els.btnCodexClose.addEventListener('click', () => { closeCodex(); });
   els.btnResume.addEventListener('click', () => { resumeGame(); });
   els.btnPauseInventory.addEventListener('click', () => { openInventory('manage'); });
   els.btnPauseRestart.addEventListener('click', () => { restartRun(); });
@@ -3399,6 +3419,11 @@ const war = createWar({
   audio, showBanner, endScreenReady,
 });
 
+const codex = createCodex({
+  els, state, champion, warWins: () => war.won(), audio,
+  ensurePadFocus: (...args) => ensurePadFocus(...args),
+});
+
 const presets = createPresets({
   player, gearOrder: GEAR_ORDER, bagSize: GEAR_BAG_SIZE, pickups, refreshGearMods, updateVitalsHud, saveRun: () => resume.save(),
   audio, showToast, spawnGearPickup: (...args) => spawnGearPickup(...args), inCombat, render: () => { if (state.mode === 'inventory') renderInventory(); },
@@ -3413,7 +3438,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame: enterFromTitle,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame: enterFromTitle,
 });
 
 const tutorial = createTutorial({

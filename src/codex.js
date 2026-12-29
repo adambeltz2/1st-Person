@@ -1,0 +1,96 @@
+// Field Codex: lore pages for the Warlands story (see docs/CAMPAIGN.md).
+// A page unlocks when the player meets the person in it. The unlocks come from
+// saves the game already keeps: the champion profile and the war camp win tally.
+
+export const CODEX_PAGES = [
+  {
+    id: 'vey',
+    land: 'THE WAR CAMP',
+    name: 'MARSHAL VEY',
+    text: 'Vey keeps the Ashen Choir, and the Choir runs the Pit. The Pit is not a prison. It is a trial. Vey needs a champion for a war above ground. When you break The Pulpit, she is waiting at the top. She sends you out from her war camp to break three warlords. Glory is the only pay she gives.',
+    hint: 'Become champion of the Pit to meet her.',
+  },
+  {
+    id: 'ironmother',
+    land: 'THE SALT GRAVES',
+    name: 'KORRAG, THE IRON MOTHER',
+    text: 'Korrag holds the salt flats with wrecking crews. When her crews fail her, she rides out in the Crusher, her war engine. Its plating turns most shots. Shoot the rider or break its wheels, and bait it into rock to stun it. She was the first warlord, and she came out of the Pit like you.',
+    hint: 'Win both missions at the war camp to draw her out.',
+  },
+  {
+    id: 'titheking',
+    land: 'THE TOLL KEEP',
+    name: 'OSKEL, THE TITHE KING',
+    text: 'Oskel holds the only road across the Warlands. He charges a toll in blood, and his gunners fight from behind walls and traps. He came out of the same Pit as you.',
+    hint: 'The toll road is still closed. Not met yet.',
+  },
+  {
+    id: 'cinder',
+    land: 'THE PYRE WOOD',
+    name: 'SISTER CINDER',
+    text: 'Sister Cinder holds a forest that never stops burning. She fights with fire, fast packs and smoke. She came out of the same Pit as you.',
+    hint: 'The Pyre Wood is still closed. Not met yet.',
+  },
+];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Which story pages the player has met. `won` is the war camp save's win tally.
+export function metPages({ champion = false, won = null } = {}) {
+  const w = won || {};
+  return { vey: !!champion, ironmother: (w.hunt || 0) > 0 && (w.hold || 0) > 0 };
+}
+
+export function codexPages(met) {
+  const unlocked = metPages(met);
+  return CODEX_PAGES.map((p) => ({ ...p, unlocked: !!unlocked[p.id] }));
+}
+
+export function pageHTML(page) {
+  const head = `<div class="codex-kicker">${esc(page.land)}</div><h3>${esc(page.name)}</h3>`;
+  if (!page.unlocked) return `<article class="codex-page locked" data-page="${page.id}">${head}<p class="codex-hint">${esc(page.hint)}</p></article>`;
+  return `<article class="codex-page unlocked" data-page="${page.id}">${head}<p>${esc(page.text)}</p></article>`;
+}
+
+export function createCodex({ els, state, champion, warWins, audio, ensurePadFocus }) {
+  let from = 'menu'; // the screen that comes back when the codex closes
+
+  function render() {
+    const pages = codexPages({ champion: champion.isChampion(), won: warWins() });
+    const found = pages.filter((p) => p.unlocked).length;
+    if (els.codexCount) els.codexCount.textContent = `${found} / ${pages.length} PAGES FOUND`;
+    if (els.codexPages) els.codexPages.innerHTML = pages.map(pageHTML).join('');
+  }
+
+  // `origin` is 'menu' or 'paused'.
+  function open(origin = 'menu') {
+    if (state.codexOpen) return;
+    from = origin === 'paused' ? 'paused' : 'menu';
+    state.codexOpen = true;
+    render();
+    if (from === 'paused') els.pause.classList.add('hidden');
+    else els.menu.classList.add('hidden');
+    els.codex.classList.remove('hidden');
+    if (els.codexScroll) els.codexScroll.scrollTop = 0;
+    if (ensurePadFocus) ensurePadFocus(true);
+    audio.ui();
+  }
+
+  function close() {
+    if (!state.codexOpen) return;
+    state.codexOpen = false;
+    els.codex.classList.add('hidden');
+    if (from === 'paused' && state.mode === 'paused') els.pause.classList.remove('hidden');
+    else if (state.mode === 'menu') els.menu.classList.remove('hidden');
+    if (ensurePadFocus) ensurePadFocus(true);
+    audio.ui();
+  }
+
+  // Hide the screen at once, with no focus or sound (a run started, or the title was chosen).
+  function reset() {
+    state.codexOpen = false;
+    if (els.codex) els.codex.classList.add('hidden');
+  }
+
+  return { open, close, reset, render, isOpen: () => !!state.codexOpen };
+}

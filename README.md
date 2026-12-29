@@ -47,6 +47,7 @@ npm run dev -- --port 3000 --strictPort
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. Walk into the gate to reach the **prep room**: try your guns on targets (they show total damage and damage per second) and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
 - **The war camp.** Champions can ride to a camp with a war map and take missions: hunt a captain or hold a post against waves, out on the moonlit salt flats. Win both and the first warlord, the Iron Mother, comes out in her war engine. The war party has its own gear and save.
+- **Field Codex.** Story pages for Marshal Vey and the warlords of the Warlands are on the title screen and the pause screen. A page unlocks when you meet the person in it.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
@@ -129,6 +130,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/resume.js` | Saving a run and continuing it later. |
 | `src/presets.js` | Saved gear loadout presets: saving, wearing and deleting them. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo, and its scaling. |
+| `src/codex.js` | Field Codex: Warlands story pages, unlock rules and the screen logic. |
 | `src/crash.js` | The message shown when the game breaks. |
 | `src/bosses.js` | The two boss models. |
 | `src/bossmoves.js` | How the two champions fight. |

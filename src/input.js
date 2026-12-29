@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 }) {
   let lockTimer = null;
 
@@ -23,6 +23,7 @@ export function createInput({
 
   // The overlay that currently takes input, or null while playing.
   function visibleScreen() {
+    if (state.codexOpen) return els.codex;
     switch (state.mode) {
       case 'menu': return state.manualOpen ? els.manual : els.menu;
       case 'paused': return els.pause;
@@ -179,6 +180,14 @@ export function createInput({
       if (state.mode !== 'playing') return;
       if (pad.pause) { openPause(); return; }
       if (pad.arsenal) { openInventory('manage'); return; }
+      return;
+    }
+    // Field codex: B or START closes it, the stick or D-pad scrolls, A presses the focused button.
+    if (state.codexOpen) {
+      if (pad && (pad.back || pad.pause)) { closeCodex(); return; }
+      if (pad && pad.navY && els.codexScroll) els.codexScroll.scrollTop += pad.navY * 640 * dt;
+      if (pad && pad.confirm) padActivate();
+      input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
       return;
     }
     // Field manual: the stick or D-pad scrolls the text. A presses the Close button, B or START goes back.
@@ -399,6 +408,30 @@ export function createInput({
   function onKeyDown(e) {
     padModeOff();
     const code = keyCodeOf(e);
+    if (state.codexOpen) {
+      if (code === 'Escape') { e.preventDefault(); closeCodex(); return; }
+      if (code === 'Enter' || code === 'Space') {
+        const button = activeScreenButton();
+        if (button) { e.preventDefault(); button.click(); return; }
+      }
+      if (els.codexScroll) {
+        const page = els.codexScroll.clientHeight * 0.85;
+        let delta = 0;
+        if (code === 'ArrowDown') delta = 70;
+        else if (code === 'ArrowUp') delta = -70;
+        else if (code === 'PageDown' || code === 'Space') delta = e.shiftKey ? -page : page;
+        else if (code === 'PageUp') delta = -page;
+        else if (code === 'Home') delta = -Infinity;
+        else if (code === 'End') delta = Infinity;
+        if (delta !== 0) {
+          e.preventDefault();
+          if (delta === -Infinity) els.codexScroll.scrollTop = 0;
+          else if (delta === Infinity) els.codexScroll.scrollTop = els.codexScroll.scrollHeight;
+          else els.codexScroll.scrollTop += delta;
+        }
+      }
+      return;
+    }
     if (state.mode === 'playing') {
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape') {
