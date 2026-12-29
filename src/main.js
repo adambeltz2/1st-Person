@@ -3639,7 +3639,7 @@ const {
 });
 
 const {
-  drawMinimap,
+  drawMinimap, mapPoint,
 } = createMinimap({
   els, state, enemies, player, pickups,
 });
@@ -3707,7 +3707,7 @@ if (import.meta.env.DEV) window.__game = {
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
-  restartRun, quitToTitle, openPause, resumeGame, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
+  restartRun, quitToTitle, openPause, resumeGame, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.
   reloadMotion(type, calm = false) {
     const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });
