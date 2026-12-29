@@ -12,6 +12,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
+import { createEchoes } from './echoes.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
@@ -75,7 +76,7 @@ const els = {
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
-  death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
+  echoNote: $('echo-note'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
@@ -597,9 +598,11 @@ const boltGeo = new THREE.SphereGeometry(1, 8, 6);
 const boltCoreMats = {
   normal: new THREE.MeshBasicMaterial({ color: 0xffb055, fog: false }),
   boss: new THREE.MeshBasicMaterial({ color: 0xff5a2a, fog: false }),
+  echo: new THREE.MeshBasicMaterial({ color: 0xbdf3ff, fog: false }),
 };
 const boltGlowMats = {
   normal: new THREE.SpriteMaterial({ map: glowTex, color: 0xff7a2a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+  echo: new THREE.SpriteMaterial({ map: glowTex, color: 0x4fd0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
   boss: new THREE.SpriteMaterial({ map: glowTex, color: 0xff3e1f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
 };
 
@@ -639,9 +642,10 @@ function fireChoirBolt(e, dx, dz, dist) {
   tmpV1.normalize();
   if (dist > 22) tmpV1.y += 0.045;
   tmpV1.normalize();
-  fireEnemyBolt(origin, tmpV1, { speed: 23, radius: 0.21, damage: 9 * e.dmgMul, kind: 'normal', life: 3.2 });
-  spawnTracer(origin, origin.clone().addScaledVector(tmpV1, 6), '#ffb055', { life: 0.05, opacity: 0.6 });
-  sparks.burst(origin, '#ffb055', 4, { speedMin: 1, speedMax: 3, lifeMin: 0.1, lifeMax: 0.22, gravity: -2, dir: tmpV1, spread: 0.7 });
+  fireEnemyBolt(origin, tmpV1, { speed: 23, radius: 0.21, damage: e.info.damage * e.dmgMul, kind: e.kind === 'shade' ? 'echo' : 'normal', life: 3.2 });
+  const color = e.boltColor || '#ffb055';
+  spawnTracer(origin, origin.clone().addScaledVector(tmpV1, 6), color, { life: 0.05, opacity: 0.6 });
+  sparks.burst(origin, color, 4, { speedMin: 1, speedMax: 3, lifeMin: 0.1, lifeMax: 0.22, gravity: -2, dir: tmpV1, spread: 0.7 });
 }
 
 function updateBolts(dt) {
@@ -1024,7 +1028,8 @@ function killEnemy(enemy, opts = {}) {
   const p = new THREE.Vector3(enemy.x, Math.min(1.4, enemy.height * 0.55), enemy.z);
   sparks.burst(p, '#ffb060', 14, { speedMin: 1.5, speedMax: 5.5, lifeMin: 0.25, lifeMax: 0.55, gravity: -6 });
   dust.burst(p, '#3a2a36', 16, { speedMin: 1, speedMax: 3, lifeMin: 0.5, lifeMax: 0.95, gravity: -0.2, up: 0.9 });
-  spawnDrops(enemy);
+  if (enemy.kind === 'shade') echoes.defeated(enemy); // gives back your gun and nothing else
+  else spawnDrops(enemy);
   rebuildRayTargets();
   // A Penitent's keg goes off however it dies.
   if (enemy.kind === 'bomber') detonate(enemy.x, enemy.z, BOMBER_BLAST, enemy.info.damage * (enemy.dmgMul / enemyScaling(Math.max(1, state.wave)).dmg));
@@ -1221,7 +1226,7 @@ function updateEnemies(dt, t) {
       } else {
         moveX = -nz * e.strafeDir * 0.55; moveZ = nx * e.strafeDir * 0.55; moveSpeed = e.speed * slowMul * 0.6;
       }
-    } else if (e.kind === 'choirman') {
+    } else if (e.kind === 'choirman' || e.kind === 'shade') {
       e.strafeTimer -= dt;
       if (e.strafeTimer <= 0) { e.strafeTimer = randRange(1.6, 3.6); e.strafeDir = Math.random() < 0.5 ? -1 : 1; }
       if (!e.hasLOS) { moveX = gx; moveZ = gz; moveSpeed = e.speed * slowMul; }
@@ -1229,7 +1234,7 @@ function updateEnemies(dt, t) {
       else if (dist < 9) { moveX = -nx * 0.9 - nz * e.strafeDir * 0.55; moveZ = -nz * 0.9 + nx * e.strafeDir * 0.55; moveSpeed = e.speed * slowMul; }
       else { moveX = -nz * e.strafeDir; moveZ = nx * e.strafeDir; moveSpeed = e.speed * slowMul * 0.8; }
       if (e.attackCooldown <= 0 && e.burstLeft <= 0 && e.hasLOS && dist < 34) {
-        e.burstLeft = 3;
+        e.burstLeft = e.kind === 'shade' ? 5 : 3;
         e.burstTimer = 0.12;
       }
     } else if (e.kind === 'husk') {
@@ -1240,8 +1245,8 @@ function updateEnemies(dt, t) {
       }
     }
 
-    // Choir gunners fire short bursts while they move.
-    if (e.kind === 'choirman' && e.burstLeft > 0) {
+    // Choir gunners, and your echo, fire short bursts while they move.
+    if (e.burstLeft > 0 && !e.info.boss) {
       e.burstTimer -= dt;
       if (e.burstTimer <= 0 && e.hasLOS && dist < 40 && state.mode === 'playing') {
         fireChoirBolt(e, dx, dz, dist);
@@ -1255,7 +1260,7 @@ function updateEnemies(dt, t) {
       }
       if (e.burstLeft <= 0) {
         e.burstLeft = 0;
-        e.attackCooldown = 2.0 + Math.random() * 0.9;
+        e.attackCooldown = (e.kind === 'shade' ? 1.3 : 2.0) + Math.random() * 0.9;
       }
     }
 
@@ -1715,6 +1720,9 @@ function pickupWeapon(pickup, auto = false) {
 // Record, settings, pause
 // ---------------------------------------------------------------------------
 function refreshRecordUI() {
+  const echoNote = echoes.note();
+  els.echoNote.textContent = echoNote;
+  els.echoNote.classList.toggle('hidden', !echoNote);
   els.menuBestWave.textContent = record.bestWave > 0 ? record.bestWave : '—';
   els.menuBestKills.textContent = record.totalKills || 0;
   els.menuBestLegs.textContent = record.legendaries || 0;
@@ -2585,6 +2593,7 @@ function sealFloor() {
   els.bossBar.classList.add('hidden');
   els.gateNote.classList.add('hidden');
   updateClockHud();
+  const left = echoes.leave();
   commitRunRecord(true);
   const lines = [
     'The Ash Clock hit zero. The gate turned to stone.',
@@ -2592,7 +2601,7 @@ function sealFloor() {
     `Depth ${state.wave} did not fall in time.`,
     'The Pit only opens for the quick.',
   ];
-  els.sealedLine.textContent = pickRandom(lines);
+  els.sealedLine.textContent = left ? `Your echo stays at depth ${left.depth} with your ${left.gun.name}.` : pickRandom(lines);
   renderEndStats(els.sealedStats);
   els.sealed.classList.remove('hidden');
   ensurePadFocus();
@@ -2659,6 +2668,7 @@ function beginFloor(n, seed) {
   rebuildRayTargets();
   layout.updateFlow(layout.entry.x, layout.entry.z);
   if (layout.chest) spawnChest(layout.chest);
+  const echo = echoes.place(layout);
   player.pos.set(layout.entry.x, 0, layout.entry.z);
   player.vel.set(0, 0, 0);
   player.yaw = layout.entry.yaw;
@@ -2690,6 +2700,7 @@ function beginFloor(n, seed) {
     spawnGearPickup(generateGear({ slot: 'boots', rarity: 'common', level: 1 }), fx - 1.1, fz, { arc: false, silent: true });
     showToast('You are only human. Your gear is the difference. Walk over the plating and boots.', 3200);
   }
+  if (echo) showToast(`Your echo waits on this depth with your ${echo.gun.name}.`, 3600);
   audio.waveStart();
   updateVitalsHud();
   updateHudDynamic(0);
@@ -2703,6 +2714,7 @@ function enterPrep() {
   if (state.mode !== 'playing' || state.prep) return;
   const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear, manual: p.manual }));
   clearFloorEntities();
+  echoes.commit();
   state.prep = true;
   const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
   state.layout = layout;
@@ -3022,6 +3034,7 @@ function clearBossLeftovers() {
   }
   for (const b of bolts) scene.remove(b.group);
   bolts.length = 0;
+  echoes.reset();
   rebuildRayTargets();
 }
 
@@ -3666,19 +3679,25 @@ function enterFromTitle() {
 const {
   spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, interactKey: () => actionKeyLabel(settings, 'interact'),
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho: (p) => echoes.wake(p), interactKey: () => actionKeyLabel(settings, 'interact'),
 });
 
 const {
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock: (...args) => requestLock(...args),
+  leaveEcho: () => echoes.leave(),
 });
 
 const {
   MELEE_SWING, igniteBarrels, detonate, explodeBarrel, clearBombs, wallBetween, updateBarrels, updateBombs, meleeStrike, throwBomb, bombs,
 } = createCombat({
   resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene,
+});
+
+const echoes = createEchoes({
+  state, player, pickups, scene, glowTex, newPickupId, readStorage, writeStorage, removePickupAt,
+  spawnEnemy, spawnWeaponPickup, spawnPickup, addCredits, wallBetween, world, sparks, audio, showBanner, showToast,
 });
 
 const bossMoves = createBossMoves({
@@ -3703,7 +3722,7 @@ if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
-  startPitWave, updatePitFloor, bossStanding, pitPending,
+  startPitWave, updatePitFloor, bossStanding, pitPending, echoes,
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,

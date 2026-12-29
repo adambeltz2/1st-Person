@@ -7,7 +7,7 @@ import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
 import { marketStock, MARKET_TIME } from './market.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, interactKey,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, interactKey,
 }) {
   const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
@@ -374,6 +374,12 @@ export function createPickups({
       els.interactPrompt.classList.remove('hidden');
       return;
     }
+    if (nearest.kind === 'echo') {
+      els.interactPrompt.style.setProperty('--rc', '#7fe6ff');
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL · YOU DIED HERE</span></div><div class="ip-name">Your Echo</div><div class="ip-gear">Defeat it to take back your ${nearest.gun.name}</div></div><span class="ip-hint">WAKE</span>`;
+      els.interactPrompt.classList.remove('hidden');
+      return;
+    }
     if (nearest.kind === 'bench') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
       els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>`;
@@ -409,6 +415,12 @@ export function createPickups({
         p.seal.rotation.z += dt;
         const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
         if (state.mode === 'playing' && !p.opened && d < 2.6 && d < nearestD) { nearestD = d; nearest = p; }
+        continue;
+      }
+      if (p.kind === 'echo') {
+        p.ring.rotation.z += dt * 0.5;
+        const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+        if (state.mode === 'playing' && !p.woken && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
         continue;
       }
       if (p.kind === 'market' || p.kind === 'bench') {
@@ -487,6 +499,7 @@ export function createPickups({
     else if (p.kind === 'market') openMarket(p);
     else if (p.kind === 'bench') openBench();
     else if (p.kind === 'chest') openChest(p);
+    else if (p.kind === 'echo') wakeEcho(p);
     else collectPickup(p);
   }
 

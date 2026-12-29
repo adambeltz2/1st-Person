@@ -497,6 +497,36 @@ try {
   check('the death screen plays the calm track', true);
   await page(() => window.__game.restartRun());
 
+  // Echoes: a finished run leaves its best gun behind, and beating the echo wins it back.
+  const left = await page(() => {
+    const g = window.__game;
+    localStorage.removeItem('dust-and-bone-echoes-v1');
+    g.restartRun();
+    g.beginFloor(2, 7);
+    g.state.run.kills = 9;
+    const gun = g.player.weapons[0].name;
+    g.die();
+    return { gun, list: g.echoes.list().map((e) => [e.depth, e.gun.name]), line: document.querySelector('#death-line').textContent };
+  });
+  check('a finished run leaves an echo with its best gun', left.list.length === 1 && left.list[0][0] === 2 && left.list[0][1] === left.gun && left.line.includes(left.gun), JSON.stringify(left));
+  const reclaim = await page(() => {
+    const g = window.__game;
+    g.restartRun();
+    g.beginFloor(2, 8);
+    const remains = g.pickups.find((p) => p.kind === 'echo');
+    if (!remains) return { found: false };
+    g.state.nearestPickup = remains;
+    g.tryInteract();
+    const shade = g.enemies.find((e) => e.kind === 'shade');
+    if (!shade) return { found: true };
+    g.killEnemy(shade); // it is still rising, so shots would not land yet
+    const gun = g.pickups.some((p) => p.kind === 'weapon' && p.weapon.name === remains.gun.name);
+    g.enterPrep();
+    return { found: true, woke: true, gun, left: g.echoes.list().length };
+  });
+  check('waking and beating your echo gives the gun back once', reclaim.woke && reclaim.gun && reclaim.left === 0, JSON.stringify(reclaim));
+  await page(() => { localStorage.removeItem('dust-and-bone-echoes-v1'); window.__game.resetRun(); }); // leaves the prep room
+
   // Reloading moves the gun's own parts and puts them back when it ends.
   await page(() => { window.__game.killAll(); window.__game.beginFloor(1, 3); window.__game.player.hp = window.__game.player.maxHp = 100000; });
   for (const type of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper']) {
