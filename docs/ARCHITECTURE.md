@@ -23,6 +23,9 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |
 | `src/runner.js` | The Flayed Runner model. |
+| `src/foes.js` | Enemy behaviour: chasing, attacking, the Penitent's fuse and dying. |
+| `src/bolts.js` | Enemy shots: making, flying and hitting. |
+| `src/clock.js` | The Ash Clock: timer, grades, rewards and its HUD. |
 | `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |
@@ -30,7 +33,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/hud.js` | Banners, toasts, floaters, loot feed and HUD readouts. |
 | `src/effects.js` | Particles and tracers. |
 | `src/minimap.js` | The corner map: explored rooms, the gate, seen chest/bench/market/loot marks and awake enemies. The Field Manual names the marks and colours; keep it in step with `mark()` calls here. |
-| `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run and floor lifecycle, player movement and weapons, enemies' world interaction, Ash Clock runtime, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
+| `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run and floor lifecycle, player movement and weapons, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
