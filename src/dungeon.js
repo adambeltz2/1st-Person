@@ -50,7 +50,7 @@ export const CLOCK_CARRY_CAP = 15;      // most time a fast clear can carry forw
 export const CHAMPIONS = {
   plain: { name: '', rule: 'The pit is sealed. Only one of you walks out.', clock: 1 },
   quick: { name: 'QUICK', rule: 'It strikes and moves faster, but breaks sooner.', clock: 1 },
-  caller: { name: 'CALLING', rule: 'It calls Ash Stalkers as it weakens.', clock: 1.2 },
+  caller: { name: 'CALLING', rule: 'It calls Flayed Runners as it weakens.', clock: 1.2 },
   warded: { name: 'WARDED', rule: 'Break its ward first. Shock breaks it twice as fast.', clock: 1.2 },
 };
 

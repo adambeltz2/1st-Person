@@ -554,7 +554,7 @@ function applyChampion(e, key) {
   }
 }
 
-// Ash Stalkers step out on open floor near the champion.
+// Flayed Runners step out on open floor near the champion.
 function summonAdds(e) {
   for (const side of [-1, 1]) {
     let x = e.x + side * 2.2, z = e.z;
@@ -562,7 +562,7 @@ function summonAdds(e) {
     if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
     spawnEnemy('stalker', x, z);
   }
-  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, 'STALKERS', 'Cut them down or keep moving.', 1600, true);
+  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, 'RUNNERS', 'Cut them down or keep moving.', 1600, true);
   audio.bossRoar();
 }
 
