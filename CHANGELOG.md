@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- A short RELOADING note shows under the crosshair while a reload runs. With the system "reduce motion" setting on, the gun only dips during a reload instead of rolling and spinning (#150).
+
 ## [1.10.0] - 2026-12-29
 
 ### Added
