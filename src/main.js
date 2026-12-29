@@ -1924,7 +1924,7 @@ function closeInventory() {
     input.fireJustPressed = false;
     requestLock();
   }
-  ensurePadFocus();
+  // Closing back to pause: the focus ring goes back to the button that opened the arsenal.
   audio.ui();
 }
 
@@ -1937,7 +1937,7 @@ function renderInventory() {
   els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
   els.invSub.textContent = isSwap
     ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-    : `Click a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
+    : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
   els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
   if (els.invGear) {
     els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
@@ -1986,7 +1986,7 @@ function renderInventory() {
     const salvageBtn = selW && !isActive ? (confirming
       ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
       : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [${actionKeyLabel(settings, 'arsenal')}]</button>`;
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
   }
 }
 
@@ -2172,7 +2172,6 @@ function closeManual() {
   state.manualOpen = false;
   els.manual.classList.add('hidden');
   els.menu.classList.remove('hidden');
-  ensurePadFocus();
 }
 
 // ---------------------------------------------------------------------------
