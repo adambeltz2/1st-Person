@@ -36,7 +36,7 @@ export function createResume({
       run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
       player: {
         hp: player.hp, shield: player.shield, level: player.level, xp: player.xp, xpNext: player.xpNext,
-        weapons: player.weapons.map(gun), slot: player.slot, gear: player.gear, bag: player.bag,
+        weapons: player.weapons.map(gun), slot: player.slot, gear: player.gear, bag: player.bag, presets: player.presets,
       },
       loot: state.prep ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: gun(p.weapon), gear: p.gear, manual: p.manual })) : [],
       stall: state.prep && stall ? { stock: stall.stock, sold: [...stall.sold] } : null,
@@ -65,10 +65,28 @@ export function createResume({
 
   // Call right after a fresh run has been set up, to turn it into the saved one.
   function restore(s) {
-    const own = (item) => (item ? claimItemId(item) : null);
+    // One restored copy per saved item id, so a preset that points at worn or bagged
+    // gear still points at the same piece after loading.
+    const seen = new Map();
+    const own = (item) => {
+      if (!item) return null;
+      const savedId = item.id;
+      if (savedId !== undefined && seen.has(savedId)) return seen.get(savedId);
+      const fresh = claimItemId(item);
+      if (savedId !== undefined) seen.set(savedId, fresh);
+      return fresh;
+    };
     const p = s.player;
     Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, weapons: p.weapons.map(own), bag: p.bag.map(own) });
     for (const slot of Object.keys(player.gear)) player.gear[slot] = own(p.gear[slot]);
+    const restoredPresets = (Array.isArray(p.presets) ? p.presets : []).slice(0, 3).map((preset) => {
+      if (!preset || typeof preset !== 'object') return null;
+      const out = {};
+      for (const slot of Object.keys(player.gear)) out[slot] = own(preset[slot] || null);
+      return out;
+    });
+    while (restoredPresets.length < 3) restoredPresets.push(null);
+    player.presets = restoredPresets;
     refreshGearMods();
     const { seconds, ...run } = s.run;
     Object.assign(state.run, run, { startedAt: performance.now() - seconds * 1000 });

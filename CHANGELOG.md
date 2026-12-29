@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Save up to three gear loadout presets in the Field Arsenal, and wear them when no enemy is awake (#182).
+
 ## [1.16.0] - 2026-12-29
 
 ### Added
