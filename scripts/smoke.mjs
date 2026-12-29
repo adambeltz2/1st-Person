@@ -387,6 +387,7 @@ try {
   // The prep room bench lists spares, pays salvage and keeps worn gear and the held gun out.
   await page(() => {
     const g = window.__game;
+    g.state.prep = false;
     g.beginFloor(1, 1);
     g.enterPrep();
     g.state.credits = 50;
@@ -436,6 +437,7 @@ try {
   // The minimap marks the seen bench, market and gear, and drops each mark when it is gone.
   const mapMarks = await page(() => {
     const g = window.__game;
+    g.state.prep = false;
     g.beginFloor(1, 1);
     g.enterPrep();
     const ctx = document.getElementById('minimap').getContext('2d');
