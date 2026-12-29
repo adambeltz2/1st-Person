@@ -83,12 +83,12 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
 
 ## Input modes
 
-`input.mode` is `kbm` or `gamepad`. `pollGamepad()` reads the first connected pad with `readPad()`. Any stick, trigger or button activity calls `padModeOn()`, which adds `pad-active` to the body (this flips the HUD control hints and shows the focus ring), drops pointer lock without pausing, and focuses the default control of the current overlay. Menus use spatial focus movement over buttons, gun cards and the volume slider. Mouse movement or a key press calls `padModeOff()`; a click on the game view then takes pointer lock again. While `input.mode === 'gamepad'`, `requestLock()` does nothing and pointer-lock loss never opens the pause screen.
+`input.mode` is `kbm` or `gamepad`. `pollGamepad()` reads the first connected pad with `readPad()`. Any stick, trigger or button activity calls `padModeOn()`, which adds `pad-active` to the body (this flips the HUD control hints and shows the focus ring), drops pointer lock without pausing, and focuses the default control of the current overlay. Menus use spatial focus movement over buttons, gun cards and settings sliders. Mouse movement or a key press calls `padModeOff()`; a click on the game view then takes pointer lock again. While `input.mode === 'gamepad'`, `requestLock()` does nothing and pointer-lock loss never opens the pause screen.
 
 | Mode | Buttons |
 | --- | --- |
 | Playing | Left stick move, right stick aim, `RT` shoot, `LT`/`L3` sprint, `A` jump, `B` take loot, `X` reload, `Y`/D-pad right next gun, D-pad left previous gun, `LB` melee, `RB` bomb, `R3` sights, `VIEW` Field Arsenal, `START` pause. |
-| Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on the focused volume slider change the volume. |
+| Menus | D-pad or left stick move focus, `A` press focused control, `B`/`VIEW` back or close, `START` pause and resume; left and right on a focused settings slider change its value. |
 
 ## Run and floor lifecycle
 
@@ -102,7 +102,7 @@ HUD updates happen every frame. `updateClockHud()` and other HUD code guard DOM 
   - Dungeons wake packs when the player enters their room or gets within 9 m.
   - Arena floors drive `updatePitFloor()` (queued spawns, next wave, clear check).
   - Cleared floors: walking within 1.5 m of the portal calls `enterPrep()`; in the prep room the same check calls `descendFloor()`.
-- Prep room (`state.prep`, `generateLayout({ prep: true })`): no clock or spawns. Holds dummy enemies (`e.dummy`: no AI, no health loss, and they never lock the gear bag), the floor's uncollected loot, the market stall and an arsenal bench pickup (`kind: 'bench'`). `lendAmmo()` fills guns for practice and `clearFloorEntities()` gives the real ammo back.
+- Prep room (`state.prep`, `generateLayout({ prep: true })`): no clock or spawns. Holds dummy enemies (`e.dummy`: no AI, no health loss, and they never lock the gear bag), the floor's uncollected loot, the market stall and an arsenal bench pickup (`kind: 'bench'`) that salvages spare gear and guns for credits. `lendAmmo()` fills guns for practice and `clearFloorEntities()` gives the real ammo back.
 - `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no champion stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
 - `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, shows the gate note and banner. Depth 10 schedules the victory screen.
 - `sealFloor()`: ends the run when the clock reaches zero; mode `sealed`, records saved, sealed overlay shown.

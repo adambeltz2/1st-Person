@@ -1,7 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO } from '../src/dungeon.js';
-import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES } from '../src/loot.js';
+import { generateGear, activeSets, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
@@ -10,7 +10,7 @@ import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFE
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
-import { readPad, applyDeadzone, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
+import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 
@@ -96,6 +96,13 @@ let legendaryRolls = 0;
 for (let i = 0; i < 3000; i++) if (generateGear({ level: 10, luck: 5 }).rarity === 'legendary') legendaryRolls++;
 check('legendary gear drops from normal rolls', legendaryRolls > 0, `0 in 3000`);
 
+// Salvage refunds: 30% of value rounded to whole credits, 50% for legendary.
+check('salvage rates are 30% and 50%', SALVAGE_RATE === 0.3 && SALVAGE_LEGENDARY_RATE === 0.5);
+check('salvage refund rounds to whole credits', salvageRefund({ value: 10, rarity: 'common' }) === 3 && salvageRefund({ value: 15, rarity: 'common' }) === 5 && salvageRefund({ value: 11, rarity: 'rare' }) === 3 && salvageRefund({ value: 22, rarity: 'epic' }) === 7);
+check('legendary salvage pays 50% rounded', salvageRefund({ value: 15, rarity: 'legendary' }) === 8 && salvageRefund({ value: 10, rarity: 'legendary' }) === 5 && salvageRefund({ value: 1, rarity: 'legendary' }) === 1);
+check('junk items have no salvage value', salvageRefund(null) === 0 && salvageRefund({ value: 'x' }) === 0 && salvageRefund({ value: -5 }) === 0);
+check('rare and better salvage asks first', !salvageNeedsConfirm({ rarity: 'common' }) && !salvageNeedsConfirm({ rarity: 'uncommon' }) && salvageNeedsConfirm({ rarity: 'rare' }) && salvageNeedsConfirm({ rarity: 'epic' }) && salvageNeedsConfirm({ rarity: 'legendary' }));
+
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
   connected: true, id: 'Mock Pad (STANDARD GAMEPAD)',
@@ -104,6 +111,13 @@ const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
 });
 check('pad deadzone ignores small drift', applyDeadzone(0.12) === 0 && applyDeadzone(-0.1) === 0);
 check('pad deadzone reaches full tilt', applyDeadzone(1) === 1 && applyDeadzone(-1) === -1);
+check('the deadzone setting changes stick response', readPad([mockPad([0.2, 0, 0, 0])], [], { deadzone: 0.3 }).moveX === 0 && readPad([mockPad([0.2, 0, 0, 0])], [], { deadzone: 0.05 }).moveX > 0);
+let buzz = null;
+const buzzPad = { vibrationActuator: { playEffect: (type, spec) => { buzz = { type, ...spec }; return Promise.resolve('complete'); } } };
+check('vibration off does nothing', vibratePad(buzzPad, { vibration: false }, 'hurt') === false && buzz === null);
+check('vibration without browser support does nothing', vibratePad({}, { vibration: true }, 'hurt') === false && vibratePad(null, { vibration: true }, 'hurt') === false);
+check('vibration failure is ignored', vibratePad({ vibrationActuator: { playEffect: () => { throw new Error('unsupported'); } } }, { vibration: true }, 'hurt') === false);
+check('vibration plays when on and supported', vibratePad(buzzPad, { vibration: true }, 'hurt') === true && buzz && buzz.type === 'dual-rumble' && buzz.duration > 0);
 check('no pad gives no input', readPad([null, undefined], []) === null && readPad([], []) === null);
 const tilt = readPad([mockPad([0.9, -1, 0.8, 0], [PAD_BUTTONS.LT, PAD_BUTTONS.RT])], []);
 check('left stick moves and LT sprints', tilt && tilt.moveX > 0.8 && tilt.moveY < -0.9 && tilt.sprint, JSON.stringify(tilt && { mx: tilt.moveX, my: tilt.moveY }));
@@ -172,6 +186,12 @@ const freshSettings = normalizeSettings({});
 check('grain starts on and the low-quality preset starts off', freshSettings.grain === true && freshSettings.lowQuality === false);
 check('graphics flags keep stored values', normalizeSettings({ grain: false, lowQuality: true }).grain === false && normalizeSettings({ lowQuality: true }).lowQuality === true);
 check('the tutorial starts on and remembers when skipped', freshSettings.tutorialDone === false && normalizeSettings({ tutorialDone: true }).tutorialDone === true);
+check('old settings gain controller defaults', freshSettings.deadzone === 0.18 && freshSettings.controllerAim === 1 && freshSettings.vibration === false);
+const controllerHigh = normalizeSettings({ deadzone: 9, controllerAim: 9, vibration: true });
+const controllerLow = normalizeSettings({ deadzone: -1, controllerAim: 0, vibration: 0 });
+check('controller settings stay in range', controllerHigh.deadzone === 0.35 && controllerHigh.controllerAim === 2 && controllerHigh.vibration === true && controllerLow.deadzone === 0.05 && controllerLow.controllerAim === 0.5 && controllerLow.vibration === false);
+check('controller settings keep stored values', normalizeSettings({ deadzone: 0.24, controllerAim: 1.5, vibration: true }).deadzone === 0.24 && normalizeSettings({ controllerAim: 1.5 }).controllerAim === 1.5);
+check('old cloud settings gain controller defaults', mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.deadzone === 0.18 && mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.controllerAim === 1 && mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.vibration === false);
 
 // --- Key bindings ------------------------------------------------------------
 check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));

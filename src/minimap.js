@@ -1,8 +1,9 @@
-// The corner map: explored rooms, the gate, awake enemies and you.
+// The corner map: explored rooms, the gate, seen loot and stations, awake enemies and you.
 import { GRID, ORIGIN, CELL } from './dungeon.js';
+import { RARITIES } from './loot.js';
 
 export function createMinimap({
-  els, state, enemies, player,
+  els, state, enemies, player, pickups,
 }) {
   // ---------------------------------------------------------------------------
   // Minimap
@@ -59,6 +60,54 @@ export function createMinimap({
     ctx.lineWidth = 1.2;
     ctx.strokeRect(-ps, -ps, ps * 2, ps * 2);
     ctx.restore();
+
+    // Seen loot and stations sit under the enemy marks so fights stay readable.
+    const seenAt = (x, z) => {
+      const [cx, cz] = layout.cellOf(x, z);
+      return layout.floorAt(cx, cz) && state.discovered.has(layout.index(cx, cz));
+    };
+    const mark = (x, z, color, shape, size = 2.7) => {
+      const gx = mx(x), gz = mz(z);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#120b10';
+      ctx.lineWidth = 1;
+      if (shape === 'square') {
+        ctx.fillRect(gx - size, gz - size, size * 2, size * 2);
+        ctx.strokeRect(gx - size, gz - size, size * 2, size * 2);
+      } else if (shape === 'coin') {
+        ctx.beginPath();
+        ctx.arc(gx, gz, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#6b3f12';
+        ctx.beginPath();
+        ctx.arc(gx, gz, size * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(gx, gz - size * 1.3);
+        ctx.lineTo(gx + size, gz);
+        ctx.lineTo(gx, gz + size * 1.3);
+        ctx.lineTo(gx - size, gz);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    };
+    for (const p of pickups) {
+      if (!seenAt(p.x, p.z)) continue;
+      if (p.kind === 'chest') {
+        if (!p.opened) mark(p.x, p.z, '#c04bff', 'square');
+      } else if (p.kind === 'bench') {
+        mark(p.x, p.z, '#ffc24a', 'square');
+      } else if (p.kind === 'market') {
+        if (p.sold.size < p.stock.length) mark(p.x, p.z, '#ffc24a', 'coin');
+      } else if (p.kind === 'weapon' || p.kind === 'gear') {
+        const item = p.kind === 'weapon' ? p.weapon : p.gear;
+        const color = (RARITIES[item.rarity] || RARITIES.common).color;
+        mark(p.x, p.z, color, 'diamond');
+      }
+    }
 
     // Awake enemies.
     for (const e of enemies) {

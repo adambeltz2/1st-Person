@@ -15,6 +15,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Gun sounds are rebuilt so each gun hits like its size (#129).
 - Reloading is now an animation for each gun, with matching sounds, in place of the loading bar (#129).
 
+## [1.9.0] - 2026-12-28
+
+### Added
+
+- The corner minimap now marks seen chests, the prep room bench, the Ash Market and uncollected guns and gear. Marks vanish when the item is taken, the chest opens or the stall sells out (#118).
+- Controller settings on the pause screen: stick deadzone, right-stick aim speed and vibration. Vibration is off by default and uses the gamepad when the browser supports it (#109).
+- Salvage spare gear and spare guns for credits at the prep room bench or in the Field Arsenal gear bag. Items pay 30% of value, legendary items pay 50%, and rare or better items ask first. Worn gear and the held gun cannot be salvaged (#108).
+
 ## [1.8.0] - 2026-12-28
 
 ### Added

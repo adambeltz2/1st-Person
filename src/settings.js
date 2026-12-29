@@ -8,8 +8,10 @@ export const SETTING_RANGES = {
   effects: { def: 1, min: 0, max: 1 },
   sensitivity: { def: 1, min: 0.2, max: 3 },
   fov: { def: 78, min: 65, max: 100 },
+  deadzone: { def: 0.18, min: 0.05, max: 0.35 },
+  controllerAim: { def: 1, min: 0.5, max: 2 },
 };
-export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'tutorialDone'];
+export const SETTING_FLAGS = ['muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality', 'vibration', 'tutorialDone'];
 // Flags that start on for a new player. The rest start off.
 export const SETTING_FLAG_DEFAULTS = { grain: true };
 

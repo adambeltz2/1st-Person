@@ -3655,6 +3655,7 @@ body.no-grain .fx-grain {
 .comfort-grid input[type='range'] { width: 100%; accent-color: #ff9b28; pointer-events: auto; }
 .comfort-grid button { justify-self: start; }
 .comfort-grid output { text-align: right; color: var(--muted); }
+.comfort-heading { grid-column: 1 / -1; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(240, 225, 200, 0.14); color: var(--gold); letter-spacing: 0.18em; }
 #pause.overlay { overflow-y: auto; }
 
 /* Seed field and Daily Pit on the title screen. */
@@ -3683,7 +3684,7 @@ body.no-grain .fx-grain {
 /* Gear sets and the spare-gear bag in the field arsenal. */
 .gear-sets { margin: 8px 0 6px; }
 .bag-item { display: flex; flex-direction: column; gap: 6px; }
-.bag-actions { display: flex; gap: 8px; }
+.bag-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bag-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
 .lc-set { margin-top: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: #ffd071; }
 #market.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
@@ -3691,6 +3692,19 @@ body.no-grain .fx-grain {
 /* Spares are compact so the guns below stay in view. */
 .gear-bag .lc-icon, .gear-bag .lc-foot { display: none; }
 .gear-bag .loot-card { min-height: 0; }
+
+/* Arsenal bench: salvage spares for credits in the prep room. */
+#bench.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+.bench-card { width: min(620px, 92vw); height: auto; max-height: 92vh; overflow-y: auto; pointer-events: auto; }
+.bench-items { display: grid; gap: 8px; margin: 14px 0 10px; }
+.bench-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; background: rgba(15, 11, 17, 0.75); border-left: 5px solid var(--rc); }
+.bench-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bench-name { font-weight: 700; font-size: 14px; color: #f2e4ce; }
+.bench-meta { font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; color: var(--rc); }
+.bench-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.bench-actions .btn { padding: 7px 12px; font-size: 12px; }
+.bench-hint { margin: 0 0 14px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: #b8a594; }
+.bench-empty { margin: 0; font-size: 13px; color: #b8a594; }
 
 /* Respect the system "reduce motion" setting: no pulses, blinks or slide-ins. */
 @media (prefers-reduced-motion: reduce) {
