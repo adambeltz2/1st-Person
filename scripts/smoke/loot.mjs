@@ -111,6 +111,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     const dummy = g.enemies.find((e) => e.dummy);
     const dummyAt = dummy ? { x: dummy.x, z: dummy.z } : null;
     const enemies0 = g.enemies.splice(0, g.enemies.length);
+    if (dummy) g.enemies.push(dummy); // the practice target keeps its own mark on the map
     g.player.pos.x = -999; g.player.pos.z = -999; // keep the player arrow off the marks
     const sample = (x, z) => {
       g.drawMinimap(1);
@@ -129,7 +130,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     g.pickupGear(drop);
     out.gearTaken = sample(drop.x, drop.z);
     g.player.pos.x = p0.x; g.player.pos.z = p0.z;
-    g.enemies.push(...enemies0);
+    g.enemies.splice(0, g.enemies.length, ...enemies0);
     return out;
   });
   // The coin's centre is a dark gold dot over gold, so allow a blend from pixel rounding.
