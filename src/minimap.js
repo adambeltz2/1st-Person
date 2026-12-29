@@ -1,4 +1,4 @@
-// The corner map: explored rooms, the gate, seen loot and stations, awake enemies and you.
+// The corner map: explored rooms, the gate, seen loot and stations, practice targets, awake enemies and you.
 import { GRID, ORIGIN, CELL } from './dungeon.js';
 import { RARITIES } from './loot.js';
 
@@ -95,6 +95,20 @@ export function createMinimap({
         ctx.beginPath();
         ctx.arc(gx, gz, size * 0.34, 0, Math.PI * 2);
         ctx.fill();
+      } else if (shape === 'bullseye') {
+        // A pale ring with a pale centre dot, so a practice target never looks like a foe.
+        ctx.beginPath();
+        ctx.arc(gx, gz, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#120b10';
+        ctx.beginPath();
+        ctx.arc(gx, gz, size * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(gx, gz, size * 0.34, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         ctx.beginPath();
         ctx.moveTo(gx, gz - size * 1.3);
@@ -126,9 +140,15 @@ export function createMinimap({
       }
     }
 
+    // Practice targets: a pale bullseye at the dummy's spot, apart from enemy marks.
+    for (const e of enemies) {
+      if (e.dead || !e.dummy) continue;
+      mark(e.x, e.z, '#dfe9f5', 'bullseye', 3.2);
+    }
+
     // Awake enemies.
     for (const e of enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.dummy) continue;
       ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
       ctx.beginPath();
       ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);

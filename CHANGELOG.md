@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The minimap now marks practice targets in the prep room with a pale bullseye, so they stand apart from enemies. The bench and the Ash Market keep their gold square and gold coin (#229).
+
 ### Fixed
 
 - When the cloud refuses a save, the account bar now says the database rules need updating, not just that sync failed. **Owner:** publish `firestore.rules` in the Firebase console; it has changed since it was first published (#52).
