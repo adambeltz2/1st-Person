@@ -113,6 +113,8 @@ export function createMinimap({
         if (!p.opened) mark(p.x, p.z, '#c04bff', 'square');
       } else if (p.kind === 'echo') {
         if (!p.woken) mark(p.x, p.z, '#7fe6ff', 'coin', 3.4);
+      } else if (p.kind === 'wartable') {
+        mark(p.x, p.z, '#ff543d', 'square');
       } else if (p.kind === 'bench') {
         mark(p.x, p.z, '#ffc24a', 'square');
       } else if (p.kind === 'market') {

@@ -23,6 +23,8 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/presets.js` | Saved gear loadout presets: saving, wearing and deleting them. |
 | `src/crash.js` | The message shown when the game cannot start, keeps failing or loses the graphics. |
 | `src/champion.js` | The champion story and the saved champion profile. |
+| `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
+| `src/warmap.js` | Paints the war map on a canvas. |
 | `src/echoes.js` | Echoes of the fallen: saving, placing and waking your echo. |
 | `src/runner.js` | The Flayed Runner model. |
 | `src/foes.js` | Enemy behaviour: chasing, attacking, the Penitent's fuse and dying. |
