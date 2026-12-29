@@ -107,7 +107,7 @@ export function createInput({
     const nextRoot = visibleScreen();
     const next = key && nextRoot ? nextRoot.querySelector(key) : null;
     if (next && !next.disabled && next.getClientRects().length > 0) next.focus({ preventScroll: true });
-    else ensurePadFocus();
+    else syncScreenFocus(true); // closed, opened or changed screens: go at once, not on the next frame
     return true;
   }
 
@@ -141,9 +141,11 @@ export function createInput({
     if (root && root.contains(e.target)) screenFocus.set(root, e.target);
   });
 
-  function syncScreenFocus() {
+  // `force` also runs when the screen did not change since the last frame: a key
+  // sequence can open and close a screen between two frames.
+  function syncScreenFocus(force = false) {
     const root = visibleScreen();
-    if (root === focusRoot) return;
+    if (!force && root === focusRoot) return;
     focusRoot = root;
     if (!root) {
       screenStack.length = 0;
@@ -156,7 +158,7 @@ export function createInput({
       screenStack.length = seen + 1;
       const saved = screenFocus.get(root);
       if (saved && saved.isConnected && saved.getClientRects().length > 0 && !saved.disabled) {
-        saved.focus({ preventScroll: true });
+        if (saved !== document.activeElement) saved.focus({ preventScroll: true });
         return;
       }
     } else {
@@ -526,7 +528,7 @@ export function createInput({
       }
     }
     if (state.codexOpen) {
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeCodex(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeCodex(); syncScreenFocus(true); return; }
       if (code === 'Enter' || code === 'Space') {
         const button = activeScreenButton();
         if (button) { e.preventDefault(); button.click(); return; }
@@ -582,29 +584,29 @@ export function createInput({
     }
     if (state.mode === 'paused') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || code === 'Backspace' || action === 'pause') { e.preventDefault(); resumeGame(); return; }
+      if (code === 'Escape' || code === 'Backspace' || action === 'pause') { e.preventDefault(); resumeGame(); syncScreenFocus(true); return; }
       if (action === 'arsenal') { e.preventDefault(); openInventory('manage'); return; }
       if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
       return;
     }
     if (state.mode === 'market') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); }
+      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeMarket(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'warmap') {
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeWarMap(); }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeWarMap(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'bench') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeBench(); }
+      if (code === 'Escape' || code === 'Backspace' || (action === 'interact' && !e.repeat)) { e.preventDefault(); closeBench(); syncScreenFocus(true); }
       return;
     }
     if (state.mode === 'inventory') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeInventory(); return; }
-      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
+      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
       if (action === 'interact' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
@@ -623,15 +625,16 @@ export function createInput({
         if (button) button.click();
         else if (state.mode === 'victory') continueEndless();
         else restartRun();
+        syncScreenFocus(true);
         return;
       }
-      if (code === 'KeyR' && state.mode !== 'victory') { e.preventDefault(); restartRun(); return; }
-      if (code === 'Escape' || code === 'Backspace') quitToTitle();
+      if (code === 'KeyR' && state.mode !== 'victory') { e.preventDefault(); restartRun(); syncScreenFocus(true); return; }
+      if (code === 'Escape' || code === 'Backspace') { quitToTitle(); syncScreenFocus(true); }
       return;
     }
     // Title screen and field manual.
     if (state.manualOpen) {
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeManual(); return; }
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeManual(); syncScreenFocus(true); return; }
       // Let readers scroll the manual. Space would otherwise click the focused Close button.
       if (els.manualScroll) {
         const page = els.manualScroll.clientHeight * 0.85;
@@ -653,6 +656,7 @@ export function createInput({
     }
     if (code === 'Enter' && state.mode === 'menu' && (document.activeElement === document.body || document.activeElement === els.seedInput)) {
       startGame();
+      syncScreenFocus(true);
     }
   }
 
