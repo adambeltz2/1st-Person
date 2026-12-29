@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Killing The Pulpit now makes you Champion of the Pit: a short story introduces Marshal Vey and the Warlands, and the title screen remembers (#183).
 
+### Changed
+
+- The CI and release workflows use actions that run on Node.js 24, which clears GitHub's deprecation warning.
+
 ## [1.14.0] - 2026-12-29
 
 ### Added
