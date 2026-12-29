@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - A plan for the Warlands campaign in `docs/CAMPAIGN.md`.
 
+### Changed
+
+- Enemy behaviour, enemy shots and the Ash Clock moved out of `src/main.js` into their own files (#143).
+
 ## [1.13.0] - 2026-12-29
 
 ### Added
