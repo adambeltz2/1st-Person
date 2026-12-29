@@ -140,6 +140,9 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/bossmoves.js` | How the two champions fight. |
 | `src/rigmoves.js` | How the Iron Mother’s war engine drives and rams. |
 | `src/warrig.js` | The war engine and the Iron Mother models. |
+| `src/weapons.js` | The guns in your hands: firing, reloading, swapping and picking up. |
+| `src/inventory.js` | The Arsenal screen and the bench. |
+| `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
 | `src/practice.js` | Boss practice from the title screen. |
 | `src/glory.js` | Glory for won missions, and the ranks it buys. |
 | `src/saltflats.js` | The salt flats: ground, rock, night sky and light. |
