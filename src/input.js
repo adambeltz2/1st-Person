@@ -243,6 +243,7 @@ export function createInput({
 
   function clearKeys() {
     for (const k in input.keys) delete input.keys[k];
+    input.sprintToggle = false;
   }
 
   function lockUnavailable() {
@@ -339,13 +340,13 @@ export function createInput({
       input.fireJustPressed = true;
       e.preventDefault();
     } else if (e.button === 2) {
-      input.mouseAim = true;
+      input.mouseAim = settings.toggleAim ? !input.mouseAim : true;
       e.preventDefault();
     }
   }
 
   function onMouseUp(e) {
-    if (e.button === 2) input.mouseAim = false;
+    if (e.button === 2 && !settings.toggleAim) input.mouseAim = false;
     if (e.button === 0) {
       input.mouseFireHeld = false;
       input.fireHeld = !!(input.pad && input.pad.fire);
@@ -408,6 +409,10 @@ export function createInput({
       if (action === 'melee') { if (!e.repeat) meleeStrike(); return; }
       if (action === 'bomb') { if (!e.repeat) throwBomb(); return; }
       if (action === 'jump') { if (!e.repeat) tryJump(); return; }
+      if (action === 'sprint' && settings.toggleSprint) {
+        if (!e.repeat) input.sprintToggle = !input.sprintToggle;
+        return;
+      }
       if (action === 'forward' || action === 'back' || action === 'left' || action === 'right' || action === 'sprint') {
         input.keys[code] = true;
         return;

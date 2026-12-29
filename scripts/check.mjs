@@ -11,6 +11,7 @@ import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFE
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
+import { createRange } from '../src/range.js';
 import { echoStats } from '../src/echoes.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
@@ -199,6 +200,9 @@ const controllerLow = normalizeSettings({ deadzone: -1, controllerAim: 0, vibrat
 check('controller settings stay in range', controllerHigh.deadzone === 0.35 && controllerHigh.controllerAim === 2 && controllerHigh.vibration === true && controllerLow.deadzone === 0.05 && controllerLow.controllerAim === 0.5 && controllerLow.vibration === false);
 check('controller settings keep stored values', normalizeSettings({ deadzone: 0.24, controllerAim: 1.5, vibration: true }).deadzone === 0.24 && normalizeSettings({ controllerAim: 1.5 }).controllerAim === 1.5);
 check('old cloud settings gain controller defaults', mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.deadzone === 0.18 && mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.controllerAim === 1 && mergeSave(save(1, 0.3, 1), { record: { bestWave: 1 }, settings: { volume: 0.3 }, updatedAt: 5 }).settings.vibration === false);
+check('sights and sprint toggles start off', freshSettings.toggleAim === false && freshSettings.toggleSprint === false);
+check('toggle settings keep stored values', normalizeSettings({ toggleAim: true, toggleSprint: 1 }).toggleAim === true && normalizeSettings({ toggleSprint: 1 }).toggleSprint === true);
+check('text size starts normal and stays in three steps', freshSettings.textSize === 1 && normalizeSettings({ textSize: 9 }).textSize === 2 && normalizeSettings({ textSize: -3 }).textSize === 0 && normalizeSettings({ textSize: 1.6 }).textSize === 2);
 
 // --- Key bindings ------------------------------------------------------------
 check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
@@ -339,6 +343,16 @@ check('a stronger effect takes over', dot.weapon === weakGun && dot.dps === 50);
 dot.time = 0;
 refreshDot(dot, 5, strongGun, 3.2);
 check('an ended effect starts fresh', dot.weapon === strongGun && dot.dps === 5);
+
+// Practice-range readout: total damage and damage per second, reset on a new target or idle.
+const range = createRange();
+range.hit('a', 100, 1000);
+check('the range readout starts on the first hit', range.read(1000)?.total === 100 && range.read(1000)?.dps === 250);
+range.hit('a', 100, 1400);
+check('the range readout adds hits and averages over the window', range.read(1400)?.total === 200 && range.read(1400)?.dps === 500);
+range.hit('b', 50, 1500);
+check('a new target resets the range readout', range.read(1500)?.total === 50);
+check('an idle range readout clears', range.read(5000) === null);
 
 // Echoes: the fight scales with depth and with the gun the echo holds.
 const e2 = echoStats(2, 'common'), e10 = echoStats(10, 'rare'), e20 = echoStats(20, 'legendary');

@@ -11,7 +11,7 @@ One Firestore document per player: `players/{uid}`.
 | `record.bestWave` | Deepest depth reached. |
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
-| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `tutorialDone` and `bindings`. |
+| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). |
 | `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |

@@ -99,6 +99,7 @@
         <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
         <div id="toast" class="toast" aria-live="polite"></div>
         <div id="reload-cue" class="reload-cue hidden" role="status">RELOADING</div>
+        <div id="range-readout" class="range-readout hidden" role="status"></div>
         <div id="ammo-warning" class="ammo-warning hidden">OUT OF AMMO — SWITCH WEAPONS</div>
 
         <div class="hud-bottom-left">
@@ -267,6 +268,15 @@
               <span>LOW QUALITY</span>
               <button id="set-lowq" class="chip-btn" type="button">OFF</button>
               <output></output>
+              <span>TEXT SIZE</span>
+              <button id="set-textsize" class="chip-btn" type="button" aria-label="Text size: NORMAL">NORMAL</button>
+              <output></output>
+              <span>TOGGLE SIGHTS</span>
+              <button id="set-toggle-aim" class="chip-btn" type="button">OFF</button>
+              <output></output>
+              <span>TOGGLE SPRINT</span>
+              <button id="set-toggle-sprint" class="chip-btn" type="button">OFF</button>
+              <output></output>
               <div class="comfort-heading">CONTROLLER</div>
               <label for="set-deadzone">STICK DEADZONE</label>
               <input id="set-deadzone" type="range" min="5" max="35" aria-describedby="hint-deadzone" />
@@ -433,7 +443,7 @@
           <div class="manual-grid">
             <article class="manual-card">
               <h3>THE JOB</h3>
-              <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to reach the <b>prep room</b>, where you try guns on targets and look over your loot with no clock. Its gate leads down. Every fifth depth holds a champion. Break The Pulpit on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore. It marks an unopened chest with a purple square, the bench with a gold square, a gun or gear piece with a diamond in its rarity colour, and the Ash Market with a gold coin. A mark vanishes when you take the item, open the chest or buy the stall out.</p>
+              <p>You are alone in the Pit, a labyrinth of ruins run by the Ashen Choir. Every depth is a new random floor. Some floors are dungeons of rooms and corridors: explore, wake the packs and clear them. Some floors are open arenas: stand your ground and survive the waves. When the floor is clear, the rune gate opens: walk into it to reach the <b>prep room</b>, where you try guns on targets and look over your loot with no clock. The targets show the total damage and the damage per second for each test. Its gate leads down. Every fifth depth holds a champion. Break The Pulpit on depth 10 to silence the Pit, or keep going for better guns. <b>Depth cleared, gate open</b> means the gold diamond on your map is the way down. Your map fills in as you explore. It marks an unopened chest with a purple square, the bench with a gold square, a gun or gear piece with a diamond in its rarity colour, and the Ash Market with a gold coin. A mark vanishes when you take the item, open the chest or buy the stall out.</p>
               <h3>CHAMPION</h3>
               <p>Kill The Pulpit on depth 10 to become Champion of the Pit and hear what waits above it. The title screen remembers.</p>
               <h3>ECHOES</h3>
@@ -492,12 +502,12 @@
             </article>
             <article class="manual-card">
               <h3>CONTROLS</h3>
-              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys. Controller players can also change the stick deadzone, right-stick aim speed and vibration there. New players see short tips as they play; you can skip them on the pause screen.</p>
+              <p>Play with a keyboard and mouse, or plug in a controller. A standard-mapping gamepad (Xbox, PlayStation, 8BitDo and similar) works in the game and in every menu. Press a button on the pad to switch to it; move the mouse or press a key to switch back. You can change the keyboard keys on the pause screen. The hints here use your keys. Controller players can also change the stick deadzone, right-stick aim speed and vibration there. You can also set sights and sprint to toggle instead of hold, and change the text size. New players see short tips as they play; you can skip them on the pause screen.</p>
               <div class="controls-grid manual-controls">
                 <div><kbd data-key="move">W A S D</kbd><span>Move</span></div>
                 <div><kbd>MOUSE</kbd><span>Aim</span></div>
                 <div><kbd>LMB</kbd><span>Shoot</span></div>
-                <div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>
+                <div><kbd>RMB</kbd><span>Aim down sights (hold, or toggle on the pause screen)</span></div>
                 <div><kbd data-key="reload">R</kbd><span>Reload</span></div>
                 <div><kbd data-key="melee">V</kbd><span>Melee strike</span></div>
                 <div><kbd data-key="bomb">G</kbd><span>Throw a bomb</span></div>

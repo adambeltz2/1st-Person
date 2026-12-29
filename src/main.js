@@ -14,6 +14,7 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CLOCK_CARRY_CAP, CHAMPIONS, bossFor, CELL, GRID, ORIGIN } from './dungeon.js';
 import { createEchoes } from './echoes.js';
 import { createChampion } from './champion.js';
+import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, ELEMENTS, rarityOf, elementOf, featuredLoot, RARITY_ORDER, LEGENDARIES, weaponIcon, GEAR_ORDER, GEAR_SLOTS, gearStatText, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
@@ -64,7 +65,7 @@ const els = {
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
   crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'),
-  interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'),
+  interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'), rangeReadout: $('range-readout'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
@@ -290,8 +291,9 @@ const input = {
   mode: 'kbm', pad: null, padButtons: [], padNavTimer: 0, padNavX: 0, padNavY: 0,
   wheelAcc: 0, wheelAt: 0, wheelSwitched: false,
   fireBufferedAt: -1e9,
-  mouseAim: false, padAim: false,
+  mouseAim: false, padAim: false, sprintToggle: false,
 };
+const range = createRange();
 const enemies = [];
 const pickups = [];
 const bolts = [];
@@ -712,6 +714,7 @@ function applyDamage(enemy, amount, opts = {}) {
   enemy.barVisibleTimer = 4.5;
   enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
   if (!enemy.dummy) state.run.damageDealt += dmg;
+  else range.hit(enemy, dmg, performance.now());
 
   if (enemy.info.boss && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.35) {
     enemy.enraged = true;
@@ -753,6 +756,7 @@ function tickStatuses(enemy, dt) {
       damageHealth(enemy, dmg, s.weapon, key);
       enemy.flash = Math.max(enemy.flash, 0.35);
       if (!enemy.dummy) state.run.damageDealt += dmg;
+      else range.hit(enemy, dmg, performance.now());
       if (state.mode === 'playing') {
         tmpV1.set(enemy.x + randRange(-0.3, 0.3), Math.min(enemy.height * 0.66, 1.7), enemy.z + randRange(-0.25, 0.25));
         spawnFloater(tmpV1, dmg, key === 'burn' ? 'fire' : 'corrode');
@@ -1094,7 +1098,8 @@ function updatePlayer(dt, t) {
   const moveX = -sinY * fwd + cosY * str;
   const moveZ = -cosY * fwd - sinY * str;
   player.strafeAmt = str;
-  const wantSprint = (isActionDown(keys, settings.bindings, 'sprint') || (pad && pad.sprint)) && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
+  const sprintHeld = isActionDown(keys, settings.bindings, 'sprint') || (settings.toggleSprint && input.sprintToggle) || (pad && pad.sprint);
+  const wantSprint = sprintHeld && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
   // Boots move the legs; Windstep stacks add more speed for a few seconds after kills.
@@ -1495,7 +1500,9 @@ function saveSettings() {
 }
 // Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
 const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100], ['set-music', 'music', 100], ['set-deadzone', 'deadzone', 100], ['set-controller-aim', 'controllerAim', 100]];
-const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality'], ['set-vibration', 'vibration']];
+const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality'], ['set-vibration', 'vibration'], ['set-toggle-aim', 'toggleAim'], ['set-toggle-sprint', 'toggleSprint']];
+const TEXT_SIZES = ['SMALL', 'NORMAL', 'LARGE'];
+const TEXT_SCALE = [0.9, 1, 1.15];
 
 function registerSettingControls() {
   for (const [id, key, scale] of SETTING_SLIDERS) {
@@ -1511,11 +1518,33 @@ function registerSettingControls() {
   for (const [id, key] of SETTING_TOGGLES) {
     document.getElementById(id).addEventListener('click', () => {
       settings[key] = !settings[key];
+      if (key === 'toggleAim' && !settings.toggleAim) input.mouseAim = false;
+      if (key === 'toggleSprint' && !settings.toggleSprint) input.sprintToggle = false;
+      if (key === 'toggleAim') renderKeybinds();
       saveSettings();
       syncSettingsUI(false);
       applyGraphicsSettings();
       audio.ui();
     });
+  }
+  const textBtn = document.getElementById('set-textsize');
+  if (textBtn) {
+    textBtn.addEventListener('click', () => {
+      settings.textSize = (Math.round(settings.textSize) + 1) % TEXT_SIZES.length;
+      saveSettings();
+      syncSettingsUI(false);
+      audio.ui();
+    });
+  }
+}
+
+function applyTextSize() {
+  const size = Math.max(0, Math.min(TEXT_SIZES.length - 1, Math.round(settings.textSize)));
+  document.documentElement.style.setProperty('--text-scale', String(TEXT_SCALE[size]));
+  const btn = document.getElementById('set-textsize');
+  if (btn) {
+    btn.textContent = TEXT_SIZES[size];
+    btn.setAttribute('aria-label', `Text size: ${TEXT_SIZES[size]}`);
   }
 }
 
@@ -1540,7 +1569,7 @@ function renderKeybinds() {
   rows.push(
     '<div><kbd>MOUSE</kbd><span>Aim</span></div>',
     '<div><kbd>LMB</kbd><span>Shoot</span></div>',
-    '<div><kbd>HOLD RMB</kbd><span>Aim down sights</span></div>',
+    `<div><kbd>${settings.toggleAim ? 'RMB' : 'HOLD RMB'}</kbd><span>Aim down sights</span></div>`,
     '<div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>'
   );
   els.keybindGrid.innerHTML = rows.join('');
@@ -1646,6 +1675,7 @@ function syncSettingsUI(showIndicator = false) {
   }
   applyKeyLabels();
   applyGraphicsSettings();
+  applyTextSize();
 }
 function toggleMute() {
   audio.init();
@@ -2833,6 +2863,14 @@ function updateHudDynamic(dt) {
   const noAmmo = !!w && !w.infinite && w.mag <= 0 && w.reserve <= 0;
   els.ammoWarning.classList.toggle('hidden', !(noAmmo && !player.reloading));
   els.reloadCue.classList.toggle('hidden', !player.reloading);
+  const rangeNow = state.prep ? range.read(performance.now()) : null;
+  if (rangeNow) {
+    const txt = `DPS ${rangeNow.dps} · TOTAL ${rangeNow.total}`;
+    if (els.rangeReadout.textContent !== txt) els.rangeReadout.textContent = txt;
+    els.rangeReadout.classList.remove('hidden');
+  } else {
+    els.rangeReadout.classList.add('hidden');
+  }
 
   const boss = state.boss;
   if (boss && !boss.dead) {
