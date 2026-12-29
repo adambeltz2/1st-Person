@@ -6,9 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-29
+
 ### Added
 
-- Echoes of the fallen: when a run ends, your best gun stays at that depth. Wake your echo there on a later run and beat it to take the gun back.
+- Echoes of the fallen: when a run ends, your best gun stays at that depth. Wake your echo there on a later run and beat it to take the gun back (#171).
 
 ## [1.12.0] - 2026-12-29
 
