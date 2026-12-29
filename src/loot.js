@@ -155,6 +155,12 @@ export const LEGENDARIES = [
     redText: 'The cold keeps what it takes.', desc: 'Heals for 10% of damage dealt. Freezes targets solid.',
     overrides: { damage: 14, fireRate: 1.45, mag: 6, reload: 1.85, spread: 0.072, pellets: 8, crit: 1.35 },
   },
+  // Relics: a warlord's own gun. `relic` keeps it out of every random roll.
+  {
+    name: 'Mother’s Ram', type: 'shotgun', element: 'fire', effect: 'ram', mfr: 'rustworks', relic: true,
+    redText: 'Get out of the lane.', desc: 'Every pellet shoves its target back. Sets targets alight.',
+    overrides: { damage: 19, fireRate: 1.3, mag: 6, reload: 1.8, spread: 0.06, pellets: 10, crit: 1.4 },
+  },
 ];
 
 let nextId = 1;
@@ -191,12 +197,13 @@ export function rollRarity(level = 1, luck = 0, minRarity = 'common') {
 export function generateWeapon(options = {}) {
   const level = Math.max(1, Math.round(options.level || 1));
   const luck = options.luck || 0;
-  const wantLegendary = options.forceLegendary || options.rarity === 'legendary';
+  const wantLegendary = options.forceLegendary || options.rarity === 'legendary' || !!options.relic;
   let rarity = wantLegendary ? 'legendary' : (options.rarity && RARITIES[options.rarity] ? options.rarity : rollRarity(level, luck, options.minRarity || 'common'));
   let legendary = null;
   if (rarity === 'legendary') {
-    const pool = options.type ? LEGENDARIES.filter((l) => l.type === options.type) : LEGENDARIES;
-    legendary = pick(pool.length ? pool : LEGENDARIES);
+    const rolled = LEGENDARIES.filter((l) => !l.relic);
+    const pool = options.type ? rolled.filter((l) => l.type === options.type) : rolled;
+    legendary = LEGENDARIES.find((l) => l.relic && l.name === options.relic) || pick(pool.length ? pool : rolled);
     rarity = 'legendary';
   }
   const rarityInfo = RARITIES[rarity];
