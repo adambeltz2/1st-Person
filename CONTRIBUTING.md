@@ -36,6 +36,10 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 - **One release owner.** Only the release owner opens release PRs and tags versions. The release owner is **Freebuff**. The repository owner can change this by editing this line.
   - Everyone else: merge your work with its `Unreleased` lines, then tell the release owner your batch is ready, in a comment on your last PR. Do not bump the version.
   - Release owner: before you open a release PR, check that no release PR is already open.
+- **One merge at a time.** Developers share `main` and `CHANGELOG.md`, so merging at once sends each other back to update and retest.
+  - While a release PR is open, nothing else merges.
+  - Before you merge or open a release PR, look for another developer's PR that is ready to merge, and let it finish first.
+  - After you bring `main` into your branch, check that your changelog lines are still under `Unreleased`, not inside a released version.
 - **Every batch of merged changes ends with a full release.** Do not stop after merging fix PRs. The release owner runs these steps:
   1. Open a release PR (`chore/release-vX.Y.Z`) that bumps the version in `package.json` and the lockfile, moves the `Unreleased` lines under `## [X.Y.Z] - YYYY-MM-DD`, and updates the README version line.
   2. Merge the release PR after CI passes.
