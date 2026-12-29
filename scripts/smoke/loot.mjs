@@ -1,0 +1,137 @@
+// Picking up guns, the Cursed Chest, the Ash Market, the bench and the minimap marks.
+export default async function loot({ page, until, key, check, startRun }) {
+  await startRun();
+  // Loot on the floor, the chest, the Ash Market and the end screen.
+  await page(() => {
+    const g = window.__game;
+    g.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60);
+    g.player.weapons[2] = g.player.weapons[3] = null;
+    window.__guns = g.player.weapons.filter(Boolean).length;
+    const drop = g.give({ legendary: false });
+    Object.assign(drop, { x: g.player.pos.x, z: g.player.pos.z, y: 0, vx: 0, vz: 0, vy: 0, settled: true });
+  });
+  await until(() => window.__game.player.weapons.filter(Boolean).length > window.__guns, 'a gun to be picked up');
+  check('walking over a gun picks it up', true);
+
+  const chest = await page(() => {
+    const g = window.__game;
+    for (let seed = 1; seed < 100; seed++) {
+      g.beginFloor(3, seed);
+      const c = g.state.layout.chest;
+      if (!c) continue;
+      window.__quiet();
+      window.__chestPos = { x: c.x, z: c.z };
+      g.player.pos.set(c.x + 1.2, 0, c.z);
+      return true;
+    }
+    return false;
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Cursed Chest'), 'the chest prompt');
+  const chestSample = () => page(() => {
+    const g = window.__game;
+    const p0 = { x: g.player.pos.x, z: g.player.pos.z };
+    g.player.pos.x = -999; g.player.pos.z = -999; // keep the player arrow off the mark
+    g.drawMinimap(1);
+    const pt = g.minimapPoint(window.__chestPos.x, window.__chestPos.z);
+    const d = document.getElementById('minimap').getContext('2d').getImageData(Math.floor(pt.x), Math.floor(pt.y), 1, 1).data;
+    g.player.pos.x = p0.x; g.player.pos.z = p0.z;
+    return [d[0], d[1], d[2]];
+  });
+  const chestMark = await chestSample();
+  await key('KeyE', 'e');
+  check('a cursed chest opens', chest && await page(() => window.__game.enemies.length >= 3));
+  const chestMarkAfter = await chestSample();
+  check('the minimap marks the chest in purple until it opens', chestMark.join() === '192,75,255' && chestMarkAfter.join() !== '192,75,255', `${chestMark} -> ${chestMarkAfter}`);
+
+  await page(() => { const g = window.__game; g.beginFloor(1, 1); g.enterPrep(); g.state.credits = 9999; g.openMarket(g.pickups.find((p) => p.kind === 'market')); });
+  check('the Ash Market opens', await page(() => window.__game.state.mode === 'market'));
+  await page(() => document.querySelector('#market-items button[data-item]:not([disabled])')?.click());
+  check('the Ash Market sells', await page(() => window.__game.state.credits < 9999));
+  await key('Escape', 'Escape');
+  check('the Ash Market closes', await page(() => window.__game.state.mode === 'playing'));
+
+  // The prep room bench lists spares, pays salvage and keeps worn gear and the held gun out.
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.state.credits = 50;
+    g.player.bag.length = 0;
+    g.player.weapons[1] = g.player.weapons[2] = g.player.weapons[3] = null;
+    window.__benchGear = g.generateGear({ slot: 'mask', rarity: 'common', level: 1 });
+    g.player.bag.push(window.__benchGear);
+    g.openBench();
+  });
+  const benchOpen = await page(() => ({
+    mode: window.__game.state.mode,
+    shown: !document.getElementById('bench').classList.contains('hidden'),
+    rows: [...document.querySelectorAll('#bench-items .bench-row .bench-name')].map((n) => n.textContent),
+    button: document.querySelector('#bench-items [data-bench-salvage="gear:0"]')?.textContent || '',
+    gearName: window.__benchGear.name,
+  }));
+  const benchRefund = Number((benchOpen.button.match(/\$(\d+)/) || [])[1] || 0);
+  check('the bench lists only the spare gear with its salvage price', benchOpen.mode === 'bench' && benchOpen.shown && benchOpen.rows.length === 1 && benchOpen.rows[0] === benchOpen.gearName && benchRefund > 0 && benchOpen.button.startsWith('SALVAGE $'), JSON.stringify(benchOpen));
+  await page(() => document.querySelector('#bench-items [data-bench-salvage="gear:0"]').click());
+  const benchPaid = await page(() => ({
+    credits: window.__game.state.credits,
+    bag: window.__game.player.bag.length,
+    rows: document.querySelectorAll('#bench-items .bench-row').length,
+    empty: document.querySelector('#bench-items').textContent.includes('No spare gear'),
+  }));
+  check('salvaging a common spare pays its price and clears the row', benchPaid.credits === 50 + benchRefund && benchPaid.bag === 0 && benchPaid.rows === 0 && benchPaid.empty, JSON.stringify({ benchPaid, benchRefund }));
+  await page(() => {
+    const g = window.__game;
+    g.player.bag.push(g.generateGear({ slot: 'mask', rarity: 'rare', level: 1 }));
+    g.renderBench();
+  });
+  await page(() => document.querySelector('#bench-items [data-bench-salvage="gear:0"]').click());
+  const benchConfirm = await page(() => ({
+    text: document.querySelector('#bench-items [data-bench-salvage="gear:0"]')?.textContent || '',
+    cancel: !!document.querySelector('#bench-items [data-bench-cancel]'),
+    bag: window.__game.player.bag.length,
+    credits: window.__game.state.credits,
+  }));
+  const rareRefund = Number((benchConfirm.text.match(/\$(\d+)/) || [])[1] || 0);
+  check('rare bench gear asks to confirm before it pays', benchConfirm.text.startsWith('CONFIRM SALVAGE $') && benchConfirm.cancel && benchConfirm.bag === 1 && benchConfirm.credits === 50 + benchRefund && rareRefund > 0, JSON.stringify(benchConfirm));
+  await page(() => document.querySelector('#bench-items [data-bench-salvage="gear:0"]').click());
+  const benchDone = await page(() => ({ bag: window.__game.player.bag.length, credits: window.__game.state.credits }));
+  check('confirming the salvage pays the rare price', benchDone.bag === 0 && benchDone.credits === 50 + benchRefund + rareRefund, JSON.stringify({ benchDone, rareRefund }));
+  await key('Escape', 'Escape');
+  check('Esc closes the bench', await page(() => window.__game.state.mode === 'playing' && document.getElementById('bench').classList.contains('hidden')));
+
+  // The minimap marks the seen bench, market and gear, and drops each mark when it is gone.
+  const mapMarks = await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    const ctx = document.getElementById('minimap').getContext('2d');
+    const p0 = { x: g.player.pos.x, z: g.player.pos.z };
+    const enemies0 = g.enemies.splice(0, g.enemies.length);
+    g.player.pos.x = -999; g.player.pos.z = -999; // keep the player arrow off the marks
+    const sample = (x, z) => {
+      g.drawMinimap(1);
+      const p = g.minimapPoint(x, z);
+      const d = ctx.getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1).data;
+      return [d[0], d[1], d[2]];
+    };
+    const bench = g.pickups.find((p) => p.kind === 'bench');
+    const market = g.pickups.find((p) => p.kind === 'market');
+    const out = { bench: sample(bench.x, bench.z), market: sample(market.x, market.z) };
+    market.sold = new Set(market.stock.map((item) => item.id));
+    out.marketSold = sample(market.x, market.z);
+    const gear = g.generateGear({ slot: 'mask', rarity: 'rare', level: 1 });
+    const drop = g.spawnGearPickup(gear, bench.x - 2.2, bench.z, { arc: false, silent: true });
+    out.gear = sample(drop.x, drop.z);
+    g.pickupGear(drop);
+    out.gearTaken = sample(drop.x, drop.z);
+    g.player.pos.x = p0.x; g.player.pos.z = p0.z;
+    g.enemies.push(...enemies0);
+    return out;
+  });
+  // The coin's centre is a dark gold dot over gold, so allow a blend from pixel rounding.
+  const coinShade = (rgb) => rgb[2] < rgb[1] && rgb[1] < rgb[0] && rgb[0] >= 95 && rgb[0] <= 175 && rgb[1] <= 120 && rgb[2] <= 50;
+  check('the minimap marks the bench as a gold square and the market as a gold coin', mapMarks.bench.join() === '255,194,74' && coinShade(mapMarks.market), JSON.stringify(mapMarks));
+  check('the market and gear marks vanish when the stall sells out or the gear is taken', mapMarks.marketSold.join() !== '255,194,74' && !coinShade(mapMarks.marketSold) && mapMarks.gear.join() === '66,184,255' && mapMarks.gearTaken.join() !== '66,184,255', JSON.stringify(mapMarks));
+}

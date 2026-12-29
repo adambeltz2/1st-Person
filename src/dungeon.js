@@ -377,7 +377,8 @@ export function generateLayout(opts = {}) {
   const barrels = [];
   const braziers = [];
   const bones = [];
-  const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+  // Math.hypot is far slower, and prop placement calls this hundreds of thousands of times a floor.
+  const dist2 = (ax, az, bx, bz) => Math.sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
   // Props keep 2.2 m of clear floor between each other: players pass freely and a Husk
   // (the widest walker, about 1.9 m across) never gets pinched between two props.
   const clearOfObstacles = (x, z, r) => {

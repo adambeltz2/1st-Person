@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Floors are built several times faster, with the same layout for every seed.
+- For developers: the browser test is split into areas that can run on their own, runs much faster, draws every enemy, and also tests the built game, including before a release (#166).
+
 ## [1.19.0] - 2026-12-29
 
 ### Added

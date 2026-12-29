@@ -1,0 +1,80 @@
+// The death screen, the music, the champion story and echoes.
+export default async function endings({ page, until, sleep, key, check, startRun }) {
+  await startRun();
+  await page(() => window.__game.die());
+  check('dying shows the run stats', await page(() => window.__game.state.mode === 'dead' && document.querySelector('#death-stats').children.length >= 8));
+  await page(() => {
+    window.__smokeClip = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__smokeClip = t; return Promise.resolve(); } } });
+  });
+  await page(() => document.querySelector('#death .btn-seed-link').click());
+  await sleep(50);
+  const seedLink = await page(() => ({ clip: window.__smokeClip, label: document.querySelector('#death .btn-seed-link').textContent }));
+  check('the end screen copies a seed link', seedLink.clip.endsWith('?seed=SMOKE+LINK') && seedLink.label === 'LINK COPIED', JSON.stringify(seedLink));
+  await sleep(1200); // results screens ignore input for a moment
+  await key('Enter', 'Enter');
+  await until(() => window.__game.state.mode === 'playing', 'a new run after dying');
+  check('Enter starts again', true);
+
+  // The music calms down on a results screen and drops in volume while paused.
+  await page(() => { const g = window.__game; g.restartRun(); g.spawnAt('stalker', 12); });
+  await until(() => window.__game.audio.mood === 'fight', 'the fight track');
+  await page(() => window.__game.openPause());
+  await until(() => window.__game.audio.musicDuck < 1, 'the music to turn down');
+  check('pausing turns the music down', true);
+  await page(() => window.__game.resumeGame());
+  await until(() => window.__game.audio.musicDuck === 1, 'the music to come back');
+  await page(() => window.__game.die());
+  await until(() => window.__game.audio.mood === 'calm', 'the calm track');
+  check('the death screen plays the calm track', true);
+  await page(() => window.__game.restartRun());
+
+  // Becoming champion: the story comes before the results, and keys turn its pages.
+  const story = await page(() => {
+    const g = window.__game;
+    localStorage.removeItem('dust-and-bone-champion-v1');
+    g.resetRun();
+    g.showVictory();
+    const shown = (sel) => document.querySelector(sel).getClientRects().length > 0;
+    const first = { story: shown('#story'), results: shown('#victory-stats'), saved: !!localStorage.getItem('dust-and-bone-champion-v1') };
+    g.continueEndless(); // a key press during the story only turns the page
+    const after = { mode: g.state.mode, dots: document.querySelector('#story-dots').textContent };
+    for (let i = 0; i < 3; i++) document.querySelector('#btn-story-next').click();
+    return { first, after, done: { story: shown('#story'), results: shown('#victory-stats') } };
+  });
+  check('beating The Pulpit tells the champion story before the results', story.first.story && !story.first.results && story.first.saved && story.after.mode === 'victory' && story.after.dots === '◇ ◆ ◇ ◇' && !story.done.story && story.done.results, JSON.stringify(story));
+  await page(() => window.__game.quitToTitle());
+  check('the title screen remembers the champion', await page(() => document.querySelector('#champion-note').textContent.includes('CHAMPION')));
+  await page(() => window.__game.startGame());
+  await until(() => window.__game.state.mode === 'playing', 'a run after the champion story');
+
+  // Echoes: a finished run leaves its best gun behind, and beating the echo wins it back.
+  const left = await page(() => {
+    const g = window.__game;
+    localStorage.removeItem('dust-and-bone-echoes-v1');
+    g.restartRun();
+    g.beginFloor(2, 7);
+    g.state.run.kills = 9;
+    const gun = g.player.weapons[0].name;
+    g.die();
+    return { gun, list: g.echoes.list().map((e) => [e.depth, e.gun.name]), line: document.querySelector('#death-line').textContent };
+  });
+  check('a finished run leaves an echo with its best gun', left.list.length === 1 && left.list[0][0] === 2 && left.list[0][1] === left.gun && left.line.includes(left.gun), JSON.stringify(left));
+  const reclaim = await page(() => {
+    const g = window.__game;
+    g.restartRun();
+    g.beginFloor(2, 8);
+    const remains = g.pickups.find((p) => p.kind === 'echo');
+    if (!remains) return { found: false };
+    g.state.nearestPickup = remains;
+    g.tryInteract();
+    const shade = g.enemies.find((e) => e.kind === 'shade');
+    if (!shade) return { found: true };
+    g.killEnemy(shade); // it is still rising, so shots would not land yet
+    const gun = g.pickups.some((p) => p.kind === 'weapon' && p.weapon.name === remains.gun.name);
+    g.enterPrep();
+    return { found: true, woke: true, gun, left: g.echoes.list().length };
+  });
+  check('waking and beating your echo gives the gun back once', reclaim.woke && reclaim.gun && reclaim.left === 0, JSON.stringify(reclaim));
+  await page(() => { localStorage.removeItem('dust-and-bone-echoes-v1'); window.__game.resetRun(); }); // leaves the prep room
+}

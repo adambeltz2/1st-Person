@@ -52,8 +52,14 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 ```bash
 npm run check   # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
 npm run build   # production build
-npm run smoke   # headless Chrome: a short scripted run (set CHROME_BIN if it is not found)
+npm run smoke   # headless Chrome: scripted play on the dev server and the built game (set CHROME_BIN if it is not found)
 ```
+
+The smoke test is split by area in `scripts/smoke/`. Run only the areas you are working on, for example `npm run smoke -- loot bosses`; CI runs them all.
+
+- Each area starts in an empty browser profile, so it must not depend on another. Call `startRun()` to begin a run.
+- Add your checks to the area that fits, or add a new file and name it in `AREAS` in `scripts/smoke.mjs`.
+- Frames are not drawn during the tests, to keep them fast. Call `draw()` when a check needs the picture. A new enemy is drawn automatically once it is in `ENEMY_INFO`.
 
 For gameplay changes, also play one short run in the browser:
 
