@@ -44,6 +44,10 @@ jobs:
       - name: Build the game
         run: npm run build
 
+      - name: Smoke test the build that ships
+        run: npm run smoke -- build
+        timeout-minutes: 5
+
       - name: Zip the build
         run: cd dist && zip -r "../dust-and-bone-${GITHUB_REF_NAME}.zip" . && cd ..
 

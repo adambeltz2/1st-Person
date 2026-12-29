@@ -69,5 +69,5 @@ The game is served as a static site at <https://adambeltz2.github.io/1st-Person/
 
 ## What is not automated yet
 
-- `npm run smoke` runs a short scripted game in headless Chrome, and CI runs it on every PR. It catches crashes and broken rules, not feel: that still needs a manual run (see `CONTRIBUTING.md`).
+- `npm run smoke` plays scripted moments in headless Chrome, and CI runs it on every PR. The Release workflow runs its `build` area against the files it is about to zip. It catches crashes and broken rules, not feel: that still needs a manual run (see `CONTRIBUTING.md`).
 - The GitHub Release workflow needs Actions enabled for the repository and `contents: write` permission (set in the workflow file).
