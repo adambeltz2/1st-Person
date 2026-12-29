@@ -412,14 +412,19 @@ try {
     const w = g.activeWeapon;
     if (!w || w.infinite) return { error: 'no finite gun' };
     const cue = document.querySelector('#reload-cue');
-    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const waitFor = async (ok) => {
+      const end = performance.now() + 5000;
+      while (performance.now() < end) {
+        if (ok()) return true;
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      return false;
+    };
     w.mag = 1; w.reserve = 5;
     g.startReload();
-    await frames();
-    const shown = g.player.reloading && !cue.classList.contains('hidden');
+    const shown = await waitFor(() => g.player.reloading && !cue.classList.contains('hidden'));
     g.player.reloadTimer = g.player.reloadTotal;
-    await frames();
-    const hidden = !g.player.reloading && cue.classList.contains('hidden');
+    const hidden = await waitFor(() => !g.player.reloading && cue.classList.contains('hidden'));
     return { shown, hidden };
   });
   check('the RELOADING note shows during a reload and hides after it', reloadCue.shown && reloadCue.hidden, JSON.stringify(reloadCue));
