@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-29
+
 ### Added
 
 - An industrial metal soundtrack that builds in fights and for champions, with its own volume slider, and distant sounds in the pit (#129, #99).
