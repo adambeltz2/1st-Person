@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-29
+
 ### Added
 
 - A new Choir support enemy, the Choir Cantor, joins packs and arena waves from depth 6. Its cyan ring slows you while you stand inside it, so kill it first (#181).
