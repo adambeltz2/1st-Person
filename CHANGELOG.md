@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Glory, ranks and the first relic (#186): winning a war mission pays glory for your kills, your speed and the mission, and glory raises your rank from Pit-Born to Warbringer. The Iron Mother drops Mother's Ram, a fire shotgun that shoves enemies back and drops from nothing else.
 - The Field Codex: story pages for Marshal Vey and the warlords of the Warlands, on the title screen and the pause screen. Pages unlock as you meet each person (#188).
 
+### Changed
+
+- Every menu now works with the keyboard alone, including the war map: Tab and Shift+Tab move the focus ring, Enter or Space press the focused control, arrow keys change a focused slider, and Esc or Backspace go back or close. Focus stays inside the open screen and returns to the button behind it (#162).
+
 ## [1.21.0] - 2026-12-29
 
 ### Added

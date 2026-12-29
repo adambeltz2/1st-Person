@@ -82,7 +82,7 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
     els.codex.classList.add('hidden');
     if (from === 'paused' && state.mode === 'paused') els.pause.classList.remove('hidden');
     else if (state.mode === 'menu') els.menu.classList.remove('hidden');
-    if (ensurePadFocus) ensurePadFocus(true);
+    // The focus ring returns to the screen behind through syncScreenFocus().
     audio.ui();
   }
 

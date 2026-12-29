@@ -3810,3 +3810,11 @@ body.no-grain .fx-grain {
   .codex-wrap { padding-left: 16px; padding-right: 16px; }
   .codex-grid { grid-template-columns: 1fr; }
 }
+
+/* Keyboard focus: a bright frame around the focused button, card, slider or field. */
+button:focus-visible,
+input:focus-visible,
+[tabindex='0']:focus-visible {
+  outline: 3px solid #fff3d6;
+  outline-offset: 3px;
+}
