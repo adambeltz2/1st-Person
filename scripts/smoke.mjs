@@ -3,13 +3,22 @@
 // profile, so areas do not depend on each other.
 //   npm run smoke                  every area
 //   npm run smoke -- loot bosses   only these
+//   npm run smoke -- --shard=2/3   one of three groups, as CI runs them
 // It talks to Chrome over the DevTools protocol, so it needs no extra packages.
 // Set CHROME_BIN if Chrome or Chromium is not found on its own.
 import { launch } from './smoke/harness.mjs';
+import { shardAreas } from './smoke/shards.mjs';
 
 const AREAS = ['start', 'combat', 'floors', 'controls', 'keyboard', 'hint', 'loot', 'endings', 'reload', 'bosses', 'war', 'practice', 'resume', 'crash', 'build'];
 
-const wanted = process.argv.slice(2);
+const args = process.argv.slice(2);
+const shard = args.find((a) => a.startsWith('--shard='));
+let wanted = args.filter((a) => a !== shard);
+if (shard) {
+  const [index, count] = shard.slice('--shard='.length).split('/').map(Number);
+  if (wanted.length || !(Number.isInteger(count) && index >= 1 && index <= count)) { console.error('Use --shard=1/3 on its own.'); process.exit(1); }
+  wanted = shardAreas(AREAS, count)[index - 1];
+}
 const unknown = wanted.filter((n) => !AREAS.includes(n));
 if (unknown.length) { console.error(`Unknown area: ${unknown.join(', ')}. Areas: ${AREAS.join(', ')}`); process.exit(1); }
 

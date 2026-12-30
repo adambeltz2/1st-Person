@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check and build
+  build:
+    name: Checks and build
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -34,13 +34,48 @@ jobs:
       - name: Build the game
         run: npm run build
 
-      - name: Run the browser smoke test
-        run: npm run smoke
-        timeout-minutes: 10
-
       - name: Upload the build for download
         uses: actions/upload-artifact@v7
         with:
           name: dust-and-bone-dist
           path: dist
           retention-days: 7
+
+  # The browser test in three groups side by side (scripts/smoke/shards.mjs).
+  smoke:
+    name: Browser test ${{ matrix.shard }} of 3
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the game
+        run: npm run build
+
+      - name: Run this group of the browser smoke test
+        run: npm run smoke -- --shard=${{ matrix.shard }}/3
+        timeout-minutes: 10
+
+  # The one result the branch rules ask for. It passes only if everything above did.
+  check:
+    name: Check and build
+    needs: [build, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any part failed
+        if: needs.build.result != 'success' || needs.smoke.result != 'success'
+        run: exit 1
