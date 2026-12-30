@@ -27,6 +27,8 @@ import { addRun, historyReport, historyTotals, normalizeHistory, runHTML, HISTOR
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { CAPTIONS } from '../src/captions.js';
+import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
+import { ELEMENTS } from '../src/loot.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -601,6 +603,12 @@ const report = historyReport([{ id: 1, outcome: 'fell', depth: 4, kills: 9, seco
 check('the run report lists each run with its floor times', report.startsWith('DUST & BONE v9.9.9') && report.includes('seed abc · fell at depth 4') && report.includes('floors 1:0:40 swift') && !historyReport([], '1').includes('floors'));
 const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
 check('every caption has a sound that raises it', Object.keys(CAPTIONS).every((cue) => audioSource.includes(`'${cue}'`)) && Object.values(CAPTIONS).every((t) => t.startsWith('[') && t.length < 60));
+const colorsOf = () => JSON.stringify([Object.values(RARITIES).map((r) => [r.color, r.label]), Object.values(ELEMENTS).map((e) => e.color)]);
+const normal = colorsOf();
+applyPalette(true);
+check('colorblind colours give every rarity its own colour and shape', new Set(Object.values(RARITIES).map((r) => r.color)).size === 5 && new Set(Object.values(RARITY_SHAPES)).size === 5 && Object.entries(RARITIES).every(([k, r]) => r.label.startsWith(RARITY_SHAPES[k])) && colorsOf() !== normal);
+applyPalette(false);
+check('turning colorblind colours off restores the old ones exactly', colorsOf() === normal);
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

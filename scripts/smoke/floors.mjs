@@ -96,4 +96,19 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     return { off, on, after: line.textContent };
   });
   check('captions show warning sounds only when turned on', caption.off === '' && caption.on.includes('gate seals') && caption.after === '', JSON.stringify(caption));
+
+  // Colorblind colours: switch on, drop loot, switch off.
+  const colors = await page(() => {
+    const g = window.__game;
+    const button = document.querySelector('#set-colorblind');
+    const read = () => getComputedStyle(document.documentElement).getPropertyValue('--legendary').trim();
+    const before = read();
+    button.click();
+    g.beginFloor(2, 1, 'arena');
+    g.spawnPickup('health', g.player.pos.x + 2, g.player.pos.z);
+    const on = read();
+    button.click();
+    return { before, on, after: read() };
+  });
+  check('colorblind colours switch the rarity colours and back', colors.on === '#f0e442' && colors.after === colors.before && colors.on !== colors.before, JSON.stringify(colors));
 }

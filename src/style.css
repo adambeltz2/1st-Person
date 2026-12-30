@@ -3869,7 +3869,13 @@ body.no-grain .fx-grain {
 .history-floors li.floor-swift { border-bottom-color: var(--gold); }
 .history-floors li.floor-steady { border-bottom-color: #e8dcc4; }
 
-.caption { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); max-width: 80%; padding: 6px 14px; background: rgba(8, 5, 8, 0.82); color: #fff; font-weight: 700; font-size: calc(15px * var(--text-scale, 1)); text-align: center; pointer-events: none; z-index: 6; }
+.caption { position: absolute; left: 50%; bottom: 33%; transform: translateX(-50%); max-width: 80%; padding: 6px 14px; background: rgba(8, 5, 8, 0.82); color: #fff; font-weight: 700; font-size: calc(15px * var(--text-scale, 1)); text-align: center; pointer-events: none; z-index: 6; }
+
+html.colorblind .r-chip.r-common::before { content: '● '; }
+html.colorblind .r-chip.r-uncommon::before { content: '■ '; }
+html.colorblind .r-chip.r-rare::before { content: '▲ '; }
+html.colorblind .r-chip.r-epic::before { content: '◆ '; }
+html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 
 /* Field codex */
 #codex.overlay:not(.hidden), #history.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
