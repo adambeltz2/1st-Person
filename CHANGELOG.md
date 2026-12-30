@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- On phones and tablets the title screen scrolls, and the keyboard-or-gamepad notice sits at the top. Before, the keyboard hints covered it on phones (#49).
+
 ## [1.31.0] - 2026-12-30
 
 ### Added

@@ -2301,6 +2301,7 @@ function showTouchNote() {
   if (!els.touchNote) return;
   const touchOnly = touchOnlyDevice((q) => !!(window.matchMedia && window.matchMedia(q).matches));
   els.touchNote.classList.toggle('hidden', !touchOnly);
+  els.menu.classList.toggle('touch-only', touchOnly);
 }
 
 // ---------------------------------------------------------------------------
