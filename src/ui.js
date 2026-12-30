@@ -1,4 +1,5 @@
 import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, GEAR_SETS, gearIcon, gearStatValue, setText, setChange } from './loot.js';
+import { sigilPowerText } from './relic.js';
 
 const MINUS = '\u2212';
 
@@ -169,6 +170,7 @@ export function gearCardHTML(g, opts = {}) {
     : '';
   const flag = active ? '<span class="equipped-flag">WORN</span>' : `<span>VALUE $${g.value}</span>`;
   const setNote = active ? '' : setChangeHTML(worn, g);
+  const power = g.slot === 'sigil' ? `<div class="lc-power">POWER: ${sigilPowerText(g)}</div>` : '';
   return `<article class="loot-card gear-card r-${g.rarity}${g.locked ? ' locked' : ''}" data-gear-slot="${g.slot}" style="--rc:${rc.color};--ec:${rc.color}" aria-label="${g.name}">
     <div class="lc-head">
       <span class="lc-rarity">${rc.label}</span>
@@ -179,6 +181,7 @@ export function gearCardHTML(g, opts = {}) {
     <div class="lc-sub">${info.name}${g.legendary ? ' · Legendary Gear' : ''}</div>
     <div class="lc-icon gc-icon">${gearIcon(g)}</div>
     ${red}
+    ${power}
     <div class="lc-stats">${gearStatRows(g, compare)}</div>
     ${g.set ? `<div class="lc-set">${setText(g.set)}</div>` : ''}
     ${setNote}

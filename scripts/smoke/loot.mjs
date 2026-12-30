@@ -100,6 +100,42 @@ export default async function loot({ page, until, key, check, startRun }) {
   await key('Escape', 'Escape');
   check('Esc closes the bench', await page(() => window.__game.state.mode === 'playing' && document.getElementById('bench').classList.contains('hidden')));
 
+  // Sigil cards, bench rows and loot prompts name the power and cooldown (#307).
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.state.credits = 100;
+    g.player.bag.length = 0;
+    const bell = g.generateGear({ slot: 'sigil', rarity: 'common', level: 1 });
+    const hare = g.generateGear({ slot: 'sigil', key: 'hare', forceLegendary: true, level: 1 });
+    g.equipGear('sigil', bell);
+    g.player.bag.push(hare);
+    window.__sigilHare = hare;
+    g.openBench();
+  });
+  const sigilBench = await page(() => document.querySelector('#bench-items .bench-row .bench-meta')?.textContent || '');
+  await key('Escape', 'Escape');
+  const sigilCards = await page(() => {
+    const g = window.__game;
+    g.openInventory();
+    const cards = [...document.querySelectorAll('#inventory .gear-card .lc-power')].map((n) => n.textContent);
+    g.closeInventory();
+    return cards;
+  });
+  check('sigil cards and bench rows name the power and cooldown', sigilBench.includes("POWER: Hare's Leap · 60s cooldown") && sigilCards.includes('POWER: Hold the Bell · 45s cooldown') && sigilCards.includes("POWER: Hare's Leap · 60s cooldown") && sigilCards.length === 2, JSON.stringify({ sigilBench, sigilCards }));
+  await page(() => {
+    const g = window.__game;
+    g.beginFloor(1, 1);
+    window.__quiet();
+    g.spawnGearPickup(window.__sigilHare, g.player.pos.x + 0.6, g.player.pos.z, { arc: false });
+  });
+  await until(() => (document.querySelector('#interact-prompt .ip-power')?.textContent || '').includes("Hare's Leap"), 'the sigil loot prompt');
+  const sigilPrompt = await page(() => document.querySelector('#interact-prompt .ip-power')?.textContent || '');
+  check('the sigil loot prompt names the power and cooldown', sigilPrompt === "POWER: Hare's Leap · 60s cooldown", sigilPrompt);
+  await page(() => { const g = window.__game; const p = g.pickups.find((x) => x.gear === window.__sigilHare); if (p) g.removePickupAt(p); });
+
   // Lock and bulk salvage at the bench: locked, rare and held items stay; common spare pay is shown first.
   const benchBulkStart = await page(() => {
     const g = window.__game;

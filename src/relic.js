@@ -29,6 +29,12 @@ export function powerForSigil(gear) {
   return gear.effect === 'hare' ? SIGIL_POWERS.hare : SIGIL_POWERS.bell;
 }
 
+// One line for sigil cards, bench rows and loot prompts: power name and cooldown.
+export function sigilPowerText(gear) {
+  const power = powerForSigil(gear);
+  return power ? `${power.name} · ${power.cooldown}s cooldown` : '';
+}
+
 export function createRelicState() {
   return { cooldown: 0, clockStop: 0, speedTimer: 0 };
 }
