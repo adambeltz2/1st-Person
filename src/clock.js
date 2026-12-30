@@ -90,6 +90,7 @@ export function createClock({
     c.grade = clockGrade(c.left, c.limit);
     c.carryNext = clockCarry(c.left);
     if (state.run.grades) state.run.grades[c.grade] = (state.run.grades[c.grade] || 0) + 1;
+    (state.run.floors ||= []).push({ d: state.wave, s: Math.round(Math.max(0, c.limit - c.left)), g: c.grade }); // for the run history
     return { grade: c.grade, used: Math.max(0, c.limit - c.left), left: c.left, limit: c.limit, carry: c.carryNext, cache: false };
   }
 

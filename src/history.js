@@ -1,0 +1,135 @@
+// Run history: the last 20 Pit runs, kept on this device only. War missions and boss
+// practice are not runs. The list rules are plain functions so `npm run check` can test them.
+
+const KEY = 'dust-and-bone-history-v1';
+export const HISTORY_CAP = 20;
+export const FLOOR_CAP = 40; // floor times kept for one run, newest last
+const GRADES = ['swift', 'steady', 'scraped'];
+const OUTCOMES = { won: 'WON', fell: 'FELL', sealed: 'SEALED IN', quit: 'QUIT' };
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const count = (v, max = 1e9) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(0, Math.floor(Number(v)))) : 0);
+
+// Make a stored or new entry safe to show: known keys, plain numbers, short text.
+export function normalizeRun(r) {
+  if (!r || typeof r !== 'object' || !OUTCOMES[r.outcome]) return null;
+  return {
+    id: count(r.id, Number.MAX_SAFE_INTEGER),
+    seed: String(r.seed ?? '').slice(0, 40),
+    daily: !!r.daily,
+    outcome: r.outcome,
+    won: !!r.won || r.outcome === 'won',
+    depth: count(r.depth, 9999),
+    kills: count(r.kills),
+    seconds: count(r.seconds),
+    grades: Object.fromEntries(GRADES.map((g) => [g, count(r.grades?.[g])])),
+    gun: typeof r.gun === 'string' && r.gun ? r.gun.slice(0, 80) : null,
+    floors: (Array.isArray(r.floors) ? r.floors : []).slice(-FLOOR_CAP)
+      .map((f) => ({ d: count(f?.d, 9999), s: count(f?.s), g: GRADES.includes(f?.g) ? f.g : 'scraped' })),
+  };
+}
+
+export const normalizeHistory = (list) => (Array.isArray(list) ? list.map(normalizeRun).filter(Boolean).slice(0, HISTORY_CAP) : []);
+
+// Newest first. A run already listed (one that went on after winning) is updated.
+export function addRun(list, entry) {
+  const run = normalizeRun(entry);
+  const rest = normalizeHistory(list);
+  if (!run) return rest;
+  const before = rest.find((r) => r.id === run.id);
+  if (before?.won) run.won = true;
+  return [run, ...rest.filter((r) => r.id !== run.id)].slice(0, HISTORY_CAP);
+}
+
+export function historyTotals(list) {
+  const runs = normalizeHistory(list);
+  return {
+    runs: runs.length,
+    deepest: runs.reduce((n, r) => Math.max(n, r.depth), 0),
+    kills: runs.reduce((n, r) => n + r.kills, 0),
+    swift: runs.reduce((n, r) => n + r.grades.swift, 0),
+    steady: runs.reduce((n, r) => n + r.grades.steady, 0),
+    scraped: runs.reduce((n, r) => n + r.grades.scraped, 0),
+  };
+}
+
+export const runTime = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+export function totalsHTML(list) {
+  const t = historyTotals(list);
+  return [['RUNS', t.runs], ['DEEPEST DEPTH', t.deepest || '—'], ['KILLS', t.kills], ['SWIFT / STEADY / SCRAPED', `${t.swift} / ${t.steady} / ${t.scraped}`]]
+    .map(([label, value]) => `<div class="record-cell"><span>${label}</span><b>${value}</b></div>`).join('');
+}
+
+export function runHTML(entry) {
+  const r = normalizeRun(entry);
+  if (!r) return '';
+  const floors = r.floors.map((f) => `<li class="floor-${f.g}" title="${f.g.toUpperCase()}">${f.d} · ${runTime(f.s)}</li>`).join('');
+  return `<article class="codex-page history-run${r.won ? ' unlocked' : ''}" data-run="${r.id}">`
+    + `<div class="codex-kicker">${r.daily ? 'DAILY PIT · ' : ''}SEED ${esc(r.seed)}</div>`
+    + `<h3>${r.won ? '♛ ' : ''}${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}</h3>`
+    + `<p>${r.kills} kills · ${runTime(r.seconds)} · ${r.gun ? esc(r.gun) : 'no gun'}</p>`
+    + (floors ? `<ul class="history-floors" aria-label="Floor clear times">${floors}</ul>` : '')
+    + '</article>';
+}
+
+export function createHistory({ els, state, readStorage, writeStorage, audio, ensurePadFocus, bestGun }) {
+  let armed = false; // Clear History was pressed once and waits for the second press
+
+  const list = () => normalizeHistory(readStorage(KEY, []));
+
+  // Call as a run ends.
+  function record() {
+    const outcome = state.mode === 'dead' ? 'fell' : state.mode === 'sealed' ? 'sealed' : state.victoryShown ? 'won' : 'quit';
+    // Leaving before doing anything is not worth a line.
+    if (outcome === 'quit' && state.wave <= 1 && !state.run.kills) return;
+    state.run.id ||= Date.now();
+    writeStorage(KEY, addRun(list(), {
+      id: state.run.id, seed: state.seed.label, daily: state.seed.kind === 'daily', outcome, won: state.victoryShown,
+      depth: state.wave, kills: state.run.kills, seconds: (performance.now() - state.run.startedAt) / 1000,
+      grades: state.run.grades, gun: bestGun()?.name, floors: state.run.floors,
+    }));
+  }
+
+  function render() {
+    const runs = list();
+    els.historyTotals.innerHTML = totalsHTML(runs);
+    els.historyRuns.innerHTML = runs.length ? runs.map(runHTML).join('') : '<p class="codex-sub">No runs yet. Enter the Pit and come back.</p>';
+    els.btnHistoryClear.textContent = armed ? 'PRESS AGAIN TO CLEAR' : 'CLEAR HISTORY';
+    els.btnHistoryClear.disabled = !runs.length;
+  }
+
+  function open() {
+    if (state.historyOpen || state.mode !== 'menu' || state.manualOpen || state.codexOpen) return;
+    state.historyOpen = true;
+    armed = false;
+    render();
+    els.menu.classList.add('hidden');
+    els.history.classList.remove('hidden');
+    els.historyScroll.scrollTop = 0;
+    ensurePadFocus(true);
+    audio.ui();
+  }
+
+  // Hide at once, with no focus or sound (a run started, or the title was chosen).
+  function reset() {
+    state.historyOpen = false;
+    els.history.classList.add('hidden');
+  }
+
+  function close() {
+    if (!state.historyOpen) return;
+    reset();
+    if (state.mode === 'menu') els.menu.classList.remove('hidden');
+    audio.ui();
+  }
+
+  function clear() {
+    if (!armed) armed = true;
+    else { armed = false; writeStorage(KEY, []); }
+    render();
+    audio.ui();
+  }
+
+  return { record, open, close, reset, clear, list };
+}

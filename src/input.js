@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 }) {
   let lockTimer = null;
 
@@ -21,9 +21,16 @@ export function createInput({
     padIndicatorTimeout = setTimeout(() => els.padIndicator.classList.add('hidden'), ms);
   }
 
+  // A full-screen page of text over the title or pause screen: the codex or run history.
+  function openPage() {
+    if (state.codexOpen) return { root: els.codex, scroll: els.codexScroll, close: closeCodex };
+    if (state.historyOpen) return { root: els.history, scroll: els.historyScroll, close: closeHistory };
+    return null;
+  }
+
   // The overlay that currently takes input, or null while playing.
   function visibleScreen() {
-    if (state.codexOpen) return els.codex;
+    if (openPage()) return openPage().root;
     switch (state.mode) {
       case 'menu': return state.manualOpen ? els.manual : els.menu;
       case 'paused': return els.pause;
@@ -288,10 +295,11 @@ export function createInput({
       if (pad.arsenal) { openInventory('manage'); return; }
       return;
     }
-    // Field codex: B or START closes it, the stick or D-pad scrolls, A presses the focused button.
-    if (state.codexOpen) {
-      if (pad && (pad.back || pad.pause)) { closeCodex(); return; }
-      if (pad && pad.navY && els.codexScroll) els.codexScroll.scrollTop += pad.navY * 640 * dt;
+    // Codex and run history: B or START closes, the stick or D-pad scrolls, A presses the focused button.
+    const page = openPage();
+    if (page) {
+      if (pad && (pad.back || pad.pause)) { page.close(); return; }
+      if (pad && pad.navY && page.scroll) page.scroll.scrollTop += pad.navY * 640 * dt;
       if (pad && pad.confirm) padActivate();
       input.padNavTimer = 0; input.padNavX = 0; input.padNavY = 0;
       return;
@@ -529,26 +537,27 @@ export function createInput({
         if (activateFocused(root, e)) return;
       }
     }
-    if (state.codexOpen) {
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeCodex(); syncScreenFocus(true); return; }
+    const reading = openPage();
+    if (reading) {
+      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); reading.close(); syncScreenFocus(true); return; }
       if (code === 'Enter' || code === 'Space') {
         const button = activeScreenButton();
         if (button) { e.preventDefault(); button.click(); return; }
       }
-      if (els.codexScroll) {
-        const page = els.codexScroll.clientHeight * 0.85;
+      if (reading.scroll) {
+        const step = reading.scroll.clientHeight * 0.85;
         let delta = 0;
         if (code === 'ArrowDown') delta = 70;
         else if (code === 'ArrowUp') delta = -70;
-        else if (code === 'PageDown' || code === 'Space') delta = e.shiftKey ? -page : page;
-        else if (code === 'PageUp') delta = -page;
+        else if (code === 'PageDown' || code === 'Space') delta = e.shiftKey ? -step : step;
+        else if (code === 'PageUp') delta = -step;
         else if (code === 'Home') delta = -Infinity;
         else if (code === 'End') delta = Infinity;
         if (delta !== 0) {
           e.preventDefault();
-          if (delta === -Infinity) els.codexScroll.scrollTop = 0;
-          else if (delta === Infinity) els.codexScroll.scrollTop = els.codexScroll.scrollHeight;
-          else els.codexScroll.scrollTop += delta;
+          if (delta === -Infinity) reading.scroll.scrollTop = 0;
+          else if (delta === Infinity) reading.scroll.scrollTop = reading.scroll.scrollHeight;
+          else reading.scroll.scrollTop += delta;
         }
       }
       return;

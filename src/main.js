@@ -17,6 +17,7 @@ import { createChampion } from './champion.js';
 import { createWar } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
+import { createHistory } from './history.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
@@ -98,6 +99,8 @@ const els = {
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
   codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'),
+  history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
+  btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'),
   btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
 };
 
@@ -275,6 +278,7 @@ const state = {
   rayTargets: [],
   manualOpen: false,
   codexOpen: false,
+  historyOpen: false,
 };
 
 // Gear bonuses add up here. The base human never changes: 100 health, no shield, fixed legs.
@@ -1300,6 +1304,7 @@ function commitRunRecord(final = true) {
   }
   // Mission depths are not Pit depths.
   if (!state.war) {
+    if (final) history.record();
     record.bestWave = Math.max(record.bestWave, state.wave);
     saveDailyResult();
   }
@@ -1825,6 +1830,7 @@ function startGame(opts = {}) {
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
   codex.reset();
+  history.reset();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
@@ -1897,6 +1903,7 @@ function quitToTitle() {
   els.market.classList.add('hidden');
   els.manual.classList.add('hidden');
   codex.reset();
+  history.reset();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
     state.prevHadLock = false;
@@ -2153,6 +2160,9 @@ function registerEvents() {
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
   els.btnManualClose.addEventListener('click', () => { closeManual(); });
+  els.btnHistory.addEventListener('click', () => { history.open(); });
+  els.btnHistoryClose.addEventListener('click', () => { history.close(); });
+  els.btnHistoryClear.addEventListener('click', () => { history.clear(); });
   els.btnCodex.addEventListener('click', () => { openCodex(); });
   els.btnPauseCodex.addEventListener('click', () => { openCodex(); });
   els.btnCodexClose.addEventListener('click', () => { closeCodex(); });
@@ -2346,7 +2356,7 @@ const {
   glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => actionKeyLabel(settings, 'interact'),
 });
 
-const {
+const { findBestWeapon,
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep: (...args) => enterPrep(...args), requestLock: (...args) => requestLock(...args),
@@ -2385,6 +2395,11 @@ const war = createWar({
   audio, showBanner, endScreenReady, champion,
 });
 
+const history = createHistory({
+  els, state, readStorage, writeStorage, audio,
+  ensurePadFocus: (...args) => ensurePadFocus(...args), bestGun: () => findBestWeapon(),
+});
+
 const codex = createCodex({
   els, state, champion, warWins: () => war.won(), audio,
   ensurePadFocus: (...args) => ensurePadFocus(...args),
@@ -2404,7 +2419,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle,
 });
 
 const tutorial = createTutorial({
@@ -2451,7 +2466,7 @@ if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
-  startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
+  startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
