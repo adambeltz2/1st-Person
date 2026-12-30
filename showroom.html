@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DUST &amp; BONE · Graphics test room</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #07060a; color: #f3e8d0; font: 600 14px/1.4 'Segoe UI', Arial, sans-serif; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .panel { position: fixed; top: 12px; left: 12px; max-width: 340px; padding: 12px 14px; background: rgba(10, 8, 12, 0.82); border-left: 3px solid #ffb22e; }
+      .panel b { display: block; font-size: 30px; color: #ffb22e; }
+      .panel p { margin: 6px 0; color: #d7c6b0; font-weight: 500; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      button, a.button { padding: 6px 10px; font: inherit; color: inherit; background: none; border: 2px solid #f3e8d0; cursor: pointer; text-decoration: none; }
+      button.on { background: #ffb22e; border-color: #ffb22e; color: #08060a; }
+      .walking .help, .walking .row { display: none; }
+      #loading { position: fixed; inset: 0; display: grid; place-items: center; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" aria-label="Graphics test room"></canvas>
+    <div class="panel">
+      <b id="fps">— FPS</b>
+      <div id="detail"></div>
+      <p class="help">Click the room to look around. W A S D walk, Shift runs, Esc frees the mouse. Press 1, 2 or 3 to change quality. A gamepad works too.</p>
+      <p class="help">This room is a test of how far the graphics could go. It is not part of the game.</p>
+      <div class="row">
+        <button type="button" id="walk">WALK</button>
+        <button type="button" data-quality="low">1 LOW</button>
+        <button type="button" data-quality="high">2 HIGH</button>
+        <button type="button" data-quality="max">3 MAX</button>
+      </div>
+      <div class="row">
+        <button type="button" id="copy">COPY RESULTS</button>
+        <a class="button" href="./">BACK TO GAME</a>
+      </div>
+    </div>
+    <div id="loading">Building the test room…</div>
+    <script type="module" src="/src/showroom/main.js"></script>
+  </body>
+</html>

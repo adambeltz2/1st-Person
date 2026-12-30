@@ -64,4 +64,12 @@ export default async function build({ page, send, sessionId, until, sleep, key, 
   await until(() => document.querySelector('#menu').classList.contains('hidden'), 'a run to start offline', 20);
   check('the cached game loads offline and starts a run', await page(() => !document.querySelector('#crash:not(.hidden)')));
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId);
+
+  // The graphics test room is its own page, and visiting it must not replace the cached game.
+  await page(() => document.querySelector('#btn-showroom').click());
+  await until(() => !!document.querySelector('#fps') && !document.querySelector('#loading'), 'the graphics test room', 90);
+  check('the graphics test room opens from the title screen', errors.length === 0, errors[0]);
+  await page(() => { location.href = './'; });
+  await until(() => !!document.querySelector('#btn-start'), 'the game again after the test room', 30);
+  check('the game page still loads after the test room', await page(() => !document.querySelector('#fps')));
 }
