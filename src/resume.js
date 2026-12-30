@@ -62,6 +62,7 @@ export function createResume({
       carry: state.prep ? state.clock.carryNext : state.clock.carry,
       bought: state.prep ? state.boughtTime : state.clock.bought,
       credits: state.credits,
+      upgrades: Number(state.upgradesFloor) || 0,
       victoryShown: state.victoryShown,
       run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
       player: { hp: player.hp, shield: player.shield, slot: player.slot, ...loadout() },
@@ -125,6 +126,7 @@ export function createResume({
       player.hp = Math.min(p.hp, player.maxHp);
       player.shield = Math.min(p.shield, player.maxShield);
     }
+    state.upgradesFloor = Math.max(0, Number(s.upgrades) || 0);
     equipWeapon(p.slot, false);
     updateVitalsHud();
     updateCreditsHud();

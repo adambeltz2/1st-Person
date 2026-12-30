@@ -27,7 +27,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
 | `src/warmap.js` | Paints the war map on a canvas. |
 | `src/weapons.js` | The guns in your hands: firing, reloading, swapping and picking up. |
-| `src/inventory.js` | The Arsenal screen and the bench. |
+| `src/inventory.js` | The Arsenal screen and the bench: salvage, upgrades, locks and bulk salvage. |
 | `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
 | `src/practice.js` | Boss practice. `state.practice` marks a fight that must write no record, save, echo or title. |
 | `src/glory.js` | How much glory a won mission pays, and the ranks. |
@@ -55,7 +55,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run lifecycle, player movement, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, controller button bindings and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
-| `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
+| `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; salvage and bench upgrade helpers (`upgradePrice`, `upgradeItem`); SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
 | `src/grit.js` | The look: `GrittyToonMaterial` (procedural grime sheet, projected in object space; used by `toonMaterial()`; ground soot is on for level geometry and off with `soot: false` for creatures, viewmodels and loot) and `createInkPass()` (depth-based ink lines, shadow hatching, grade and film grain; `uGrain` and `uHatch` turn grain and hatching off; reads the depth texture from the scene render target passed to it). |
 | `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. Each kind is built and merged once, then cloned (see Enemy models and hit testing). |

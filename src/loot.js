@@ -47,6 +47,121 @@ export function bulkSalvageCandidates(bag, weapons, heldSlot = -1) {
   return out;
 }
 
+// Bench upgrades: spend credits to raise a spare gun or spare bag gear by one level.
+// The cap is per prep-room visit (per floor). Legendary items are hand-tuned, so they stay fixed.
+export const UPGRADE_CAP = 2;
+const UPGRADE_RARITY_MULT = { common: 1, uncommon: 1.4, rare: 1.9, epic: 2.5 };
+
+export function upgradePrice(item) {
+  if (!item || typeof item !== 'object') return 0;
+  const mult = UPGRADE_RARITY_MULT[item.rarity];
+  if (!mult) return 0;
+  const level = Math.max(1, Math.round(Number(item.level) || 1));
+  return Math.round((20 + 15 * level) * mult);
+}
+
+export function canUpgrade(item) {
+  return upgradePrice(item) > 0;
+}
+
+function weaponAtLevel(weapon, level) {
+  const typeInfo = TYPES[weapon.type];
+  const rarityInfo = RARITIES[weapon.rarity];
+  const mfr = MANUFACTURERS.find((m) => m.key === weapon.manufacturerKey);
+  if (!typeInfo || !rarityInfo || !mfr) return null;
+  const legendary = weapon.legendary || null;
+  const base = legendary ? { ...typeInfo.base, ...legendary.overrides } : { ...typeInfo.base };
+  const s = { ...base };
+  s.damage *= mfr.mods.damage;
+  s.fireRate *= mfr.mods.fireRate;
+  s.mag *= mfr.mods.mag;
+  s.reload *= mfr.mods.reload;
+  s.spread *= mfr.mods.spread;
+  s.crit *= mfr.mods.crit;
+  s.damage *= legendary ? 1.0 : rarityInfo.mult;
+  for (const a of weapon.affixes || []) {
+    const def = AFFIXES.find((x) => x.key === a.key);
+    if (def) def.apply(s);
+  }
+  s.damage *= 1 + 0.115 * (level - 1);
+  s.crit = Math.min(s.crit, 3.4);
+  const stats = {
+    damage: Math.max(1, Math.round(s.damage)),
+    fireRate: Math.max(0.3, Math.round(s.fireRate * 100) / 100),
+    mag: Math.max(1, Math.round(s.mag)),
+    reload: Math.max(0.5, Math.round(s.reload * 100) / 100),
+    spread: Math.max(0.0005, Math.round(s.spread * 10000) / 10000),
+    pellets: Math.max(1, Math.round(s.pellets)),
+    crit: Math.round(s.crit * 100) / 100,
+    falloff: typeInfo.base.falloff,
+    effect: weapon.effect ?? null,
+  };
+  const reserveMax = Math.ceil(stats.mag * 5 + 10 + level * 2);
+  const dps = Math.round(stats.damage * stats.pellets * stats.fireRate * (stats.pellets > 1 ? 0.82 : 1));
+  const score = Math.round(dps * (1 + (stats.crit - 1) * 0.12));
+  const value = Math.round((12 + level * 7) * rarityInfo.value * (weapon.element !== 'none' ? 1.25 : 1));
+  return { stats, reserveMax, dps, score, value };
+}
+
+function gearAtLevel(gear, level) {
+  const info = GEAR_SLOTS[gear.slot];
+  const rarityInfo = RARITIES[gear.rarity];
+  if (!info || !rarityInfo) return null;
+  const mult = rarityInfo.mult;
+  const stats = { shield: 0, health: 0, recharge: 0, delay: 0, move: 0, sprint: 0, pickup: 0, reload: 0, swap: 0, clock: 0, luck: 0, greed: 0 };
+  if (gear.slot === 'plating') stats.shield = Math.round((22 + 9 * level) * mult);
+  else if (gear.slot === 'boots') stats.move = round1((4 + 0.45 * level) * mult);
+  else if (gear.slot === 'mask') stats.reload = round1((6 + 0.6 * level) * mult);
+  else if (gear.slot === 'sigil') stats.clock = Math.round((2 + 0.8 * level) * mult);
+  const affixes = [];
+  for (const a of gear.affixes || []) {
+    const entry = (GEAR_AFFIX_POOLS[gear.slot] || []).find((x) => x.key === a.key);
+    if (!entry) continue;
+    const v = entry.value(level);
+    stats[entry.key] = round1((stats[entry.key] || 0) + v);
+    affixes.push({ ...a, key: entry.key, text: gearStatText(entry.key, v) });
+  }
+  const value = Math.round((14 + level * 8) * rarityInfo.value);
+  return { stats, affixes, value };
+}
+
+// Raise an item one level in place, keeping its identity, rarity, set, affixes and effect.
+// Returns the same item, or null when it cannot be upgraded.
+export function upgradeItem(item) {
+  if (!upgradePrice(item)) return null;
+  const level = Math.max(1, Math.round(Number(item.level) || 1)) + 1;
+  if (item.kind === 'gear') {
+    if (item.legendary) return null;
+    const next = gearAtLevel(item, level);
+    if (!next) return null;
+    item.level = level;
+    item.stats = next.stats;
+    item.affixes = next.affixes;
+    item.value = next.value;
+    return item;
+  }
+  if (item.stats && item.type) {
+    if (item.legendary) return null;
+    const next = weaponAtLevel(item, level);
+    if (!next) return null;
+    const oldStatsMag = Math.max(1, Math.round(Number(item.stats.mag) || 1));
+    const oldReserveMax = Math.max(0, Math.round(Number(item.reserveMax) || 0));
+    const oldMag = Number.isFinite(item.mag) ? item.mag : oldStatsMag;
+    const oldReserve = Number.isFinite(item.reserve) ? item.reserve : oldReserveMax;
+    item.level = level;
+    item.stats = next.stats;
+    item.dps = next.dps;
+    item.score = next.score;
+    item.reserveMax = next.reserveMax;
+    item.value = next.value;
+    if (item.infinite) item.mag = 1;
+    else item.mag = Math.min(next.stats.mag, oldMag >= oldStatsMag ? next.stats.mag : oldMag);
+    item.reserve = Math.min(next.reserveMax, oldReserve + Math.max(0, next.reserveMax - oldReserveMax));
+    return item;
+  }
+  return null;
+}
+
 export const ELEMENTS = {
   none: { key: 'none', label: 'Kinetic', color: '#d8d2c4', adjective: 'Deadly', desc: 'Raw physical damage.' },
   fire: { key: 'fire', label: 'Incendiary', short: 'FIRE', color: '#ff6b2c', adjective: 'Searing', desc: 'Ignites targets for burn damage over time.' },
