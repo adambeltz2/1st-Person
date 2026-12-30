@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-30
+
 ### Added
 
 - The Field Codex now has a page for every enemy, unlocked the first time you meet it. It is kept on this device (#107).
