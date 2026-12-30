@@ -21,7 +21,7 @@ import { echoStats } from '../src/echoes.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
 import { addRun, historyReport, historyTotals, normalizeHistory, runHTML, HISTORY_CAP } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, floorRule, applyRule } from '../src/rules.js';
@@ -636,6 +636,11 @@ check('a phone gets the keyboard notice', touchOnlyDevice(device(true, false, fa
 check('a desktop does not get the keyboard notice', !touchOnlyDevice(device(false, true, true)));
 check('a touch laptop with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, true)));
 check('a tablet with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, false)));
+const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
+check('the web app manifest is complete and installable', manifest.name === 'DUST & BONE' && manifest.short_name === 'DUST & BONE' && manifest.start_url === '/1st-Person/' && manifest.scope === '/1st-Person/' && manifest.display === 'standalone' && manifest.theme_color === '#0b070c' && manifest.icons.some((i) => i.sizes === '192x192') && manifest.icons.some((i) => i.sizes === '512x512' && i.purpose.includes('maskable')) && manifest.icons.every((i) => existsSync(new URL(`../public/${i.src}`, import.meta.url))), JSON.stringify(manifest));
+const pageSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+check('the page links the manifest and touch icon', pageSource.includes('rel="manifest"') && pageSource.includes('manifest.webmanifest') && pageSource.includes('rel="apple-touch-icon"'));
+check('the service worker is generated into the build with the game version', readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8').includes('dust-and-bone-v${pkg.version}') && readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes("import.meta.env.PROD") && readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('sw.js'));
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
