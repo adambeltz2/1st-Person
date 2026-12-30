@@ -115,8 +115,9 @@ export function createSaltMood({ scene, skyUniforms, hidden, moon, moonHalo, hem
   mesas.visible = false;
   scene.add(mesas);
 
-  return function setMood(salt) {
-    const m = salt ? night : pit;
+  // `theme` is a depth theme's colours; anything it leaves out stays as the Pit has it.
+  return function setMood(salt, theme) {
+    const m = salt ? night : { ...pit, ...theme };
     scene.fog.color.setHex(m.fog);
     scene.fog.density = m.density;
     skyUniforms.topColor.value.setHex(m.top);

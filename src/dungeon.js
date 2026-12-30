@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { softBox, toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
 import { saltTexture, crag, rockMaterials } from './saltflats.js';
 import { mergeStatic } from './merge.js';
+import { THEMES } from './themes.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -1086,6 +1087,25 @@ function batchStill(group, moving) {
   mergeStatic(group, new Set(blocks.values()));
 }
 
+// Places along the walls, facing the floor, for theme decoration. Spaced out and
+// limited in number, and kept clear of the gate.
+function wallSpots(layout, rnd) {
+  const spots = [];
+  for (const w of layout.walls) {
+    const alongX = w.w >= w.d, span = alongX ? w.w : w.d, depth = alongX ? w.d : w.w;
+    for (let at = -span / 2 + 3; at <= span / 2 - 3; at += 7) {
+      for (const side of [-1, 1]) {
+        const x = w.x + (alongX ? at : side * depth / 2), z = w.z + (alongX ? side * depth / 2 : at);
+        const out = [x + (alongX ? 0 : side * 1.2), z + (alongX ? side * 1.2 : 0)];
+        if (!layout.floorAt(...layout.cellOf(...out))) continue;
+        if (Math.hypot(x - layout.portal.x, z - layout.portal.z) < 5 || rnd() < 0.35) continue;
+        spots.push({ x, z, ry: alongX ? (side > 0 ? 0 : Math.PI) : (side * Math.PI) / 2 });
+      }
+    }
+  }
+  return spots.slice(0, 40);
+}
+
 export function buildDungeon(layout, renderer) {
   const glowTex = makeGlowTexture();
   const flameTex = makeFlameTexture();
@@ -1096,14 +1116,16 @@ export function buildDungeon(layout, renderer) {
   const colliderGroups = [];
   const flames = [];
 
-  const stoneMat = toonMaterial(0x3a2c35);
-  const stoneTopMat = toonMaterial(0x54404a);
-  const ochreMat = toonMaterial(0x8a5a2c);
-  const darkStone = toonMaterial(0x241c25);
-  const pillarMat = toonMaterial(0x4c3c46);
-  const pillarLight = toonMaterial(0x6c5962);
-  const bandMat = toonMaterial(0x8a5629);
-  const runeMat = new THREE.MeshBasicMaterial({ color: 0xffa13a, fog: false });
+  // The depth theme colours the stone and picks the decoration (see src/themes.js).
+  const theme = THEMES[layout.land ? 'ash' : layout.theme] || THEMES.ash;
+  const stoneMat = toonMaterial(theme.stone);
+  const stoneTopMat = toonMaterial(theme.stoneTop);
+  const ochreMat = toonMaterial(theme.trim);
+  const darkStone = toonMaterial(theme.dark);
+  const pillarMat = toonMaterial(theme.pillar);
+  const pillarLight = toonMaterial(theme.pillarLight);
+  const bandMat = toonMaterial(theme.band);
+  const runeMat = new THREE.MeshBasicMaterial({ color: theme.rune, fog: false });
   const crateWood = toonMaterial(0x5a3b2c);
   const crateMetal = toonMaterial(0x4b454e);
   const crateEdge = toonMaterial(0x8b5b2c);
@@ -1134,7 +1156,7 @@ export function buildDungeon(layout, renderer) {
 
   // --- Floor ---------------------------------------------------------------
   const floorGeo = new THREE.PlaneGeometry(FLOOR_SPAN, FLOOR_SPAN);
-  const floorMesh = new THREE.Mesh(floorGeo, toonMaterial(0xffffff, { map: salt ? saltTexture(renderer) : getFloorTexture(renderer) }));
+  const floorMesh = new THREE.Mesh(floorGeo, toonMaterial(theme.ground, { map: salt ? saltTexture(renderer) : getFloorTexture(renderer) }));
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.receiveShadow = true;
   group.add(floorMesh);
@@ -1274,6 +1296,53 @@ export function buildDungeon(layout, renderer) {
     registerHits(p);
   }
 
+  // --- Theme decoration -----------------------------------------------------
+  // Flat against the walls and around the pillars: nothing here blocks a step or a shot.
+  if (theme.decor) {
+    const rnd = makeRng((layout.seed ^ 0xdec0) >>> 0);
+    for (const spot of wallSpots(layout, rnd)) {
+      const g = new THREE.Group();
+      g.position.set(spot.x, 0, spot.z);
+      g.rotation.y = spot.ry; // local +Z points into the room
+      if (theme.decor === 'forge') {
+        // A furnace mouth behind iron bars, with two chains hanging beside it.
+        g.add(boxMesh(1.5, 1.2, 0.12, darkStone, { pos: [0, 1.1, 0.06], ink: 1.05 }));
+        g.add(boxMesh(1.1, 0.75, 0.06, runeMat, { pos: [0, 1.0, 0.13], ink: false }));
+        for (const x of [-0.36, -0.12, 0.12, 0.36]) g.add(boxMesh(0.07, 0.85, 0.08, ironMat, { pos: [x, 1.02, 0.19], ink: 1.1 }));
+        for (const x of [-1.05, 1.05]) {
+          const length = 1.6 + rnd() * 0.9;
+          g.add(boxMesh(0.06, length, 0.06, ironMat, { pos: [x, 4.0 - length / 2, 0.16], ink: 1.2 }));
+          g.add(boxMesh(0.22, 0.22, 0.1, brassMat, { pos: [x, 3.95 - length, 0.16], rot: [0, 0, 0.8], ink: 1.1 }));
+        }
+      } else {
+        // A niche of stacked skulls under a fan of ribs.
+        g.add(boxMesh(1.6, 1.0, 0.1, darkStone, { pos: [0, 1.7, 0.05], ink: 1.05 }));
+        for (const [x, y] of [[-0.45, 1.45], [0, 1.45], [0.45, 1.45], [-0.22, 1.85], [0.22, 1.85]]) {
+          g.add(mesh(new THREE.SphereGeometry(0.19, 10, 8), boneLight, { pos: [x, y, 0.2], ink: 1.08 }));
+          for (const ex of [-0.07, 0.07]) g.add(boxMesh(0.06, 0.07, 0.04, deadMat, { pos: [x + ex, y, 0.38], ink: false }));
+        }
+        for (const [x, turn] of [[-0.7, 0.55], [-0.25, 0.2], [0.25, -0.2], [0.7, -0.55]]) g.add(boxMesh(0.1, 1.1, 0.1, boneMat, { pos: [x, 2.7, 0.14], rot: [0, 0, turn], ink: 1.1 }));
+      }
+      group.add(g);
+    }
+    for (const pos of layout.pillars) {
+      const g = new THREE.Group();
+      g.position.set(pos.x, 0, pos.z);
+      if (theme.decor === 'forge') {
+        const hot = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 26), runeMat);
+        hot.position.y = 2.2;
+        hot.rotation.x = Math.PI / 2;
+        g.add(hot);
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.5;
+          g.add(mesh(new THREE.SphereGeometry(0.17, 10, 8), boneLight, { pos: [Math.sin(a) * 1.05, 1.78, Math.cos(a) * 1.05], ink: 1.08 }));
+        }
+      }
+      group.add(g);
+    }
+  }
+
   // --- Crate stacks ---------------------------------------------------------
   for (const c of layout.crates) {
     const g = new THREE.Group();
@@ -1364,7 +1433,7 @@ export function buildDungeon(layout, renderer) {
       g.add(mesh(new THREE.SphereGeometry(cr * s, 8, 6), coalsMat, { pos: [cx * s, poleH + 0.53 * s, cz * s], ink: false }));
     }
     // Painted flame sprites (dark outline + hot core) instead of plain cones.
-    const outerMat = new THREE.SpriteMaterial({ map: flameTex, transparent: true, opacity: 0.96, depthWrite: false, fog: false });
+    const outerMat = new THREE.SpriteMaterial({ map: flameTex, color: theme.flame, transparent: true, opacity: 0.96, depthWrite: false, fog: false });
     const flameOuter = new THREE.Sprite(outerMat);
     flameOuter.center.set(0.5, 0.08);
     flameOuter.position.set(0, poleH + 0.5 * s, 0);
@@ -1376,13 +1445,13 @@ export function buildDungeon(layout, renderer) {
     flameInner.position.set(0, poleH + 0.52 * s, 0);
     flameInner.scale.set(1.0 * s, 1.65 * s, 1);
     g.add(flameInner);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff7b2a, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: theme.glow, transparent: true, opacity: 0.55, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
     glow.position.set(0, poleH + 1.35 * s, 0);
     glow.scale.setScalar(5.8 * s);
     g.add(glow);
     let light = null;
     if (b.lit) {
-      light = new THREE.PointLight(0xff7c35, 82, 25, 2);
+      light = new THREE.PointLight(theme.lamp, 82, 25, 2);
       light.position.set(0, poleH + 1.5 * s, 0.2);
       g.add(light);
     }
