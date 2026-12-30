@@ -12,8 +12,20 @@ export const RULES = {
   tithe: { name: 'DOUBLE TITHE', text: '−15% Ash Clock. Double credits.', clock: 0.85, credits: 2 },
   drywell: { name: 'DRY WELL', text: 'Enemies drop no health. Clearing the floor heals you fully.', noHealth: true, fullHeal: true },
   blackout: { name: 'BLACKOUT', text: 'The map shows only the gate. +50% credits.', blackout: true, credits: 1.5 },
+  longbell: { name: 'LONG BELL', text: '+20% Ash Clock. Enemies move 15% faster.', clock: 1.2, speed: 1.15, dailyOnly: true },
 };
-export const RULE_KEYS = Object.keys(RULES);
+export const RULE_KEYS = Object.keys(RULES).filter((k) => !RULES[k].dailyOnly);
+
+// The Daily Pit's twist: one rule for the whole day, on every floor but a champion's.
+export const TWIST_KEYS = ['longbell', 'powder', 'drywell', 'tithe', 'frenzy'];
+export function twistFor(date) {
+  let h = 2166136261;
+  for (const ch of `twist:${date}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return TWIST_KEYS[(h >>> 9) % TWIST_KEYS.length];
+}
+
+// The rule a floor of this run gets: the day's twist on a Daily Pit, else the endless rule.
+export const floorRule = (depth, seed) => (seed.kind === 'daily' ? twistFor(seed.date) : ruleFor(depth, seed.seed));
 
 // The rule of a floor, or null for none.
 export function ruleFor(depth, seed = 0) {

@@ -18,7 +18,8 @@ import { createWar } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
-import { RULES } from './rules.js';
+import { RULES, twistFor } from './rules.js';
+import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
@@ -101,7 +102,7 @@ const els = {
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
   codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'),
   history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
-  btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'),
+  btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'), btnHistoryCopy: $('btn-history-copy'),
   btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
 };
 
@@ -1302,7 +1303,9 @@ function saveDailyStreak() {
 function refreshDailyUI() {
   const best = readStorage(DAILY_KEY, null);
   const today = dailySeed().date;
-  els.dailyBest.textContent = best && best.date === today ? `TODAY'S BEST: DEPTH ${best.depth} · ${best.kills} KILLS` : 'NOT PLAYED TODAY';
+  const played = best && best.date === today ? `TODAY'S BEST: DEPTH ${best.depth} · ${best.kills} KILLS` : 'NOT PLAYED TODAY';
+  els.dailyBest.textContent = `TWIST: ${RULES[twistFor(today)].name} · ${played}`;
+  els.dailyBest.title = RULES[twistFor(today)].text;
   const streak = currentStreak(readStorage(STREAK_KEY, null), localDay());
   els.dailyStreak.textContent = streakText(streak);
   els.dailyStreak.classList.toggle('hidden', !streak);
@@ -2110,6 +2113,7 @@ function musicMood() {
   const over = ['dead', 'victory', 'sealed'].includes(state.mode); // the run has stopped: results screens
   if (over || state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
   if (enemies.some((e) => !e.dead && !e.dummy && !e.info.prop)) fightUntil = sceneTime + 3;
+  if (clockRunningOut(state.clock, state.waveInProgress)) return 'last';
   if (state.boss) return 'boss';
   return sceneTime < fightUntil ? 'fight' : 'explore';
 }
@@ -2179,6 +2183,7 @@ function registerEvents() {
   els.btnHistory.addEventListener('click', () => { history.open(); });
   els.btnHistoryClose.addEventListener('click', () => { history.close(); });
   els.btnHistoryClear.addEventListener('click', () => { history.clear(); });
+  els.btnHistoryCopy.addEventListener('click', () => { history.copy(); });
   els.btnCodex.addEventListener('click', () => { openCodex(); });
   els.btnPauseCodex.addEventListener('click', () => { openCodex(); });
   els.btnCodexClose.addEventListener('click', () => { closeCodex(); });
@@ -2429,7 +2434,7 @@ const war = createWar({
 
 const history = createHistory({
   els, state, readStorage, writeStorage, audio,
-  ensurePadFocus: (...args) => ensurePadFocus(...args), bestGun: () => findBestWeapon(),
+  ensurePadFocus: (...args) => ensurePadFocus(...args), bestGun: () => findBestWeapon(), version: APP_VERSION,
 });
 
 const codex = createCodex({
