@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-30
+
 ### Added
 
 - Sigil powers now play a sound when they fire and a short chime when the cooldown ends. Both follow the effects volume and mute, and both raise a sound caption when captions are on (#312).
