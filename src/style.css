@@ -3940,6 +3940,7 @@ html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 .codex-sub { margin: 0 0 14px; font-size: calc(13px * var(--text-scale, 1)); font-weight: 600; color: #b8a594; }
 .codex-sub b { margin-left: 6px; letter-spacing: 0.12em; color: var(--gold); }
 .codex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.codex-grid + .codex-sub { margin-top: 20px; }
 .codex-page { padding: 14px 16px 16px; background: rgba(20, 15, 23, 0.72); border: 1px solid rgba(240, 225, 200, 0.12); }
 .codex-page.unlocked { border-left: 5px solid var(--gold); }
 .codex-page.locked { opacity: 0.72; }

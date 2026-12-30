@@ -44,6 +44,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/reliquary.js` | The Reliquary model. |
 | `src/pilgrim.js` | The Fuse Pilgrim model. |
 | `src/foes.js` | Enemy behaviour: chasing, attacking, the Fuse Pilgrim's fuse and dying. |
+| `src/bestiary.js` | The enemy pages of the Field Codex. |
 | `src/bolts.js` | Enemy shots: making, flying and hitting. |
 | `src/clock.js` | The Ash Clock: timer, grades, rewards and its HUD. |
 | `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. `shapes()` also gives the regular enemy builders a tapered limb, a skull, a chain run and a fist. |

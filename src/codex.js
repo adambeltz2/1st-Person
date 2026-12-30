@@ -1,6 +1,8 @@
 // Field Codex: lore pages for the Warlands story (see docs/CAMPAIGN.md).
 // A page unlocks when the player meets the person in it. The unlocks come from
 // saves the game already keeps: the champion profile and the war camp win tally.
+// The enemy pages below them live in bestiary.js.
+import { BESTIARY_KEY, bestiaryHTML, bestiaryPages, metKinds } from './bestiary.js';
 
 export const CODEX_PAGES = [
   {
@@ -52,14 +54,26 @@ export function pageHTML(page) {
   return `<article class="codex-page unlocked" data-page="${page.id}">${head}<p>${esc(page.text)}</p></article>`;
 }
 
-export function createCodex({ els, state, champion, warWins, audio, ensurePadFocus }) {
+export function createCodex({ els, state, champion, warWins, audio, ensurePadFocus, readStorage, writeStorage }) {
   let from = 'menu'; // the screen that comes back when the codex closes
+  let met = null; // enemy kinds met on this device
+  const seen = () => (met ||= metKinds(readStorage(BESTIARY_KEY)));
+
+  // Called as enemies appear, so it only writes for a new kind.
+  function meet(kind) {
+    if (seen().has(kind) || !metKinds([kind]).size) return;
+    met.add(kind);
+    writeStorage(BESTIARY_KEY, [...met]);
+  }
 
   function render() {
     const pages = codexPages({ champion: champion.isChampion(), won: warWins() });
     const found = pages.filter((p) => p.unlocked).length;
     if (els.codexCount) els.codexCount.textContent = `${found} / ${pages.length} PAGES FOUND`;
     if (els.codexPages) els.codexPages.innerHTML = pages.map(pageHTML).join('');
+    const foes = bestiaryPages(seen());
+    if (els.bestiaryCount) els.bestiaryCount.textContent = `${foes.filter((p) => p.unlocked).length} / ${foes.length} MET`;
+    if (els.bestiaryPages) els.bestiaryPages.innerHTML = foes.map(bestiaryHTML).join('');
   }
 
   // `origin` is 'menu' or 'paused'.
@@ -92,5 +106,5 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
     if (els.codex) els.codex.classList.add('hidden');
   }
 
-  return { open, close, reset, render, isOpen: () => !!state.codexOpen };
+  return { open, close, reset, render, meet, isOpen: () => !!state.codexOpen };
 }

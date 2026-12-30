@@ -1,0 +1,35 @@
+// The enemy half of the Field Codex: a page per enemy, locked until the player meets it.
+// What has been met is kept on this device. A new enemy kind needs a page here.
+import { ENEMY_INFO } from './enemies.js';
+
+export const BESTIARY_KEY = 'dust-and-bone-bestiary-v1';
+
+export const BESTIARY = [
+  { kind: 'stalker', note: 'Sprints in and slashes with bone blades. Keep moving.', hint: 'Waits in the Pit.' },
+  { kind: 'choirman', note: 'Keeps its distance and fires bursts from a double cannon. Use pillars for cover.', hint: 'Waits in the Pit.' },
+  { kind: 'husk', note: 'A slow armored brute with a ground slam and a sledgehammer. Aim for the head.', hint: 'Waits in the Pit.' },
+  { kind: 'bomber', note: 'Runs at you with dynamite on its back, stops, beeps and blows up. Its blast hurts other enemies too.', hint: 'Look from depth 4.' },
+  { kind: 'cantor', note: 'Does not attack. Inside its cyan ring you move 35% slower. Kill it first.', hint: 'Look from depth 6.' },
+  { kind: 'shade', note: 'What the Pit kept of you. It fights with your own gun. Beat it to take the gun back.', hint: 'Die deep in the Pit, then go back.' },
+  { kind: 'tyrant', note: 'Jump over the bell sweep and the low ring of fire. It calls Flayed Runners as it weakens.', hint: 'The champion at depth 5.' },
+  { kind: 'pulpit', note: 'Put a pillar between you and its charge. Kill the preacher to stop the fire, and the giant goes berserk.', hint: 'The champion at depth 10.' },
+  { kind: 'ironmother', note: 'Her plating turns most shots. Shoot the rider or break the wheels, and bait her into rock.', hint: 'Met beyond the war camp.' },
+];
+
+export function metKinds(raw) {
+  return new Set((Array.isArray(raw) ? raw : []).filter((k) => BESTIARY.some((b) => b.kind === k)));
+}
+
+export function bestiaryPages(met) {
+  return BESTIARY.map((b) => {
+    const info = ENEMY_INFO[b.kind];
+    return { ...b, name: info.label, hp: info.hp, damage: info.damage, boss: !!info.boss, unlocked: met.has(b.kind) };
+  });
+}
+
+export function bestiaryHTML(page) {
+  const kicker = page.boss ? 'CHAMPION' : 'ENEMY';
+  if (!page.unlocked) return `<article class="codex-page locked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>NOT MET</h3><p class="codex-hint">${page.hint}</p></article>`;
+  const stats = `Health ${page.hp}${page.damage ? ` · Damage ${page.damage}` : ''} at depth 1`;
+  return `<article class="codex-page unlocked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>${page.name.toUpperCase()}</h3><p>${page.note}</p><p class="codex-hint">${stats}</p></article>`;
+}

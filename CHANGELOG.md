@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The Field Codex now has a page for every enemy, unlocked the first time you meet it. It is kept on this device (#107).
 - The title screen shows a short WHAT'S NEW note after an update, with the lines from the changelog and a CLOSE button. Returning players see it once per version, and new players do not see it (#260).
 
 ## [1.35.1] - 2026-12-30
