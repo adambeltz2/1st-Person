@@ -32,6 +32,7 @@ import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_BELL_COOLDOWN, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, RELIC_HARE_COOLDOWN, powerForSigil, sigilPowerText, createRelicState, resetRelicState, tickRelicCooldown } from '../src/relic.js';
+import { BOOT_DASH_TIME, BOOT_DASH_DISTANCE, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from '../src/dash.js';
 import { shardAreas } from './smoke/shards.mjs';
 import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
@@ -292,7 +293,7 @@ const startBtn = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.START])], []);
 check('Start pauses', startBtn && startBtn.pause);
 const repeatA = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.A])], faceA.buttons);
 check('held button is not a new press', repeatA && !repeatA.jump && !repeatA.confirm);
-check('every remappable controller action has a label and a unique default button', PAD_ACTIONS.length === 9 && new Set(PAD_ACTIONS.map((a) => a.id)).size === PAD_ACTIONS.length && new Set(Object.values(DEFAULT_PAD_BINDINGS)).size === PAD_ACTIONS.length && PAD_ACTIONS.every((a) => !!a.label && isPadButton(DEFAULT_PAD_BINDINGS[a.id])));
+check('every remappable controller action has a label and a unique default button', PAD_ACTIONS.length === 10 && new Set(PAD_ACTIONS.map((a) => a.id)).size === PAD_ACTIONS.length && new Set(Object.values(DEFAULT_PAD_BINDINGS)).size === PAD_ACTIONS.length && PAD_ACTIONS.every((a) => !!a.label && isPadButton(DEFAULT_PAD_BINDINGS[a.id])));
 const relicPad = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.DOWN])], []);
 check('D-pad down uses the sigil power by default', relicPad && relicPad.relic);
 check('controller buttons have short player labels', padButtonLabel(PAD_BUTTONS.A) === 'A' && padButtonLabel(PAD_BUTTONS.B) === 'B' && padButtonLabel(PAD_BUTTONS.LB) === 'LB' && padButtonLabel(PAD_BUTTONS.BACK) === 'VIEW' && padButtonLabel(PAD_BUTTONS.START) === 'START' && padButtonLabel(PAD_BUTTONS.R3) === 'R3' && padButtonLabel(99) === '?' && PAD_CANCEL_BUTTON === PAD_BUTTONS.B);
@@ -364,8 +365,11 @@ check('the hint is offered only when low quality is off and unanswered', shouldS
 check('the hint starts unanswered and keeps a saved answer', freshSettings.lowQualitySuggested === false && normalizeSettings({ lowQualitySuggested: true }).lowQualitySuggested === true);
 
 // --- Key bindings ------------------------------------------------------------
-check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 14 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
+check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 15 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
 check('the sigil power starts on Q', DEFAULT_BINDINGS.relic === 'KeyQ' && actionForCode(DEFAULT_BINDINGS, 'KeyQ') === 'relic' && actionKeyLabel(DEFAULT_BINDINGS, 'relic') === 'Q');
+check('Spur Dash starts on F and D-pad up with a 10 second cooldown', DEFAULT_BINDINGS.dash === 'KeyF' && actionForCode(DEFAULT_BINDINGS, 'KeyF') === 'dash' && actionKeyLabel(DEFAULT_BINDINGS, 'dash') === 'F' && DEFAULT_PAD_BINDINGS.dash === PAD_BUTTONS.UP && PAD_ACTIONS.some((a) => a.id === 'dash' && a.def === PAD_BUTTONS.UP) && BOOT_DASH_TIME === 0.2 && BOOT_DASH_DISTANCE === 4.5 && Math.abs(BOOT_DASH_SPEED - 22.5) < 1e-9 && BOOT_DASH_COOLDOWN === 10 && BOOT_DASH_DESC.includes('4.5'));
+const dashState = createDashState(); dashState.cooldown = 10; dashState.timer = 0.2; dashState.dirX = 1; dashState.dirZ = 1; resetDashState(dashState);
+check('resetting Spur Dash readies it and clears its dash', dashState.cooldown === 0 && dashState.timer === 0 && dashState.dirX === 0 && dashState.dirZ === 0 && tickRelicCooldown(dashState.cooldown, 1) === 0);
 check('key labels use short player text', keyLabel('KeyW') === 'W' && keyLabel('ShiftRight') === 'SHIFT' && keyLabel('Space') === 'SPACE' && keyLabel('ArrowUp') === 'UP' && keyLabel('Digit5') === '5');
 check('old saves gain the default keys', JSON.stringify(freshSettings.bindings) === JSON.stringify(DEFAULT_BINDINGS));
 const savedKeys = normalizeSettings({ bindings: { forward: 'KeyI', sprint: 'ShiftRight', jump: 'Escape', interact: 'Digit1', melee: 'not-a-key' } }).bindings;
@@ -450,6 +454,7 @@ check('cloud docs describe the champion profile fields', championKeys.every((k) 
 const manualHTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const manualBlock = manualHTML.slice(manualHTML.indexOf('id="manual"'), manualHTML.indexOf('id="loading"'));
 check('the Field Manual lists the sigil power control and powers', manualBlock.includes('data-key="relic"') && manualBlock.includes('data-pad="relic"') && manualBlock.includes('Use sigil power') && manualBlock.includes('Hold the Bell') && manualBlock.includes("Hare's Leap"));
+check('the Field Manual lists the boot dash control and effect', manualBlock.includes('data-key="dash"') && manualBlock.includes('data-pad="dash"') && manualBlock.includes('Use boot dash') && manualBlock.includes('Spur Dash'));
 
 // Every enemy that can be met has a codex page; props do not.
 check('every enemy has one codex page', BESTIARY.map((b) => b.kind).sort().join() === Object.keys(ENEMY_INFO).filter((k) => !ENEMY_INFO[k].prop).sort().join());

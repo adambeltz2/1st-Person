@@ -51,14 +51,14 @@ service cloud.firestore {
         return b is map
           && b.keys().hasOnly([
             'forward', 'back', 'left', 'right', 'sprint', 'jump', 'reload',
-            'interact', 'melee', 'bomb', 'relic', 'arsenal', 'mute', 'pause'
+            'interact', 'melee', 'bomb', 'relic', 'dash', 'arsenal', 'mute', 'pause'
           ])
           && keyCode(b.get('forward', '')) && keyCode(b.get('back', ''))
           && keyCode(b.get('left', '')) && keyCode(b.get('right', ''))
           && keyCode(b.get('sprint', '')) && keyCode(b.get('jump', ''))
           && keyCode(b.get('reload', '')) && keyCode(b.get('interact', ''))
           && keyCode(b.get('melee', '')) && keyCode(b.get('bomb', ''))
-          && keyCode(b.get('relic', ''))
+          && keyCode(b.get('relic', '')) && keyCode(b.get('dash', ''))
           && keyCode(b.get('arsenal', '')) && keyCode(b.get('mute', ''))
           && keyCode(b.get('pause', ''));
       }
@@ -68,11 +68,11 @@ service cloud.firestore {
       function validPadBindings(b) {
         return b is map
           && b.keys().hasOnly([
-            'jump', 'reload', 'interact', 'melee', 'bomb', 'relic', 'aim', 'arsenal', 'pause'
+            'jump', 'reload', 'interact', 'melee', 'bomb', 'relic', 'dash', 'aim', 'arsenal', 'pause'
           ])
           && padButton(b.get('jump', 99)) && padButton(b.get('reload', 99))
           && padButton(b.get('interact', 99)) && padButton(b.get('melee', 99))
-          && padButton(b.get('bomb', 99)) && padButton(b.get('relic', 99)) && padButton(b.get('aim', 99))
+          && padButton(b.get('bomb', 99)) && padButton(b.get('relic', 99)) && padButton(b.get('dash', 99)) && padButton(b.get('aim', 99))
           && padButton(b.get('arsenal', 99)) && padButton(b.get('pause', 99));
       }
       function validSettings(s) {

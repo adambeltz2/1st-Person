@@ -196,12 +196,57 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   await page(() => { const g = window.__game; g.state.prep = false; g.beginFloor(2, 3); });
   const floorReset = await page(() => ({ cooldown: window.__game.player.relic.cooldown, stop: window.__game.player.relic.clockStop, speed: window.__game.player.relic.speedTimer }));
   check('a new floor readies the sigil power', floorReset.cooldown === 0 && floorReset.stop === 0 && floorReset.speed === 0, JSON.stringify(floorReset));
+  // Boots: Spur Dash shows on the HUD only with boots, dashes on F and cools down.
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(2, 3, 'arena');
+    window.__quiet();
+    g.equipGear('boots', null);
+  });
+  await gameSeconds(0.1);
+  const noBoots = await page(() => ({
+    hidden: document.querySelector('#boot-status').classList.contains('hidden'),
+    hintsHidden: [...document.querySelectorAll('.dash-hint')].every((el) => el.classList.contains('hidden')),
+    cooldown: window.__game.player.dash.cooldown,
+  }));
+  check('no boots means no Spur Dash HUD and no dash', noBoots.hidden && noBoots.hintsHidden && noBoots.cooldown === 0, JSON.stringify(noBoots));
+  await page(() => {
+    const g = window.__game;
+    g.equipGear('boots', g.generateGear({ slot: 'boots', rarity: 'common', level: 1 }));
+    const layout = g.state.layout;
+    const dx = layout.portal.x - g.player.pos.x, dz = layout.portal.z - g.player.pos.z;
+    g.player.yaw = Math.atan2(-dx, -dz);
+  });
+  await gameSeconds(0.1);
+  const bootHud = await page(() => ({
+    hidden: document.querySelector('#boot-status').classList.contains('hidden'),
+    name: document.querySelector('#boot-name').textContent,
+    time: document.querySelector('#boot-time').textContent,
+    hints: [...document.querySelectorAll('.dash-hint')].every((el) => !el.classList.contains('hidden')),
+  }));
+  check('worn boots show SPUR DASH on the HUD like a sigil power', !bootHud.hidden && bootHud.name === 'SPUR DASH' && bootHud.time === 'READY' && bootHud.hints, JSON.stringify(bootHud));
+  await key('KeyF', 'f');
+  await until(() => window.__game.player.dash.cooldown > 0, 'Spur Dash to start its cooldown', 10);
+  const dashStart = await page(() => ({
+    cooldown: window.__game.player.dash.cooldown,
+    timer: window.__game.player.dash.timer,
+    speed: Math.hypot(window.__game.player.vel.x, window.__game.player.vel.z),
+    time: document.querySelector('#boot-time').textContent,
+  }));
+  check('F uses Spur Dash, moves fast and starts its cooldown', dashStart.cooldown > 9.5 && dashStart.cooldown <= 10 && dashStart.speed > 10 && dashStart.time.endsWith('s'), JSON.stringify(dashStart));
+  await gameSeconds(0.35);
+  const dashDone = await page(() => ({ timer: window.__game.player.dash.timer, cooldown: window.__game.player.dash.cooldown }));
+  check('Spur Dash ends quickly and its cooldown keeps counting down', dashDone.timer === 0 && dashDone.cooldown < 9.8, JSON.stringify(dashDone));
   await page(() => window.__game.useRelic());
   await page(() => window.__game.resetRun());
   const runReset = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,
     hidden: document.querySelector('#relic-status').classList.contains('hidden'),
     hintsHidden: [...document.querySelectorAll('.relic-hint')].every((el) => el.classList.contains('hidden')),
+    bootHidden: document.querySelector('#boot-status').classList.contains('hidden'),
+    dashCooldown: window.__game.player.dash.cooldown,
+    dashHintsHidden: [...document.querySelectorAll('.dash-hint')].every((el) => el.classList.contains('hidden')),
   }));
-  check('a new run resets the sigil cooldown and hides the empty sigil prompt', runReset.cooldown === 0 && runReset.hidden && runReset.hintsHidden, JSON.stringify(runReset));
+  check('a new run resets the sigil and dash cooldowns and hides their prompts', runReset.cooldown === 0 && runReset.hidden && runReset.hintsHidden && runReset.bootHidden && runReset.dashCooldown === 0 && runReset.dashHintsHidden, JSON.stringify(runReset));
 }

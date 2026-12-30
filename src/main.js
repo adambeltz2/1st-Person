@@ -29,6 +29,7 @@ import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
+import { BOOT_DASH_TIME, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from './dash.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
@@ -82,6 +83,7 @@ const els = {
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
   crosshair: $('crosshair'), scope: $('scope'), bomb: $('bomb-status'),
   relic: $('relic-status'), relicName: $('relic-name'), relicTime: $('relic-time'), relicHints: document.querySelectorAll('.relic-hint'),
+  boot: $('boot-status'), bootTime: $('boot-time'), dashHints: document.querySelectorAll('.dash-hint'),
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'), rangeReadout: $('range-readout'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
@@ -321,6 +323,7 @@ const player = {
   gearMods: emptyGearMods(),
   windstep: { stacks: 0, timer: 0 },
   relic: createRelicState(),
+  dash: createDashState(), moveDirX: 0, moveDirZ: -1,
   fireCooldown: 0, reloading: false, reloadTimer: 0, reloadTotal: 0,
   bloom: 0, recoilPitch: 0, recoilYaw: 0, fovKick: 0,
   bobTime: 0, stepAcc: 0, grounded: true, sprinting: false, moving: 0,
@@ -913,6 +916,7 @@ function equipGear(slot, g) {
   if (slot === 'plating') player.shield = player.maxShield;
   if (state.mode !== 'menu') updateVitalsHud();
   updateRelicHud();
+  updateBootHud();
 }
 
 // A legendary piece counts once per run, even when it is dropped and picked up again.
@@ -1020,6 +1024,8 @@ function updatePlayer(dt, t) {
   const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
   const moveX = -sinY * fwd + cosY * str;
   const moveZ = -cosY * fwd - sinY * str;
+  const mlen = Math.hypot(moveX, moveZ);
+  if (mlen > 0.05) { player.moveDirX = moveX / mlen; player.moveDirZ = moveZ / mlen; }
   player.strafeAmt = str;
   const sprintHeld = isActionDown(keys, settings.bindings, 'sprint') || (settings.toggleSprint && input.sprintToggle) || (pad && pad.sprint);
   const wantSprint = sprintHeld && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
@@ -1036,8 +1042,13 @@ function updatePlayer(dt, t) {
   const c = state.clock;
   if (gm.effects.lastmile && c.active && c.left < c.limit / 3) speed *= 1.25;
   const accel = player.grounded ? (player.sprinting ? 11 : 15) : 4;
-  player.vel.x = damp(player.vel.x, moveX * speed, accel, dt);
-  player.vel.z = damp(player.vel.z, moveZ * speed, accel, dt);
+  if (player.dash.timer > 0) {
+    player.vel.x = player.dash.dirX * BOOT_DASH_SPEED;
+    player.vel.z = player.dash.dirZ * BOOT_DASH_SPEED;
+  } else {
+    player.vel.x = damp(player.vel.x, moveX * speed, accel, dt);
+    player.vel.z = damp(player.vel.z, moveZ * speed, accel, dt);
+  }
   if (!player.grounded) player.vel.y -= 19 * dt;
   player.pos.x += player.vel.x * dt;
   player.pos.y += player.vel.y * dt;
@@ -1134,6 +1145,59 @@ function updateRelicHud() {
   const label = `${power.name}. ${power.desc} ${ready ? 'Ready.' : `${Math.ceil(cooldown)} seconds left.`}`;
   if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
   if (el.title !== power.desc) el.title = power.desc;
+}
+
+// ---------------------------------------------------------------------------
+// Boots active ability: Spur Dash (#305)
+// ---------------------------------------------------------------------------
+// Dash along the way you are moving, or along your view when standing still.
+function useBootDash() {
+  if (state.mode !== 'playing' || state.prep) return;
+  if (!player.gear.boots) return;
+  const d = player.dash;
+  if (d.cooldown > 0 || d.timer > 0) return;
+  let dx = player.moveDirX, dz = player.moveDirZ;
+  if (Math.hypot(dx, dz) < 0.1) { dx = -Math.sin(player.yaw); dz = -Math.cos(player.yaw); }
+  const len = Math.hypot(dx, dz) || 1;
+  d.dirX = dx / len;
+  d.dirZ = dz / len;
+  d.timer = BOOT_DASH_TIME;
+  d.cooldown = BOOT_DASH_COOLDOWN;
+  player.vel.x = d.dirX * BOOT_DASH_SPEED;
+  player.vel.z = d.dirZ * BOOT_DASH_SPEED;
+  audio.swing();
+  updateBootHud();
+}
+
+// Cooldowns run only while updatePlaying does, so they freeze in menus and the prep room.
+function updateBootTimers(dt) {
+  const d = player.dash;
+  if (!d) return;
+  if (d.timer > 0) d.timer = Math.max(0, d.timer - dt);
+  d.cooldown = tickRelicCooldown(d.cooldown, dt);
+}
+
+function updateBootHud() {
+  const el = els.boot;
+  if (!el) return;
+  const show = !!player.gear.boots;
+  el.classList.toggle('hidden', !show);
+  for (const hint of els.dashHints) hint.classList.toggle('hidden', !show);
+  if (!show) return;
+  const d = player.dash;
+  const ready = d.cooldown <= 0 && d.timer <= 0;
+  el.classList.toggle('ready', ready);
+  el.classList.toggle('cooldown', !ready);
+  const time = ready ? 'READY' : `${Math.ceil(d.cooldown)}s`;
+  if (els.bootTime.textContent !== time) els.bootTime.textContent = time;
+  const pct = ready ? 100 : Math.round(Math.max(0, 1 - d.cooldown / BOOT_DASH_COOLDOWN) * 100);
+  if (el.dataset.fill !== String(pct)) {
+    el.dataset.fill = String(pct);
+    el.style.setProperty('--relic-fill', `${pct}%`);
+  }
+  const label = `Spur Dash. ${BOOT_DASH_DESC} ${ready ? 'Ready.' : `${Math.ceil(d.cooldown)} seconds left.`}`;
+  if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
+  if (el.title !== BOOT_DASH_DESC) el.title = BOOT_DASH_DESC;
 }
 
 // ---------------------------------------------------------------------------
@@ -1662,7 +1726,10 @@ function resetRun() {
   player.presets = [null, null, null];
   player.windstep.stacks = 0; player.windstep.timer = 0;
   player.relic = createRelicState();
+  resetDashState(player.dash);
+  player.moveDirX = 0; player.moveDirZ = -1;
   refreshGearMods();
+  updateBootHud();
   resetClock();
 
   state.mode = 'playing';
@@ -1857,6 +1924,7 @@ function quitToTitle() {
 function updateHudDynamic(dt) {
   updateClockHud();
   updateRelicHud();
+  updateBootHud();
   updateVitalsHud();
   const w = activeWeapon();
   const gap = w ? clamp(5 + w.stats.spread * 560 + player.bloom * w.stats.spread * 560 * 0.9 + (player.sprinting ? 4 : 0), 4, 34) * THREE.MathUtils.lerp(1, aimStats().spread, player.aim) : 8;
@@ -1940,6 +2008,7 @@ function updatePlaying(dt, t) {
   updateClock(dt);
   if (state.mode !== 'playing') return;
   updateRelicTimers(dt);
+  updateBootTimers(dt);
   updateEnemies(dt, t);
   if (state.mode !== 'playing') return;
   updateBolts(dt);
@@ -2408,7 +2477,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 const tutorial = createTutorial({
@@ -2458,7 +2527,7 @@ const {
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
-  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, updateRelicTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
+  startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),

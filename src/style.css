@@ -1553,6 +1553,26 @@ body.no-grain .fx-grain {
   letter-spacing: 0.16em;
 }
 .relic-status.cooldown #relic-time { color: #b09d8b; }
+.boot-status {
+  border-left-color: #8fe3ff;
+  border-color: rgba(143, 227, 255, 0.25);
+  color: #9fe3ff;
+}
+.boot-status.cooldown {
+  color: #8d7f86;
+  border-color: rgba(141, 127, 134, 0.2);
+  border-left-color: #5d4e55;
+}
+.boot-status .relic-icon {
+  background: conic-gradient(#8fe3ff var(--relic-fill), rgba(143, 227, 255, 0.16) 0);
+}
+.boot-status .relic-icon::after { content: '»'; }
+#boot-time {
+  color: #9fe3ff;
+  font-size: calc(10px * var(--text-scale, 1));
+  letter-spacing: 0.16em;
+}
+.boot-status.cooldown #boot-time { color: #b09d8b; }
 
 .weapon-slots {
   display: flex;

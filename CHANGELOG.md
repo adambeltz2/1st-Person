@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Worn boots now give a second active ability, Spur Dash: press `F` or D-pad up to dash 4.5 metres in 0.2 seconds along your movement, or along your view when standing still. It has a 10 second cooldown and shows on the HUD like the sigil power (#305).
+
+### Changed
+
+- `firestore.rules` now allows the new `dash` key and controller binding in cloud saves. Publish the rules in the Firebase console for cloud sync to accept them.
+
 ## [1.46.0] - 2026-12-30
 
 ### Added
