@@ -6,6 +6,23 @@ Design reference for the 1.1.0 mechanic. Numbers here match the code at the time
 
 A stall waits in the prep room after every cleared floor. Each item sells once per floor. Prices are `base + per × depth` in `src/market.js`; Toll Keeper takes 30% off. Bottled Ash adds 15 seconds to the next floor only, outside the carry cap. The game is frozen while the market is open. These prices are first-pass numbers and need playtesting.
 
+## Floor bounties
+
+Each normal run floor and Daily Pit floor has one optional bounty, picked in `src/bounties.js` from the run seed and depth (`chooseBounty`). The same seed and depth always picks the same bounty, so shared seeds and the Daily Pit are fair. War, practice and prep rooms have no bounty.
+
+The pool fits the floor: `chest` only when the floor has a cursed chest, `untouched` and `clock` only when the floor has a clock limit, and `hunter` not on a champion floor. A floor with no eligible bounty gets none.
+
+| Bounty | Goal | Reward |
+| --- | --- | --- |
+| `hunter` | Kill 3 enemies | +$25 |
+| `brawler` | Kill an enemy with melee | +$30 |
+| `chest` | Open the cursed chest | +$30 |
+| `clean` | Clear the floor without healing | +$25 |
+| `untouched` | Take no damage for 20 seconds after the clock starts | +5s carried to the next floor |
+| `clock` | Clear the floor with at least half the Ash Clock left | +5s carried to the next floor |
+
+A small HUD line under the depth chip shows the bounty and its reward. It shows DONE as soon as the goal is met and FAILED if the floor ends without it. Healing includes health pickups, lifesteal and level-up healing; the clear-time heal does not count. Rewards are paid only when the floor is cleared, and the credits reward also benefits from greed like other credits. Rewards stay small on purpose so they never replace the grade reward.
+
 ## Bench upgrades
 
 At the prep room bench (or in the Field Arsenal while in a prep room), an UPGRADE action sits beside salvage for spare gear and spare guns. It raises the item one level for credits and keeps its rarity, set, affixes, name and legendary effect. Stats, DPS and value are recalculated from the item's level with the normal formulas in `src/loot.js` (`gearAtLevel`, `weaponAtLevel`).
@@ -195,6 +212,7 @@ Where to change numbers:
 | Grade thresholds shown to players | `index.html` Field Manual, `README.md`, this file |
 | Gear main stats and affix values | `src/loot.js`: `generateGear`, `GEAR_AFFIX_POOLS` |
 | Upgrade prices and cap | `src/loot.js`: `upgradePrice`, `UPGRADE_RARITY_MULT`, `UPGRADE_CAP` |
+| Floor bounty goals and rewards | `src/bounties.js`: `BOUNTIES`, `BOUNTY_NO_DAMAGE_SECONDS`, `BOUNTY_CARRY_SECONDS` |
 | Legendary gear | `src/loot.js`: `GEAR_LEGENDARIES`; effects in `src/main.js` |
 | Drop rates | `src/main.js`: `spawnDrops` |
 

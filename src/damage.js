@@ -8,7 +8,7 @@ import { ARMOUR } from './rigmoves.js';
 
 export function createDamage({
   state, player, enemies, els, audio, sparks, dust, tmpV1, randRange, spawnEnemy, showBanner, spawnFloater, spawnTracer,
-  addShake, igniteBarrels, resolveEnemyCircle, hurtPreacher, rangeHit, killEnemy,
+  addShake, igniteBarrels, resolveEnemyCircle, hurtPreacher, rangeHit, killEnemy, onBountyEvent = null,
 }) {
   function summonAdds(e) {
     const add = e.info.adds || 'stalker';
@@ -142,7 +142,9 @@ export function createDamage({
   function applyLifesteal(w, dealt) {
     if (!w || w.effect !== 'lifesteal' || player.hp <= 0) return;
     const rate = w.name === 'Grave Tide' ? 0.1 : 0.08;
+    const before = player.hp;
     player.hp = Math.min(player.maxHp, player.hp + dealt * rate);
+    if (player.hp > before && onBountyEvent) onBountyEvent({ type: 'heal' });
   }
 
   function applyDamage(enemy, amount, opts = {}) {
