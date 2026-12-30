@@ -79,7 +79,7 @@ const els = {
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
-  bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), btnBenchLeave: $('btn-bench-leave'),
+  bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
@@ -2198,6 +2198,8 @@ function registerEvents() {
     });
   }
   els.invGrid.addEventListener('click', (e) => {
+    const lock = e.target.closest('button[data-lock]');
+    if (lock) { e.stopPropagation(); toggleItemLock(lock.dataset.lock); ensurePadFocus(); return; }
     const card = e.target.closest('.loot-card');
     if (!card || card.classList.contains('empty')) return;
     const slot = Number(card.dataset.slot);
@@ -2206,9 +2208,16 @@ function registerEvents() {
     renderInventory();
     audio.ui();
   });
+  if (els.invGear) els.invGear.addEventListener('click', (e) => {
+    const lock = e.target.closest('button[data-lock]');
+    if (!lock) return;
+    toggleItemLock(lock.dataset.lock);
+    ensurePadFocus();
+  });
   els.invBag.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
+    if (btn.dataset.lock !== undefined) { toggleItemLock(btn.dataset.lock); ensurePadFocus(); return; }
     if (btn.dataset.wear !== undefined) wearFromBag(Number(btn.dataset.wear));
     else if (btn.dataset.drop !== undefined) dropFromBag(Number(btn.dataset.drop));
     else if (btn.dataset.salvage !== undefined) { salvageBagGear(Number(btn.dataset.salvage)); return; }
@@ -2258,12 +2267,19 @@ function registerEvents() {
   els.benchItems.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
+    if (btn.dataset.lock !== undefined) { toggleItemLock(btn.dataset.lock); ensurePadFocus(); return; }
     if (btn.dataset.benchCancel !== undefined) { cancelSalvage(); return; }
     const raw = btn.dataset.benchSalvage;
     if (!raw) return;
     const [source, index] = raw.split(':');
     if (source === 'gear') salvageBagGear(Number(index));
     else if (source === 'gun') salvageGun(Number(index));
+  });
+  if (els.benchBulk) els.benchBulk.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.benchBulkCancel !== undefined) { cancelSalvage(); ensurePadFocus(); return; }
+    if (btn.dataset.benchBulk !== undefined) { salvageAllCommon(); ensurePadFocus(); }
   });
 
   window.addEventListener('resize', onResize);
@@ -2440,11 +2456,12 @@ const {
 
 const {
   openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
-  salvageGun, openBench, closeBench, renderBench,
+  salvageGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
 } = createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
   removePickupAt, lendAmmo: (...args) => lendAmmo(...args), onWeaponPicked, updateCreditsHud, releaseControls,
+  saveRun: () => resume.save(),
 });
 
 const {

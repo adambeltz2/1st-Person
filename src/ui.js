@@ -17,6 +17,12 @@ function diffMarkup(diff, format) {
   return text ? `<span class="cmp">${text}</span>` : '';
 }
 
+function lockBtnHTML(item, lockKey) {
+  if (!lockKey) return '';
+  const locked = !!item.locked;
+  return `<button class="lock-btn${locked ? ' on' : ''}" type="button" data-lock="${lockKey}" data-pad-key="lock-${lockKey}" aria-pressed="${locked}" aria-label="${locked ? 'Unlock' : 'Lock'} ${item.name}">${locked ? 'UNLOCK' : 'LOCK'}</button>`;
+}
+
 function tagsHTML(w, includeElement = true) {
   const el = elementOf(w);
   const parts = [];
@@ -56,11 +62,12 @@ function statRows(w, compare) {
 }
 
 export function lootCardHTML(w, opts = {}) {
-  const { slot = 0, selected = false, active = false, compare = null, showSlot = true, keyLabel = '' } = opts;
+  const { slot = 0, selected = false, active = false, compare = null, showSlot = true, keyLabel = '', lockKey = '' } = opts;
   const rc = rarityOf(w);
   const el = elementOf(w);
   const classes = ['loot-card', `r-${w.rarity}`];
   if (selected) classes.push('selected');
+  if (w.locked) classes.push('locked');
   const compareWeapon = compare && compare.id !== w.id ? compare : null;
   const red = w.legendary
     ? `<div class="lc-red">“${w.redText}”</div><div class="lc-desc">${w.desc}</div>`
@@ -72,6 +79,7 @@ export function lootCardHTML(w, opts = {}) {
   return `<article class="${classes.join(' ')}" data-slot="${slot}" style="--rc:${rc.color};--ec:${el.color}" tabindex="0" role="button" aria-label="${w.name}">
     <div class="lc-head">
       <span class="lc-rarity">${rc.label}</span>
+      ${lockBtnHTML(w, lockKey)}
       <span class="lc-level">${showSlot ? `<span class="lc-slot">${keyLabel || slot + 1}</span>` : ''}LV ${w.level}</span>
     </div>
     <h3 class="lc-name">${w.name}</h3>
@@ -153,7 +161,7 @@ function setChangeHTML(worn, g) {
 }
 
 export function gearCardHTML(g, opts = {}) {
-  const { compare = null, active = false, worn = null } = opts;
+  const { compare = null, active = false, worn = null, lockKey = '' } = opts;
   const rc = rarityOf(g);
   const info = GEAR_SLOTS[g.slot];
   const red = g.legendary
@@ -161,9 +169,10 @@ export function gearCardHTML(g, opts = {}) {
     : '';
   const flag = active ? '<span class="equipped-flag">WORN</span>' : `<span>VALUE $${g.value}</span>`;
   const setNote = active ? '' : setChangeHTML(worn, g);
-  return `<article class="loot-card gear-card r-${g.rarity}" data-gear-slot="${g.slot}" style="--rc:${rc.color};--ec:${rc.color}" aria-label="${g.name}">
+  return `<article class="loot-card gear-card r-${g.rarity}${g.locked ? ' locked' : ''}" data-gear-slot="${g.slot}" style="--rc:${rc.color};--ec:${rc.color}" aria-label="${g.name}">
     <div class="lc-head">
       <span class="lc-rarity">${rc.label}</span>
+      ${lockBtnHTML(g, lockKey)}
       <span class="lc-level"><span class="lc-slot">${info.label}</span>LV ${g.level}</span>
     </div>
     <h3 class="lc-name">${g.name}</h3>

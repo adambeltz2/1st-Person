@@ -1,5 +1,5 @@
 // The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
-import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm } from './loot.js';
+import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates } from './loot.js';
 import { actionKeyLabel } from './keys.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { PRESET_COUNT } from './presets.js';
@@ -7,7 +7,7 @@ import { PRESET_COUNT } from './presets.js';
 export function createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
-  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls,
+  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls, saveRun = null,
 }) {
   // ---------------------------------------------------------------------------
   // Field arsenal and backpack swaps
@@ -87,7 +87,7 @@ export function createInventory({
       : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
     els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
     if (els.invGear) {
-      els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true }) : emptyGearCardHTML(slot))).join('');
+      els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true, lockKey: `worn:${slot}` }) : emptyGearCardHTML(slot))).join('');
     }
     const sets = activeSets(player.gear);
     els.invSets.textContent = sets.length ? `ACTIVE: ${sets.map(setText).join(' · ')}` : 'Wear two pieces from one set for a bonus, or four for Aegis.';
@@ -95,10 +95,12 @@ export function createInventory({
     els.invBag.innerHTML = player.bag.map((g, i) => {
       const refund = salvageRefund(g);
       const confirming = state.salvageConfirm === salvageKey(g);
-      const salvageBtns = confirming
-        ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">CONFIRM SALVAGE $${refund}</button><button class="chip-btn" type="button" data-salvage-cancel="1" data-pad-key="bag-salvage-${i}">CANCEL</button>`
-        : `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">SALVAGE $${refund}</button>`;
-      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot], worn: player.gear })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
+      const salvageBtns = g.locked
+        ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}" disabled>SALVAGE $${refund}</button>`
+        : confirming
+          ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">CONFIRM SALVAGE $${refund}</button><button class="chip-btn" type="button" data-salvage-cancel="1" data-pad-key="bag-salvage-${i}">CANCEL</button>`
+          : `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">SALVAGE $${refund}</button>`;
+      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot], worn: player.gear, lockKey: `bag:${i}` })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
     }).join('');
     els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
     if (els.invPresets) {
@@ -119,7 +121,7 @@ export function createInventory({
       let cmp = null;
       if (isSwap) cmp = incoming;
       else if (i !== player.slot) cmp = player.weapons[player.slot];
-      return lootCardHTML(w, { slot: i, selected: i === selected, active: !isSwap && i === player.slot, compare: cmp });
+      return lootCardHTML(w, { slot: i, selected: i === selected, active: !isSwap && i === player.slot, compare: cmp, lockKey: `gun:${i}` });
     }).join('');
 
     if (isSwap) {
@@ -130,9 +132,11 @@ export function createInventory({
       const isActive = selected === player.slot;
       const n = ownedCount();
       const confirming = selW && state.salvageConfirm === salvageKey(selW);
-      const salvageBtn = selW && !isActive ? (confirming
-        ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
-        : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
+      const salvageBtn = selW && !isActive ? (selW.locked
+        ? `<button id="inv-salvage" class="btn btn-ghost" type="button" disabled>SALVAGE $${salvageRefund(selW)}</button>`
+        : confirming
+          ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
+          : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
       els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
     }
   }
@@ -217,9 +221,27 @@ export function createInventory({
     showToast(`Salvaged ${item.name} for $${refund}.`, 1900);
     return refund;
   }
+  // Locked items stay with you and are skipped by every salvage action.
+  function lockTarget(key) {
+    const [where, arg] = String(key || '').split(':');
+    if (where === 'worn') return player.gear[arg] || null;
+    if (where === 'bag') return player.bag[Number(arg)] || null;
+    if (where === 'gun') return player.weapons[Number(arg)] || null;
+    return null;
+  }
+  function toggleItemLock(key) {
+    const item = lockTarget(key);
+    if (!item) return;
+    if (item.locked) delete item.locked;
+    else item.locked = true;
+    state.salvageConfirm = null;
+    if (saveRun) saveRun();
+    audio.ui();
+    refreshSalvageScreens();
+  }
   function salvageBagGear(i) {
     const g = player.bag[i];
-    if (!g) return;
+    if (!g || g.locked) return;
     const key = salvageKey(g);
     if (salvageNeedsConfirm(g) && state.salvageConfirm !== key) {
       state.salvageConfirm = key;
@@ -236,7 +258,7 @@ export function createInventory({
     if (slot === player.slot) return; // the held gun stays with you
     if (state.mode === 'inventory' && state.inventoryMode === 'swap') return;
     const w = player.weapons[slot];
-    if (!w) return;
+    if (!w || w.locked) return;
     const key = salvageKey(w);
     if (salvageNeedsConfirm(w) && state.salvageConfirm !== key) {
       state.salvageConfirm = key;
@@ -278,11 +300,44 @@ export function createInventory({
     const rc = rarityOf(item);
     const kind = source === 'gear' ? GEAR_SLOTS[item.slot].label : item.typeName.toUpperCase();
     const key = `bench-${source}-${index}`;
+    const lockKey = `${source === 'gear' ? 'bag' : 'gun'}:${index}`;
     const confirming = state.salvageConfirm === salvageKey(item);
-    const buttons = confirming
-      ? `<button class="btn btn-ghost danger" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">CONFIRM SALVAGE $${refund}</button><button class="btn btn-ghost" type="button" data-bench-cancel="1" data-pad-key="${key}">CANCEL</button>`
-      : `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">SALVAGE $${refund}</button>`;
-    return `<div class="bench-row" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${buttons}</div></div>`;
+    const lockBtn = `<button class="chip-btn" type="button" data-lock="${lockKey}" data-pad-key="${key}-lock" aria-pressed="${!!item.locked}">${item.locked ? 'UNLOCK' : 'LOCK'}</button>`;
+    const buttons = item.locked
+      ? `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}" disabled>SALVAGE $${refund}</button>`
+      : confirming
+        ? `<button class="btn btn-ghost danger" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">CONFIRM SALVAGE $${refund}</button><button class="btn btn-ghost" type="button" data-bench-cancel="1" data-pad-key="${key}">CANCEL</button>`
+        : `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">SALVAGE $${refund}</button>`;
+    return `<div class="bench-row${item.locked ? ' locked' : ''}" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${lockBtn}${buttons}</div></div>`;
+  }
+  function bulkSalvageInfo() {
+    const list = bulkSalvageCandidates(player.bag, player.weapons, player.slot);
+    return { list, total: list.reduce((sum, c) => sum + salvageRefund(c.item), 0) };
+  }
+  // One confirm for all common spares. Locked items, rare and better items and worn or held items stay.
+  function salvageAllCommon() {
+    const { list } = bulkSalvageInfo();
+    if (!list.length) { renderBench(); return; }
+    if (state.salvageConfirm !== 'bulk-all') {
+      state.salvageConfirm = 'bulk-all';
+      renderBench();
+      audio.ui();
+      return;
+    }
+    state.salvageConfirm = null;
+    const { list: done, total } = bulkSalvageInfo();
+    if (!done.length) { renderBench(); return; }
+    const gearIndexes = new Set(done.filter((c) => c.source === 'gear').map((c) => c.index));
+    for (const c of done) if (c.source === 'gun') player.weapons[c.index] = null;
+    for (let i = player.bag.length - 1; i >= 0; i--) if (gearIndexes.has(i)) player.bag.splice(i, 1);
+    state.credits += total;
+    updateCreditsHud();
+    updateHudWeapons();
+    state.promptKey = '';
+    if (saveRun) saveRun();
+    audio.coin();
+    showToast(`Salvaged ${done.length} common ${done.length === 1 ? 'item' : 'items'} for $${total}.`, 1900);
+    renderBench();
   }
   function renderBench() {
     if (!els.bench) return;
@@ -293,10 +348,18 @@ export function createInventory({
     els.benchItems.innerHTML = rows.length
       ? rows.join('')
       : '<p class="bench-empty">No spare gear or guns to salvage. Swap a worn piece or carry an extra gun and it will show here.</p>';
+    if (els.benchBulk) {
+      const { list, total } = bulkSalvageInfo();
+      els.benchBulk.innerHTML = !list.length
+        ? '<button class="btn btn-ghost" type="button" disabled>SALVAGE ALL COMMON</button>'
+        : state.salvageConfirm === 'bulk-all'
+          ? `<button class="btn btn-ghost danger" type="button" data-bench-bulk="1" data-pad-key="bench-bulk">CONFIRM SALVAGE ALL COMMON $${total}</button><button class="btn btn-ghost" type="button" data-bench-bulk-cancel="1" data-pad-key="bench-bulk-cancel">CANCEL</button>`
+          : `<button class="btn btn-ghost" type="button" data-bench-bulk="1" data-pad-key="bench-bulk">SALVAGE ALL COMMON $${total}</button>`;
+    }
   }
 
   return {
     openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
-    salvageGun, openBench, closeBench, renderBench,
+    salvageGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
   };
 }

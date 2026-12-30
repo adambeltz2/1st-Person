@@ -2598,6 +2598,33 @@ body.no-grain .fx-grain {
   gap: 6px;
 }
 
+.lock-btn {
+  margin-left: auto;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: calc(9px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd27a;
+  background: transparent;
+  border: 1px solid #ffd27a;
+  cursor: pointer;
+}
+
+.lock-btn:hover,
+.lock-btn.on {
+  color: #120b0b;
+  background: #ffd27a;
+}
+
+.loot-card.locked {
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.6), 5px 5px 0 rgba(0, 0, 0, 0.5);
+}
+
+.loot-card.selected.locked {
+  box-shadow: 0 0 0 2px #f5e8cf, inset 0 0 0 1px rgba(255, 210, 122, 0.6), 6px 7px 0 rgba(0, 0, 0, 0.55);
+}
+
 .lc-rarity {
   font-size: calc(10px * var(--text-scale, 1));
   font-weight: 700;
@@ -3790,6 +3817,8 @@ body.no-grain .fx-grain {
 .bench-meta { font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.12em; color: var(--rc); }
 .bench-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .bench-actions .btn { padding: 7px 12px; font-size: calc(12px * var(--text-scale, 1)); }
+.bench-bulk { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.bench-row.locked { border-left-color: #ffd27a; }
 .bench-hint { margin: 0 0 14px; font-size: calc(11px * var(--text-scale, 1)); font-weight: 600; letter-spacing: 0.04em; color: #b8a594; }
 .bench-empty { margin: 0; font-size: calc(13px * var(--text-scale, 1)); color: #b8a594; }
 
