@@ -18,10 +18,10 @@ import { createWar } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
+import { createDamage } from './damage.js';
+import { createOptions, KEYBIND_HELP } from './options.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
 import { RULES, twistFor } from './rules.js';
-import { createCaptions } from './captions.js';
-import { applyPalette } from './palette.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
@@ -32,9 +32,8 @@ import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CAN
 import { AudioEngine } from './audio.js';
 import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
-import { BINDABLE_ACTIONS, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
+import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
-import { refreshDot } from './status.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
@@ -46,7 +45,6 @@ import { createResume } from './resume.js';
 import { createPresets } from './presets.js';
 import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
-import { ARMOUR } from './rigmoves.js';
 import { poseReload } from './reload.js';
 import { createPickups } from './pickups.js';
 import { createEndings } from './endings.js';
@@ -239,11 +237,6 @@ const savedSettings = readStorage(SETTINGS_KEY, {});
 const settings = normalizeSettings(savedSettings);
 const audio = new AudioEngine();
 
-// Kept apart from the synced settings: captions are about this player on this screen.
-const ACCESS_KEY = 'dust-and-bone-access-v1';
-let access = null; // read once storage helpers exist
-const captions = createCaptions({ el: document.getElementById('caption'), enabled: () => !!access?.captions });
-audio.onCue = (cue) => captions.show(cue);
 audio.volume = settings.volume;
 audio.muted = settings.muted;
 audio.setLevels(settings.ambience, settings.effects);
@@ -339,7 +332,6 @@ let nextPickupId = 1;
 const newPickupId = () => nextPickupId++;
 let shake = 0;
 let hurtFlash = 0;
-let muteTimeout = null;
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
@@ -599,209 +591,6 @@ function applyChampion(e, key) {
 }
 
 // Flayed Runners step out on open floor near the champion (the Mother drops Pilgrims).
-function summonAdds(e) {
-  const add = e.info.adds || 'stalker';
-  for (const side of [-1, 1]) {
-    let x = e.x + side * (e.radius + 0.8), z = e.z;
-    const [gx, gz] = state.layout.cellOf(x, z);
-    if (!state.layout.floorAt(gx, gz)) { x = e.x; z = e.z + side * 1.6; }
-    spawnEnemy(add, x, z);
-  }
-  showBanner(`${ENEMY_INFO[e.kind].label.toUpperCase()} CALLS`, add === 'bomber' ? 'FUSE PILGRIMS' : 'RUNNERS', 'Cut them down or keep moving.', 1600, true);
-  audio.bossRoar();
-}
-
-// Take damage off an enemy: ward first, then health. Returns the health actually lost.
-function damageHealth(e, amount, weapon, element) {
-  if (e.dummy) return amount; // targets never lose health, so nothing feeds lifesteal
-  let dmg = amount;
-  if (e.ward > 0) {
-    const power = element === 'shock' ? 2 : 1;
-    const soaked = Math.min(e.ward, dmg * power);
-    e.ward -= soaked;
-    dmg = Math.round(dmg - soaked / power);
-    if (e.ward <= 0) {
-      showBanner('THE WARD BREAKS', 'HIT IT NOW', 'The champion is exposed.', 1500, true);
-      audio.shieldBreak();
-    }
-  }
-  if (!e.info.prop) applyLifesteal(weapon, Math.min(dmg, e.hp));
-  e.hp -= dmg;
-  if (e.summonsAt?.length && e.hp > 0 && e.hp <= e.maxHp * e.summonsAt[0]) {
-    e.summonsAt.shift();
-    if (e.kind === 'tyrant') e.tollPending = true;
-    summonAdds(e);
-  }
-  return dmg;
-}
-
-// --- Damage and elemental effects -----------------------------------------
-function getProcChance(w) {
-  const base = { common: 0.1, uncommon: 0.2, rare: 0.26, epic: 0.32, legendary: 0.42 }[w.rarity] || 0.2;
-  return base + (w.manufacturerKey === 'malice' ? 0.08 : w.manufacturerKey === 'voidtech' ? 0.04 : 0);
-}
-function applyBurn(e, w, dmg) {
-  refreshDot(e.status.burn, Math.max(w.stats.damage * 0.4, dmg * 0.45), w, 3.2);
-}
-function applyCorrode(e, w) {
-  refreshDot(e.status.corrode, w.stats.damage * 0.3, w, 4.2);
-}
-function applySlow(e, seconds = 2.8) {
-  e.slowTimer = Math.max(e.slowTimer, e.info.boss ? seconds * 0.55 : seconds);
-}
-function nearestOtherEnemy(target, maxDist) {
-  let best = null, bestD = maxDist;
-  for (const e of enemies) {
-    if (e === target || e.dead || e.spawning) continue;
-    const d = Math.hypot(e.x - target.x, e.z - target.z);
-    if (d < bestD) { bestD = d; best = e; }
-  }
-  return best;
-}
-
-function explodeAt(point, damage, radius, primary, w) {
-  audio.explosion();
-  addShake(0.32);
-  sparks.burst(point, '#ff8a3a', 30, { speedMin: 3, speedMax: 10, lifeMin: 0.24, lifeMax: 0.6, gravity: -6 });
-  dust.burst(point, '#4a2f2a', 12, { speedMin: 1.5, speedMax: 4, lifeMin: 0.5, lifeMax: 0.9, gravity: 0, up: 1.1 });
-  let killedAny = false;
-  igniteBarrels(point.x, point.z, radius);
-  for (const e of [...enemies]) {
-    if (e.dead || e.spawning || e === primary) continue;
-    const d = Math.hypot(point.x - e.x, point.z - e.z);
-    if (d < radius + e.radius) {
-      const fall = clamp(1 - (d / (radius + e.radius)) * 0.45, 0.5, 1);
-      const res = applyDamage(e, Math.max(1, Math.round(damage * fall)), { element: 'fire', weapon: w, hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
-      if (res.killed) killedAny = true;
-    }
-  }
-  return killedAny;
-}
-
-const RAM_SHOVE = 0.28; // metres for each pellet that lands
-
-function handleOnHit(w, target, dmg, hit, opts = {}) {
-  let killedAny = false;
-  const el = w.element;
-  const proc = Math.random() < getProcChance(w);
-  if (el === 'fire' && proc) applyBurn(target, w, dmg);
-  else if (el === 'corrosive' && proc) applyCorrode(target, w);
-  else if (el === 'cryo' && proc) applySlow(target, 2.8);
-  else if (el === 'shock' && proc) {
-    const other = nearestOtherEnemy(target, 6.5);
-    if (other) {
-      const a = new THREE.Vector3(target.x, 1.35, target.z);
-      const b = new THREE.Vector3(other.x, 1.3, other.z);
-      spawnTracer(a, b, '#7fdcff', { jagged: true, life: 0.16, opacity: 1 });
-      const res = applyDamage(other, Math.max(1, Math.round(dmg * 0.35)), { element: 'shock', weapon: w, hitPoint: b.clone() });
-      if (res.killed) killedAny = true;
-      sparks.burst(b, '#7fdcff', 8, { speedMin: 1.5, speedMax: 4.5, lifeMin: 0.15, lifeMax: 0.35, gravity: -4 });
-    }
-  }
-
-  // Legendary red-text effects.
-  // The Ram shoves what it hits. Bosses and targets do not budge.
-  if (w.effect === 'ram' && !target.dead && !target.dummy && !target.info.boss && !target.info.prop) {
-    const dx = target.x - player.pos.x, dz = target.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
-    target.x += (dx / d) * RAM_SHOVE;
-    target.z += (dz / d) * RAM_SHOVE;
-    resolveEnemyCircle(target, target.radius);
-  }
-  if (w.effect === 'headhunter' && opts.isCrit) applySlow(target, 3.2);
-  if (w.name === 'Grave Tide') applySlow(target, 2.8);
-  if (w.effect === 'chain') {
-    const other = nearestOtherEnemy(target, 7.0);
-    if (other) {
-      const a = new THREE.Vector3(target.x, 1.55, target.z);
-      const b = new THREE.Vector3(other.x, 1.4, other.z);
-      spawnTracer(a, b, '#8fe2ff', { jagged: true, life: 0.14, opacity: 1 });
-      const res = applyDamage(other, Math.max(1, Math.round(dmg * 0.3)), { element: 'shock', weapon: w, hitPoint: b.clone() });
-      if (res.killed) killedAny = true;
-      sparks.burst(b, '#8fe2ff', 6, { speedMin: 1.2, speedMax: 4, lifeMin: 0.12, lifeMax: 0.3, gravity: -3 });
-    }
-  }
-  if (w.effect === 'explosive' && hit && hit.point) {
-    if (explodeAt(hit.point, dmg * 0.55, 3.6, target, w)) killedAny = true;
-  }
-  return killedAny;
-}
-
-// Lifesteal guns heal from every hit they cause, including damage over time.
-// Fractions of a point add up; overkill does not count.
-function applyLifesteal(w, dealt) {
-  if (!w || w.effect !== 'lifesteal' || player.hp <= 0) return;
-  const rate = w.name === 'Grave Tide' ? 0.1 : 0.08;
-  player.hp = Math.min(player.maxHp, player.hp + dealt * rate);
-}
-
-function applyDamage(enemy, amount, opts = {}) {
-  if (!enemy || enemy.dead || enemy.spawning) return { killed: false, dmg: 0 };
-  // A dazed giant takes half again as much. A rig's plating turns most of a shot
-  // that misses its rider, until its wheels are gone.
-  const plated = enemy.info.rig && opts.weak === false && !opts.preacher && enemy.preacher?.hp > 0;
-  const dmg = Math.max(1, Math.round(amount * (enemy.charge?.phase === 'stall' ? 1.5 : 1) * (plated ? ARMOUR : 1)));
-  if (opts.preacher && enemy.preacher?.hp > 0 && !(enemy.ward > 0)) return bossMoves.hurtPreacher(enemy, dmg, opts);
-  damageHealth(enemy, dmg, opts.weapon, opts.element);
-  enemy.flash = 1;
-  enemy.barVisibleTimer = 4.5;
-  enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
-  if (!enemy.dummy) state.run.damageDealt += dmg;
-  else range.hit(enemy, dmg, performance.now());
-
-  if (enemy.info.boss && !enemy.enraged && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.35) {
-    enemy.enraged = true;
-    enemy.speed *= 1.22;
-    els.bossFill.classList.add('enraged');
-    els.bossSub.textContent = 'ENRAGED · KILL IT QUICKLY';
-    showBanner(`${ENEMY_INFO[enemy.kind].label.toUpperCase()} BURNS BRIGHTER`, 'ENRAGED', 'Its attacks are faster. Keep moving.', 2200, true);
-    audio.bossRoar();
-    addShake(0.5);
-    sparks.burst(new THREE.Vector3(enemy.x, 2.2, enemy.z), '#ff6a2a', 46, { speedMin: 3, speedMax: 10, lifeMin: 0.4, lifeMax: 0.9, gravity: 1 });
-  }
-
-  if (opts.hitPoint && !opts.noNumber) {
-    let cls = '';
-    if (opts.isCrit) cls = 'crit';
-    else if (opts.element === 'fire') cls = 'fire';
-    else if (opts.element === 'shock') cls = 'shock';
-    else if (opts.element === 'corrosive') cls = 'corrode';
-    else if (opts.element === 'cryo') cls = 'cryo';
-    spawnFloater(new THREE.Vector3(opts.hitPoint.x, opts.hitPoint.y + 0.22, opts.hitPoint.z), dmg, cls);
-  }
-  if (enemy.hp <= 0) {
-    killEnemy(enemy, opts);
-    return { killed: true, dmg };
-  }
-  return { killed: false, dmg };
-}
-
-function tickStatuses(enemy, dt) {
-  const st = enemy.status;
-  for (const key of ['burn', 'corrode']) {
-    const s = st[key];
-    if (s.time <= 0) continue;
-    s.time -= dt;
-    s.tick += dt;
-    if (s.tick >= 0.5) {
-      s.tick -= 0.5;
-      const dmg = Math.max(1, Math.round(s.dps * 0.5));
-      damageHealth(enemy, dmg, s.weapon, key);
-      enemy.flash = Math.max(enemy.flash, 0.35);
-      if (!enemy.dummy) state.run.damageDealt += dmg;
-      else range.hit(enemy, dmg, performance.now());
-      if (state.mode === 'playing') {
-        tmpV1.set(enemy.x + randRange(-0.3, 0.3), Math.min(enemy.height * 0.66, 1.7), enemy.z + randRange(-0.25, 0.25));
-        spawnFloater(tmpV1, dmg, key === 'burn' ? 'fire' : 'corrode');
-        sparks.burst(new THREE.Vector3(enemy.x, 1.25, enemy.z), key === 'burn' ? '#ff7a2a' : '#9be22d', 3, { speedMin: 0.6, speedMax: 2.2, lifeMin: 0.25, lifeMax: 0.5, gravity: 1.6 });
-      }
-      if (enemy.hp <= 0) {
-        killEnemy(enemy, {});
-        return;
-      }
-    }
-  }
-}
-
 function addCredits(n) {
   state.credits += Math.round(n * (1 + (player.gearMods ? player.gearMods.greed : 0) / 100));
   updateCreditsHud();
@@ -1265,7 +1054,7 @@ function applyCloudSave(save) {
   refreshRecordUI();
   refreshDailyUI();
   syncSettingsUI(false);
-  keyCapture = null;
+  cancelKeyCapture();
   renderKeybinds();
   updateHudWeapons();
 }
@@ -1348,186 +1137,6 @@ function saveSettings() {
   writeSettings();
   pushCloudSave();
 }
-// Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
-const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100], ['set-music', 'music', 100], ['set-deadzone', 'deadzone', 100], ['set-controller-aim', 'controllerAim', 100]];
-const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality'], ['set-vibration', 'vibration'], ['set-toggle-aim', 'toggleAim'], ['set-toggle-sprint', 'toggleSprint']];
-const TEXT_SIZES = ['SMALL', 'NORMAL', 'LARGE'];
-const TEXT_SCALE = [0.9, 1, 1.15];
-
-function registerSettingControls() {
-  for (const [id, key, scale] of SETTING_SLIDERS) {
-    const el = document.getElementById(id);
-    el.addEventListener('input', () => {
-      settings[key] = Number(el.value) / scale;
-      audio.setLevels(settings.ambience, settings.effects);
-      audio.setMusicLevel(settings.music);
-      saveSettings();
-      syncSettingsUI(false);
-    });
-  }
-  access = { captions: false, colorblind: false, ...readStorage(ACCESS_KEY, null) };
-  applyPalette(access.colorblind);
-  const colorButton = document.getElementById('set-colorblind');
-  const showColorSetting = () => { colorButton.textContent = access.colorblind ? 'ON' : 'OFF'; };
-  showColorSetting();
-  colorButton.addEventListener('click', () => {
-    access.colorblind = !access.colorblind;
-    applyPalette(access.colorblind);
-    writeStorage(ACCESS_KEY, access);
-    showColorSetting();
-    updateHudWeapons();
-    audio.ui();
-  });
-  const captionButton = document.getElementById('set-captions');
-  const showCaptionSetting = () => { captionButton.textContent = access.captions ? 'ON' : 'OFF'; };
-  showCaptionSetting();
-  captionButton.addEventListener('click', () => {
-    access.captions = !access.captions;
-    if (!access.captions) captions.hide();
-    writeStorage(ACCESS_KEY, access);
-    showCaptionSetting();
-    audio.ui();
-  });
-  for (const [id, key] of SETTING_TOGGLES) {
-    document.getElementById(id).addEventListener('click', () => {
-      settings[key] = !settings[key];
-      if (key === 'toggleAim' && !settings.toggleAim) input.mouseAim = false;
-      if (key === 'toggleSprint' && !settings.toggleSprint) input.sprintToggle = false;
-      if (key === 'toggleAim') renderKeybinds();
-      saveSettings();
-      syncSettingsUI(false);
-      applyGraphicsSettings();
-      audio.ui();
-    });
-  }
-  const textBtn = document.getElementById('set-textsize');
-  if (textBtn) {
-    textBtn.addEventListener('click', () => {
-      settings.textSize = (Math.round(settings.textSize) + 1) % TEXT_SIZES.length;
-      saveSettings();
-      syncSettingsUI(false);
-      audio.ui();
-    });
-  }
-  if (els.btnFullscreen) els.btnFullscreen.addEventListener('click', toggleFullscreen);
-  document.addEventListener('fullscreenchange', syncFullscreenUI);
-}
-
-// Fullscreen toggle on the pause screen. The browser keeps the state, so nothing is
-// saved. The row is hidden where the browser has no fullscreen.
-const fullscreenSupported = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
-function isFullscreen() {
-  return !!document.fullscreenElement;
-}
-function syncFullscreenUI() {
-  if (!els.btnFullscreen) return;
-  for (const el of [els.fullscreenLabel, els.btnFullscreen, els.hintFullscreen]) {
-    if (el) el.classList.toggle('hidden', !fullscreenSupported);
-  }
-  const on = isFullscreen();
-  els.btnFullscreen.textContent = on ? 'ON' : 'OFF';
-  els.btnFullscreen.setAttribute('aria-pressed', String(on));
-}
-function toggleFullscreen() {
-  if (!fullscreenSupported) return;
-  const req = isFullscreen()
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
-  if (req && req.catch) req.catch(() => {}); // a refused request leaves fullscreen off
-  audio.ui();
-}
-
-function applyTextSize() {
-  const size = Math.max(0, Math.min(TEXT_SIZES.length - 1, Math.round(settings.textSize)));
-  document.documentElement.style.setProperty('--text-scale', String(TEXT_SCALE[size]));
-  const btn = document.getElementById('set-textsize');
-  if (btn) {
-    btn.textContent = TEXT_SIZES[size];
-    btn.setAttribute('aria-label', `Text size: ${TEXT_SIZES[size]}`);
-  }
-}
-
-// Key bindings on the pause screen. Click a key, press the new key, and the
-// hints across the HUD and Field Manual update. ESC cancels the change.
-const KEYBIND_HELP = 'Click a key, then press the new key. ESC cancels.';
-let keyCapture = null;
-
-function applyKeyLabels() {
-  for (const el of document.querySelectorAll('[data-key]')) {
-    const text = bindingHint(settings.bindings, el.dataset.key);
-    if (el.textContent !== text) el.textContent = text;
-  }
-}
-
-function renderKeybinds() {
-  if (!els.keybindGrid) return;
-  const rows = BINDABLE_ACTIONS.map(({ id, label }) => {
-    const capturing = keyCapture === id;
-    return `<div><button type="button" class="keybind-btn${capturing ? ' capturing' : ''}" data-action="${id}" aria-label="Change the key for ${label}">${capturing ? 'PRESS A KEY' : keyLabel(settings.bindings[id])}</button><span>${label}</span></div>`;
-  });
-  rows.push(
-    '<div><kbd>MOUSE</kbd><span>Aim</span></div>',
-    '<div><kbd>LMB</kbd><span>Shoot</span></div>',
-    `<div><kbd>${settings.toggleAim ? 'RMB' : 'HOLD RMB'}</kbd><span>Aim down sights</span></div>`,
-    '<div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>'
-  );
-  els.keybindGrid.innerHTML = rows.join('');
-}
-
-function focusKeybind(action) {
-  if (!els.keybindGrid) return;
-  const btn = els.keybindGrid.querySelector(`[data-action="${action}"]`);
-  if (btn) btn.focus({ preventScroll: true });
-}
-
-function startKeyCapture(action) {
-  keyCapture = action;
-  renderKeybinds();
-  if (els.keybindNote) els.keybindNote.textContent = 'Press the new key now. ESC cancels.';
-  focusKeybind(action);
-}
-
-function onKeyCapture(e) {
-  if (!keyCapture || state.mode !== 'paused') return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  if (e.repeat || e.isComposing) return;
-  const code = e.code || '';
-  const action = keyCapture;
-  if (code === 'Escape') {
-    keyCapture = null;
-    if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
-    renderKeybinds();
-    focusKeybind(action);
-    return;
-  }
-  if (!isBindableCode(code)) {
-    if (els.keybindNote) els.keybindNote.textContent = 'That key cannot be used. Press another key, or ESC to cancel.';
-    return;
-  }
-  settings.bindings = setBinding(settings.bindings, action, code);
-  keyCapture = null;
-  if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
-  saveSettings();
-  syncSettingsUI(false);
-  renderKeybinds();
-  updateHudWeapons();
-  focusKeybind(action);
-  audio.ui();
-}
-
-function resetKeybindings() {
-  settings.bindings = normalizeBindings({});
-  keyCapture = null;
-  saveSettings();
-  syncSettingsUI(false);
-  renderKeybinds();
-  updateHudWeapons();
-  if (els.keybindNote) els.keybindNote.textContent = 'Keys reset to defaults.';
-  if (els.btnKeyReset) els.btnKeyReset.focus({ preventScroll: true });
-  audio.ui();
-}
-
 // The low-quality preset caps resolution. Normal play can use up to MAX_PIXEL_RATIO.
 function maxPixelRatio() {
   return settings.lowQuality ? Math.min(MAX_PIXEL_RATIO, 1) : MAX_PIXEL_RATIO;
@@ -1551,37 +1160,6 @@ function applyGraphicsSettings() {
     composer.setPixelRatio(pixelRatio);
     composer.setSize(window.innerWidth, window.innerHeight);
   }
-}
-
-function syncSettingsUI(showIndicator = false) {
-  for (const [id, key, scale] of SETTING_SLIDERS) {
-    const el = document.getElementById(id);
-    el.value = String(Math.round(settings[key] * scale));
-    el.nextElementSibling.textContent = key === 'fov' ? `${el.value}°` : `${el.value}%`;
-  }
-  for (const [id, key] of SETTING_TOGGLES) {
-    const el = document.getElementById(id);
-    el.textContent = settings[key] ? 'ON' : 'OFF';
-    el.setAttribute('aria-pressed', String(settings[key]));
-  }
-  els.volumeSlider.value = String(Math.round(audio.volume * 100));
-  els.btnMuteToggle.textContent = audio.muted ? 'SOUND OFF' : 'SOUND ON';
-  if (showIndicator) {
-    els.muteIndicator.textContent = audio.muted ? 'SOUND OFF' : 'SOUND ON';
-    els.muteIndicator.classList.remove('hidden');
-    clearTimeout(muteTimeout);
-    muteTimeout = setTimeout(() => els.muteIndicator.classList.add('hidden'), 1300);
-  }
-  applyKeyLabels();
-  applyGraphicsSettings();
-  applyTextSize();
-  syncFullscreenUI();
-}
-function toggleMute() {
-  audio.init();
-  audio.setMuted(!audio.muted);
-  saveSettings();
-  syncSettingsUI(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -1679,7 +1257,7 @@ function openPause() {
   els.ammoWarning.classList.add('hidden');
   els.reloadCue.classList.add('hidden');
   renderPauseStats();
-  keyCapture = null;
+  cancelKeyCapture();
   renderKeybinds();
   if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
   tutorial.refreshSkipButton();
@@ -1718,7 +1296,7 @@ function resumeGame() {
     settings.lowQualitySuggested = true;
     saveSettings();
   }
-  keyCapture = null;
+  cancelKeyCapture();
   els.pause.classList.add('hidden');
   state.mode = 'playing';
   state.fireGuardUntil = state.time + 0.25;
@@ -1971,7 +1549,7 @@ function applySeedLink() {
 
 function startGame(opts = {}) {
   audio.init();
-  keyCapture = null;
+  cancelKeyCapture();
   const saved = opts.saved || null;
   state.seed = saved ? saved.seed : chooseSeed(!!opts.daily);
   document.activeElement?.blur();
@@ -2005,7 +1583,7 @@ function startGame(opts = {}) {
 
 function restartRun() {
   if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
-  keyCapture = null;
+  cancelKeyCapture();
   state.slowHint = false;
   els.lowqHint.classList.add('hidden');
   slowFrames.reset();
@@ -2034,7 +1612,7 @@ function replaySeed() {
 
 function quitToTitle() {
   if (state.mode === 'menu') return;
-  keyCapture = null;
+  cancelKeyCapture();
   war.saveOnLeave();
   commitRunRecord(true);
   state.war = null;
@@ -2472,6 +2050,24 @@ function registerEvents() {
     }
   });
 }
+
+const {
+  handleOnHit, applyLifesteal, applyDamage, tickStatuses,
+} = createDamage({
+  state, player, enemies, els, audio, tmpV1, randRange, spawnEnemy, killEnemy, addShake,
+  // The particle systems are made just below.
+  sparks: { burst: (...args) => sparks.burst(...args) }, dust: { burst: (...args) => dust.burst(...args) },
+  showBanner: (...args) => showBanner(...args), spawnFloater: (...args) => spawnFloater(...args), spawnTracer: (...args) => spawnTracer(...args),
+  igniteBarrels: (...args) => igniteBarrels(...args), resolveEnemyCircle: (...args) => resolveEnemyCircle(...args),
+  hurtPreacher: (...args) => bossMoves.hurtPreacher(...args), rangeHit: (...args) => range.hit(...args),
+});
+
+const {
+  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, syncSettingsUI, toggleMute, cancelKeyCapture,
+} = createOptions({
+  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings,
+  updateHudWeapons: (...args) => updateHudWeapons(...args),
+});
 
 const {
   sparks, dust, spawnTracer, clearTracers, updateTracers,
