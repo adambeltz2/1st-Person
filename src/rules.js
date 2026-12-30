@@ -12,12 +12,15 @@ export const RULES = {
   tithe: { name: 'DOUBLE TITHE', text: '−15% Ash Clock. Double credits.', clock: 0.85, credits: 2 },
   drywell: { name: 'DRY WELL', text: 'Enemies drop no health. Clearing the floor heals you fully.', noHealth: true, fullHeal: true },
   blackout: { name: 'BLACKOUT', text: 'The map shows only the gate. +50% credits.', blackout: true, credits: 1.5 },
+  brittle: { name: 'BRITTLE BONES', text: '−15% Ash Clock. Enemies have −20% health.', clock: 0.85, hp: 0.8 },
+  bulwark: { name: 'IRON HIDE', text: 'Enemies have +25% health. +40% credits.', hp: 1.25, credits: 1.4 },
+  quickfeet: { name: 'QUICK FEET', text: 'Enemies move 20% faster. Clearing a floor heals you fully.', speed: 1.2, fullHeal: true },
   longbell: { name: 'LONG BELL', text: '+20% Ash Clock. Enemies move 15% faster.', clock: 1.2, speed: 1.15, dailyOnly: true },
 };
 export const RULE_KEYS = Object.keys(RULES).filter((k) => !RULES[k].dailyOnly);
 
 // The Daily Pit's twist: one rule for the whole day, on every floor but a champion's.
-export const TWIST_KEYS = ['longbell', 'powder', 'drywell', 'tithe', 'frenzy'];
+export const TWIST_KEYS = ['longbell', 'powder', 'drywell', 'tithe', 'frenzy', 'brittle', 'bulwark', 'quickfeet'];
 export function twistFor(date) {
   let h = 2166136261;
   for (const ch of `twist:${date}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
