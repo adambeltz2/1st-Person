@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeGlowTexture, clamp, outlineMaterial } from './render.js';
 import { buildDungeon } from './dungeon.js';
 import { createSaltMood } from './saltflats.js';
+import { THEMES } from './themes.js';
 
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -285,8 +286,9 @@ export function createWorld(scene, renderer) {
     clearFloor();
     layout = nextLayout;
     const salt = nextLayout.land === 'salt';
-    setMood(salt);
-    for (const m of mist) m.sprite.material.color.setHex(salt ? 0x5a6c9a : m.tint);
+    const theme = THEMES[salt ? 'ash' : nextLayout.theme] || THEMES.ash;
+    setMood(salt, theme.mood);
+    for (const m of mist) m.sprite.material.color.setHex(salt ? 0x5a6c9a : theme.mist ?? m.tint);
     built = buildDungeon(nextLayout, renderer);
     scene.add(built.group);
     for (const g of built.colliderGroups) colliders.push(g);

@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
+import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 
@@ -537,6 +538,9 @@ console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots
 check('ranks start at Pit-Born and rise with glory', rankFor(0).name === 'PIT-BORN' && rankFor(299).name === 'PIT-BORN' && rankFor(300).name === 'BLADE' && rankFor(1e6).name === 'WARBRINGER' && !rankFor(1e6).next);
 check('ranks are listed from lowest to highest', RANKS.every((r, i) => !i || r.at > RANKS[i - 1].at));
 check('the rank line says how far the next rank is', rankLine(100) === 'PIT-BORN · 100 GLORY · 200 TO BLADE');
+const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
+check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
+check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));
 const camps = [];
 for (let seed = 1; seed <= 300; seed++) {
   const layout = generateLayout({ depth: 8 + (seed % 2), seed, kind: 'dungeon' });

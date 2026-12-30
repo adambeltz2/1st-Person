@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { generateLayout, CHAMPIONS, bossFor } from './dungeon.js';
 import { MISSIONS, mothersFlats } from './war.js';
+import { themeFor } from './themes.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
 import { toonMaterial, boxMesh } from './render.js';
@@ -117,6 +118,7 @@ export function createFloors({
   function beginFloor(n, seed, kind) {
     const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n), kind });
     war.prepare(layout);
+    layout.theme = themeFor(n, state.seed.seed);
     if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
     els.waveChip.classList.remove('hidden');
     state.layout = layout;
@@ -190,6 +192,7 @@ export function createFloors({
     if (!state.war && !state.practice) echoes.commit();
     state.prep = true;
     const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
+    layout.theme = themeFor(state.wave, state.seed.seed);
     state.layout = layout;
     state.waveInProgress = false;
     state.floorCleared = true;
