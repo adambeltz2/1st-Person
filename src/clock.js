@@ -128,7 +128,9 @@ export function createClock({
     const frac = clamp(c.left / c.limit, 0, 1);
     els.ashClockFill.style.width = `${(frac * 100).toFixed(1)}%`;
     const warn = c.active && c.left <= 15;
+    const stopped = !!(c.active && c.started && player.relic && player.relic.clockStop > 0);
     el.classList.toggle('warn', warn);
+    el.classList.toggle('stopped', stopped);
     el.classList.toggle('done', !c.active && !c.sealed);
     el.classList.toggle('sealed', !!c.sealed);
     if (c.sealed) {
@@ -142,6 +144,10 @@ export function createClock({
     } else if (!c.active) {
       el.dataset.grade = c.grade || '';
       els.ashClockLabel.textContent = `ASH CLOCK · ${GRADE_LABEL[c.grade] || 'CLEARED'}`;
+      els.ashClockTime.textContent = formatDuration(c.left);
+    } else if (stopped) {
+      el.dataset.grade = '';
+      els.ashClockLabel.textContent = 'ASH CLOCK · STOPPED';
       els.ashClockTime.textContent = formatDuration(c.left);
     } else {
       el.dataset.grade = '';

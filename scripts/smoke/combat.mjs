@@ -130,6 +130,14 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   await gameSeconds(0.6);
   const bellLater = await page(() => ({ left: window.__game.state.clock.left, cooldown: window.__game.player.relic.cooldown }));
   check('Hold the Bell stops the Ash Clock while its timer runs', Math.abs(bellLater.left - bell.left) < 0.05 && bellLater.cooldown < bell.cooldown, JSON.stringify({ bell, bellLater }));
+  const clockStopHud = await page(() => {
+    const el = document.getElementById('ash-clock');
+    return { stopped: el.classList.contains('stopped'), label: document.getElementById('ash-clock-label').textContent, stop: window.__game.player.relic.clockStop };
+  });
+  check('the Ash Clock shows STOPPED while Hold the Bell stops it', clockStopHud.stop > 0 && clockStopHud.stopped && clockStopHud.label === 'ASH CLOCK · STOPPED', JSON.stringify(clockStopHud));
+  await page(() => { const g = window.__game; g.player.relic.clockStop = 0; g.updateClockHud(); });
+  const clockStopEnd = await page(() => ({ stopped: document.getElementById('ash-clock').classList.contains('stopped'), label: document.getElementById('ash-clock-label').textContent }));
+  check('the STOPPED label clears when Hold the Bell ends', !clockStopEnd.stopped && clockStopEnd.label === 'ASH CLOCK', JSON.stringify(clockStopEnd));
 
   await key('KeyP', 'p');
   await until(() => window.__game.state.mode === 'paused', 'pause for the sigil cooldown check');

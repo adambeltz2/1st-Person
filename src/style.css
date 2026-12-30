@@ -3688,6 +3688,22 @@ body.no-grain .fx-grain {
   to { box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 70, 40, 0.65); }
 }
 
+.ash-clock.stopped {
+  border-color: #8fe3ff;
+}
+
+.ash-clock.stopped .ac-label {
+  color: #9fe3ff;
+}
+
+.ash-clock.stopped .ac-fill {
+  background: linear-gradient(90deg, #9fe3ff, #5fa8d8);
+}
+
+.ash-clock.stopped .ac-time {
+  color: #c7f0ff;
+}
+
 .ash-clock.done .ac-fill {
   transition: none;
 }
