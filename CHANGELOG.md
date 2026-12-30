@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-30
+
 ### Added
 
 - Lock a gun or gear piece in the Field Arsenal or at the bench to keep it safe from salvage. The bench has a SALVAGE ALL COMMON button: it takes only common spares that are not locked, shows the credits it will pay and asks you to confirm. The lock is saved with your run (#228).
