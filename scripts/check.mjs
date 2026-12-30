@@ -761,6 +761,10 @@ for (const key of RULE_KEYS) {
 }
 const days = Array.from({ length: 200 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
 check('every Daily Pit twist turns up and is fixed by the date', TWIST_KEYS.every((k) => RULES[k] && days.some((d) => twistFor(d) === k)) && days.every((d) => twistFor(d) === twistFor(d)));
+const newRules = ['brittle', 'bulwark', 'quickfeet'];
+check('the new twists are in both pools with a clear cost and reward', newRules.every((k) => RULE_KEYS.includes(k) && TWIST_KEYS.includes(k) && RULES[k].name && RULES[k].text.length > 20) && RULES.brittle.clock === 0.85 && RULES.brittle.hp === 0.8 && RULES.bulwark.hp === 1.25 && RULES.bulwark.credits === 1.4 && RULES.quickfeet.speed === 1.2 && RULES.quickfeet.fullHeal === true && new Set(TWIST_KEYS).size === TWIST_KEYS.length, JSON.stringify(newRules.map((k) => RULES[k])));
+const weeklyAll = Array.from({ length: 300 }, (_, i) => weeklyTwistFor(weekKey(new Date(Date.UTC(2027, 0, 4 + i * 7)))));
+check('the new rules keep seeded and weekly picks fixed', RULE_KEYS.length === 9 && TWIST_KEYS.length === 8 && RULE_KEYS.every((k) => RULES[k].text.length > 20) && newRules.every((k) => days.some((d) => twistFor(d) === k)) && newRules.every((k) => weeklyAll.includes(k)) && TWIST_KEYS.every((k) => weeklyAll.includes(k)) && ruleFor(12, 'abc') === ruleFor(12, 'abc') && weeklyTwistFor(weeklyA.week) === weeklyTwistFor(weeklyA.week));
 check('a daily run uses the twist from depth 1; other runs keep the endless rules', floorRule(1, { kind: 'daily', date: days[0], seed: 1 }) === twistFor(days[0]) && floorRule(1, { kind: 'seeded', seed: 1 }) === null && floorRule(12, { kind: 'random', seed: 77 }) === ruleFor(12, 77) && !RULE_KEYS.includes('longbell'));
 const clock = { active: true, limit: 90, left: LAST_SECONDS, sealed: false };
 check('the music changes only when a running clock is nearly out', clockRunningOut(clock, true) && !clockRunningOut(clock, false) && !clockRunningOut({ ...clock, left: LAST_SECONDS + 1 }, true) && !clockRunningOut({ ...clock, active: false }, true) && !clockRunningOut({ ...clock, left: 0 }, true) && !clockRunningOut(null, true));

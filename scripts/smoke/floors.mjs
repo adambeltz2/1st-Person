@@ -57,7 +57,7 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     g.beginFloor(3, 1, 'arena');
     const early = g.state.layout.rule;
     const seen = {};
-    for (let n = 11; n < 90 && Object.keys(seen).length < 6; n++) {
+    for (let n = 11; n < 200 && Object.keys(seen).length < 9; n++) {
       if (n % 5 === 0) continue;
       g.beginFloor(n, 1, 'arena');
       const rule = g.state.layout.rule;
@@ -69,7 +69,7 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     }
     return { early, names: Object.keys(seen).sort(), banners: Object.values(seen).every((v) => v.banner && v.enemy) };
   });
-  check('story floors have no floor rule and endless floors announce one of six', rules.early === null && rules.names.length === 6 && rules.banners, JSON.stringify(rules));
+  check('story floors have no floor rule and endless floors announce one of nine', rules.early === null && rules.names.length === 9 && rules.banners, JSON.stringify(rules));
 
   // The Daily Pit's twist, and the music as the clock runs out.
   await page(() => window.__game.quitToTitle());
