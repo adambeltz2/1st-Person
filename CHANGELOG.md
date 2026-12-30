@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Fights draw about half as much per frame, so they should run more smoothly on weaker computers. Enemies look and play the same (#282).
 
+### Fixed
+
+- Levelling up no longer fails the No Healing bounty, and two bounty names now say what to do.
+
 ## [1.34.0] - 2026-12-30
 
 ### Added

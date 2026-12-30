@@ -111,4 +111,16 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     return { before, on, after: read() };
   });
   check('colorblind colours switch the rarity colours and back', colors.on === '#f0e442' && colors.after === colors.before && colors.on !== colors.before, JSON.stringify(colors));
+
+  // A level-up heals, but the player did not choose it, so NO HEALING survives it.
+  const clean = await page(() => {
+    const g = window.__game;
+    g.resumeGame();
+    g.beginFloor(2, 1, 'dungeon');
+    g.state.bounty = { id: 'clean', title: 'NO HEALING', done: false, failed: false, paid: false, healed: false };
+    g.player.hp = 10;
+    g.addXp(g.player.xpNext - g.player.xp);
+    return { healed: g.player.hp > 10, failed: g.state.bounty.failed };
+  });
+  check('a level-up heals without failing the no-healing bounty', clean.healed && !clean.failed, JSON.stringify(clean));
 }
