@@ -38,6 +38,15 @@ export function salvageNeedsConfirm(item) {
   return (RARITIES[item && item.rarity]?.tier ?? 0) >= RARITIES.rare.tier;
 }
 
+// Spares that bulk salvage may take: common items only, never locked and never the held gun.
+// Worn gear is not in the bag, so it is never offered.
+export function bulkSalvageCandidates(bag, weapons, heldSlot = -1) {
+  const out = [];
+  (bag || []).forEach((g, i) => { if (g && g.rarity === 'common' && !g.locked) out.push({ source: 'gear', index: i, item: g }); });
+  (weapons || []).forEach((w, i) => { if (i !== heldSlot && w && w.rarity === 'common' && !w.locked) out.push({ source: 'gun', index: i, item: w }); });
+  return out;
+}
+
 export const ELEMENTS = {
   none: { key: 'none', label: 'Kinetic', color: '#d8d2c4', adjective: 'Deadly', desc: 'Raw physical damage.' },
   fire: { key: 'fire', label: 'Incendiary', short: 'FIRE', color: '#ff6b2c', adjective: 'Searing', desc: 'Ignites targets for burn damage over time.' },
