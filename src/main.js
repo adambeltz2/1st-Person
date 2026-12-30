@@ -1096,14 +1096,16 @@ function useRelic() {
     showToast('HOLD THE BELL', 1300);
   }
   updateRelicHud();
-  audio.ui();
+  audio.sigilPower(power.id);
 }
 
 // Cooldowns run only while updatePlaying does, so pause, the Field Arsenal and the market freeze them.
 function updateRelicTimers(dt) {
   const r = player.relic;
   if (!r) return;
+  const was = r.cooldown;
   r.cooldown = tickRelicCooldown(r.cooldown, dt);
+  if (was > 0 && r.cooldown <= 0 && SIGIL_POWERS[player.gearMods.sigilPower]) audio.sigilReady();
   if (r.clockStop > 0) r.clockStop = Math.max(0, r.clockStop - dt);
   if (r.speedTimer > 0) r.speedTimer = Math.max(0, r.speedTimer - dt);
 }

@@ -547,4 +547,23 @@ export class AudioEngine {
     this.tone({ freq: 1174.7, type: 'triangle', dur: 0.7, gain: 0.08, delay: 0.25 });
     this.noise({ dur: 0.9, gain: 0.1, type: 'highpass', freq: 2800, delay: 0.1 });
   }
+
+  // Sigil powers (#312). Both sounds use the effects bus, so volume and mute apply.
+  sigilPower(id = 'bell') {
+    this.onCue?.('sigilPower');
+    if (id === 'hare') {
+      this.tone({ freq: 520, endFreq: 1040, type: 'triangle', dur: 0.22, gain: 0.12, attack: 0.01 });
+      this.tone({ freq: 780, endFreq: 1560, type: 'sine', dur: 0.18, gain: 0.06, delay: 0.05 });
+    } else {
+      this.tone({ freq: 392, endFreq: 196, type: 'sine', dur: 0.6, gain: 0.16, attack: 0.01 });
+      this.tone({ freq: 784, endFreq: 392, type: 'triangle', dur: 0.5, gain: 0.07, attack: 0.01 });
+      this.noise({ dur: 0.25, gain: 0.1, type: 'lowpass', freq: 900, endFreq: 200, q: 0.7 });
+    }
+  }
+
+  sigilReady() {
+    this.onCue?.('sigilReady');
+    this.tone({ freq: 880, type: 'triangle', dur: 0.12, gain: 0.07 });
+    this.tone({ freq: 1320, type: 'sine', dur: 0.18, gain: 0.05, delay: 0.09 });
+  }
 }

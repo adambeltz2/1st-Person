@@ -7,6 +7,8 @@ export const CAPTIONS = {
   gateSealed: '[Stone grinds · the gate seals]',
   roar: '[A champion roars]',
   fuse: '[A fuse beeps nearby · get clear]',
+  sigilPower: '[Sigil power fires]',
+  sigilReady: '[Sigil power ready]',
 };
 export const CAPTION_MS = 2500;
 

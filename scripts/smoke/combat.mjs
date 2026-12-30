@@ -118,8 +118,11 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
     hints: [...document.querySelectorAll('.relic-hint')].every((el) => !el.classList.contains('hidden')),
   }));
   check('a worn sigil shows its power on the HUD', !plainHud.hidden && plainHud.name === 'HOLD THE BELL' && plainHud.time === 'READY' && plainHud.hints, JSON.stringify(plainHud));
+  await page(() => document.querySelector('#set-captions').click());
   await key('KeyQ', 'q');
   await until(() => window.__game.player.relic.cooldown > 0, 'Hold the Bell to start its cooldown', 10);
+  const sigilCaptionFire = await page(() => document.querySelector('#caption').textContent);
+  check('a sigil power shows its caption when captions are on', sigilCaptionFire === '[Sigil power fires]', sigilCaptionFire);
   const bell = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,
     stop: window.__game.player.relic.clockStop,
@@ -135,9 +138,13 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
     return { stopped: el.classList.contains('stopped'), label: document.getElementById('ash-clock-label').textContent, stop: window.__game.player.relic.clockStop };
   });
   check('the Ash Clock shows STOPPED while Hold the Bell stops it', clockStopHud.stop > 0 && clockStopHud.stopped && clockStopHud.label === 'ASH CLOCK · STOPPED', JSON.stringify(clockStopHud));
-  await page(() => { const g = window.__game; g.player.relic.clockStop = 0; g.updateClockHud(); });
+  await page(() => { const g = window.__game; g.player.relic.clockStop = 0; g.player.relic.cooldown = 0.05; g.updateClockHud(); });
   const clockStopEnd = await page(() => ({ stopped: document.getElementById('ash-clock').classList.contains('stopped'), label: document.getElementById('ash-clock-label').textContent }));
   check('the STOPPED label clears when Hold the Bell ends', !clockStopEnd.stopped && clockStopEnd.label === 'ASH CLOCK', JSON.stringify(clockStopEnd));
+  await gameSeconds(0.15);
+  const sigilCaptionReady = await page(() => ({ cooldown: window.__game.player.relic.cooldown, caption: document.querySelector('#caption').textContent }));
+  check('a sigil cooldown end shows its caption when captions are on', sigilCaptionReady.cooldown === 0 && sigilCaptionReady.caption === '[Sigil power ready]', JSON.stringify(sigilCaptionReady));
+  await page(() => document.querySelector('#set-captions').click());
 
   await key('KeyP', 'p');
   await until(() => window.__game.state.mode === 'paused', 'pause for the sigil cooldown check');
