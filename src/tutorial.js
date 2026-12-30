@@ -79,7 +79,7 @@ export function createTutorial({ els, settings, state, player, pickups, enemies,
     const nearGear = pickups.some((q) => q.kind === 'gear' && Math.hypot(q.x - p.x, q.z - p.z) <= 5.5);
     let enemyAwake = false, enemyNear = false;
     for (const e of enemies) {
-      if (e.dead || e.dummy) continue;
+      if (e.dead || e.dummy || e.info.prop) continue;
       enemyAwake = true;
       if (Math.hypot(e.x - p.x, e.z - p.z) <= 6) enemyNear = true;
     }

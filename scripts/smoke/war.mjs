@@ -186,6 +186,26 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await through();
   await until(() => window.__game.state.prep, 'the ride back to camp');
 
+  // Raid: only the supply piles matter.
+  await launch('raid');
+  await gameSeconds(1);
+  const raid = await page(() => {
+    const g = window.__game, piles = g.enemies.filter((e) => e.info.prop);
+    g.player.hp = g.player.maxHp = 100000;
+    const kills = g.state.run.kills, hp = piles[0].hp;
+    g.applyDamage(piles[0], 10);
+    const hit = piles[0].hp < hp;
+    g.applyDamage(piles[0], 1e7);
+    return { piles: piles.length, hit, noKill: g.state.run.kills === kills, open: g.state.war.cleared, rays: g.state.rayTargets.length > 0 };
+  });
+  check('a raid has three supply piles that take damage and count as no kill', raid.piles === 3 && raid.hit && raid.noKill && !raid.open, JSON.stringify(raid));
+  await gameSeconds(1);
+  check('a burned pile leaves its wreck standing', await page(() => window.__game.enemies.filter((e) => e.info.prop).length === 3));
+  await page(() => { const g = window.__game; for (const e of g.enemies.filter((x) => x.info.prop)) g.applyDamage(e, 1e7); });
+  check('burning every pile completes the raid with guards unfought', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen && !window.__game.enemies.some((e) => !e.dead)));
+  await through();
+  await until(() => window.__game.state.prep, 'the ride back to camp');
+
   // Falling costs nothing but the mission.
   const before = await page(() => window.__game.player.weapons.map((w) => w && w.name).join());
   await launch('hunt');

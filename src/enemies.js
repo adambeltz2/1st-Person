@@ -10,6 +10,7 @@ import { buildRunner } from './runner.js';
 import { buildDeacon } from './deacon.js';
 import { buildReliquary } from './reliquary.js';
 import { buildPilgrim } from './pilgrim.js';
+import { buildStores } from './stores.js';
 
 export const ENEMY_INFO = {
   stalker: {
@@ -48,6 +49,11 @@ export const ENEMY_INFO = {
   ironmother: {
     label: 'The Iron Mother', hp: 1100, speed: 6.0, damage: 14, radius: 2.4, height: 6.4,
     xp: 320, credits: [240, 340], lootChance: 1.0, lootLuck: 8, scale: 1.0, boss: true, rig: true, adds: 'bomber',
+  },
+  // A Raid's supply pile: a `prop` takes damage but never moves, fights or counts as a kill.
+  stores: {
+    label: 'Supply Pile', hp: 380, speed: 0, damage: 0, radius: 1.2, height: 2.3,
+    xp: 0, credits: [0, 0], lootChance: 0, lootLuck: 0, scale: 1.0, prop: true,
   },
 };
 
@@ -177,6 +183,8 @@ function buildModel(kind) {
     buildPilgrim(creatureKit, group, parts);
   } else if (kind === 'ironmother') {
     buildWarRig(creatureKit, group, parts);
+  } else if (kind === 'stores') {
+    buildStores(creatureKit, group);
   } else if (kind === 'shade') {
     // Your Echo: a pale, see-through copy of the player. The gun it holds is added
     // when it wakes, because it is whichever gun you fell with.

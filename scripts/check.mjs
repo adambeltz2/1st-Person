@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
+import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 
 let failures = 0;
@@ -536,6 +537,17 @@ console.log(`gear: ${seenIds.size} pieces checked — ${GEAR_ORDER.length} slots
 check('ranks start at Pit-Born and rise with glory', rankFor(0).name === 'PIT-BORN' && rankFor(299).name === 'PIT-BORN' && rankFor(300).name === 'BLADE' && rankFor(1e6).name === 'WARBRINGER' && !rankFor(1e6).next);
 check('ranks are listed from lowest to highest', RANKS.every((r, i) => !i || r.at > RANKS[i - 1].at));
 check('the rank line says how far the next rank is', rankLine(100) === 'PIT-BORN · 100 GLORY · 200 TO BLADE');
+const camps = [];
+for (let seed = 1; seed <= 300; seed++) {
+  const layout = generateLayout({ depth: 8 + (seed % 2), seed, kind: 'dungeon' });
+  const piles = campStores(layout);
+  camps.push(piles.length === STORE_PILES && piles.every((p) => layout.floorAt(...layout.cellOf(p.x, p.z))
+    && Math.hypot(p.x - layout.entry.x, p.z - layout.entry.z) > 8
+    && Math.hypot(p.x - layout.portal.x, p.z - layout.portal.z) > 4.5
+    && layout.obstacles.every((o) => o === p || Math.hypot(o.x - p.x, o.z - p.z) > o.r + p.r)) ? '' : seed);
+}
+check('every raid camp fits its supply piles clear of walls, props, the way in and the gate', camps.every((c) => !c), camps.filter(Boolean).slice(0, 8).join());
+check('the raid opens after the hunt and the hold', MISSIONS.raid.needs.join() === 'hunt,hold' && gloryFor('raid', 0, 'scraped') === 150);
 check('glory pays for the mission, kills and speed', gloryFor('hunt', 10, 'swift') === 190 && gloryFor('mother', 0, 'scraped') === 400 && gloryFor('hold', -3, undefined) === 100);
 check('each new rank pays its credit reward once', rankReward(0, 200).credits === 0 && rankReward(0, 300).credits === 100 && rankReward(0, 300).paid === 1 && rankReward(1, 1000).credits === 250 && rankReward(1, 1000).paid === 2 && rankReward(2, 3200).credits === 1500 && rankReward(2, 3200).paid === 4);
 check('a paid rank pays nothing again and crossing two ranks pays both', rankReward(4, 5000).credits === 0 && rankReward(4, 5000).paid === 4 && rankReward(0, 1700).credits === 850 && rankReward(0, 1700).paid === 3 && rankReward(1, 799).credits === 0 && rankReward(1, 800).credits === 250);

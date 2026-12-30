@@ -146,9 +146,19 @@ export function createMinimap({
       mark(e.x, e.z, '#dfe9f5', 'bullseye', 3.2);
     }
 
+    // A raid's supply piles show from the start, so the goal can be found.
+    for (const e of enemies) {
+      if (e.dead || !e.info.prop) continue;
+      ctx.fillStyle = '#ffc24a';
+      ctx.fillRect(mx(e.x) - 3.2, mz(e.z) - 3.2, 6.4, 6.4);
+      ctx.strokeStyle = '#120b10';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(mx(e.x) - 3.2, mz(e.z) - 3.2, 6.4, 6.4);
+    }
+
     // Awake enemies.
     for (const e of enemies) {
-      if (e.dead || e.dummy) continue;
+      if (e.dead || e.dummy || e.info.prop) continue;
       ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
       ctx.beginPath();
       ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);

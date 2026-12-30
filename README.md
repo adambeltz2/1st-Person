@@ -145,6 +145,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
 | `src/practice.js` | Boss practice from the title screen. |
 | `src/glory.js` | Glory for won missions, and the ranks it buys. |
+| `src/stores.js` | The supply pile model for the Raid mission. |
 | `src/saltflats.js` | The salt flats: ground, rock, night sky and light. |
 | `src/runner.js` | The Flayed Runner model. |
 | `src/deacon.js` | The Scrap Deacon model. |

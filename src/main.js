@@ -603,7 +603,7 @@ function damageHealth(e, amount, weapon, element) {
       audio.shieldBreak();
     }
   }
-  applyLifesteal(weapon, Math.min(dmg, e.hp));
+  if (!e.info.prop) applyLifesteal(weapon, Math.min(dmg, e.hp));
   e.hp -= dmg;
   if (e.summonsAt?.length && e.hp > 0 && e.hp <= e.maxHp * e.summonsAt[0]) {
     e.summonsAt.shift();
@@ -679,7 +679,7 @@ function handleOnHit(w, target, dmg, hit, opts = {}) {
 
   // Legendary red-text effects.
   // The Ram shoves what it hits. Bosses and targets do not budge.
-  if (w.effect === 'ram' && !target.dead && !target.dummy && !target.info.boss) {
+  if (w.effect === 'ram' && !target.dead && !target.dummy && !target.info.boss && !target.info.prop) {
     const dx = target.x - player.pos.x, dz = target.z - player.pos.z, d = Math.hypot(dx, dz) || 1;
     target.x += (dx / d) * RAM_SHOVE;
     target.z += (dz / d) * RAM_SHOVE;
@@ -929,6 +929,7 @@ function killEnemy(enemy, opts = {}) {
     state.boss = null;
     els.bossBar.classList.add('hidden');
   }
+  if (enemy.info.prop) { burnStores(enemy); return; }
   state.run.kills++;
   state.kills = state.run.kills;
   updateKillsHud();
@@ -951,6 +952,20 @@ function killEnemy(enemy, opts = {}) {
 }
 
  // to other enemies at depth 1
+
+// A supply pile burns: no kill, loot or pay. The wreck is charred and stays put.
+function burnStores(pile) {
+  for (const mat of pile.model.flashMats) mat.color.multiplyScalar(0.3);
+  audio.explosion();
+  addShake(0.4);
+  const p = new THREE.Vector3(pile.x, 1.1, pile.z);
+  sparks.burst(p, '#ffb03a', 50, { speedMin: 2, speedMax: 9, lifeMin: 0.4, lifeMax: 1.0, gravity: -5 });
+  dust.burst(p, '#2c2029', 30, { speedMin: 1, speedMax: 4, lifeMin: 0.7, lifeMax: 1.5, gravity: 0, up: 1.8 });
+  rebuildRayTargets();
+  const left = war.storesLeft();
+  if (left > 0) showToast(`STORES BURNING · ${left} ${left === 1 ? 'pile' : 'piles'} left`, 2200);
+  maybeEndFloor();
+}
 
 // ---------------------------------------------------------------------------
 // Player movement, camera and weapons
@@ -1043,7 +1058,7 @@ function pickupGear(pickup) {
 
 // Bag swaps are for quiet moments: no enemy may be awake. Practice targets never count.
 function inCombat() {
-  return enemies.some((e) => !e.dead && !e.dummy) || state.pit.queue.length > 0;
+  return enemies.some((e) => !e.dead && !e.dummy && !e.info.prop) || state.pit.queue.length > 0;
 }
 function wearFromBag(i) {
   const g = player.bag[i];
@@ -2071,7 +2086,7 @@ let fightUntil = 0;
 function musicMood() {
   const over = ['dead', 'victory', 'sealed'].includes(state.mode); // the run has stopped: results screens
   if (over || state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
-  if (enemies.some((e) => !e.dead && !e.dummy)) fightUntil = sceneTime + 3;
+  if (enemies.some((e) => !e.dead && !e.dummy && !e.info.prop)) fightUntil = sceneTime + 3;
   if (state.boss) return 'boss';
   return sceneTime < fightUntil ? 'fight' : 'explore';
 }

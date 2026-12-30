@@ -23,9 +23,9 @@ Status: in progress. Becoming champion (phase 1), the war camp with Hunt and Hol
 1. **Become champion.** Killing The Pulpit ends Act 1 and unlocks the Warlands for good. Endless descent stays.
 2. **War camp.** A safe hub: the bench, the Ash Market, targets, and Vey's war map.
 3. **War map.** Pick a mission in a warlord's land. Clearing missions opens that warlord.
-4. **Missions.** Short, with one clear goal:
+4. **Missions.** Short, with one clear goal (Hunt, Hold and Raid are in the game):
    - *Hunt:* kill a named captain.
-   - *Raid:* wipe out a camp and burn its stores.
+   - *Raid:* burn a camp's three supply piles. The guards are optional.
    - *Hold:* survive waves at a post.
    - *Siege:* break through to a gate against the clock.
    - *Warlord:* the boss fight.
