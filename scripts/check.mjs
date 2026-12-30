@@ -3,7 +3,7 @@
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
-import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, chooseBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
+import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, WAR_BOUNTY_GLORY, chooseBounty, chooseWarBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
 import { diffText, gearCardHTML } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -38,7 +38,7 @@ import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
 import { createEnemyModel } from '../src/enemies.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
-import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
+import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
@@ -227,6 +227,20 @@ applyBountyEvent(untouchedHud, { type: 'damage' });
 const untouchedReset = bountyProgressText(untouchedHud);
 applyBountyEvent(untouchedHud, { type: 'tick', dt: BOUNTY_NO_DAMAGE_SECONDS });
 check('bounty progress shows kills so far and seconds left, and clears when done', hunterStart === '0/3' && hunterOne === '1/3' && bountyProgressText(hunterHud) === '' && bountyProgressText({ ...BOUNTIES.clean, done: false, failed: false }) === '' && untouchedStart === '20s left' && untouchedFive === '15s left' && untouchedReset === '20s left' && bountyProgressText(untouchedHud) === '', JSON.stringify({ hunterStart, hunterOne, untouchedStart, untouchedFive, untouchedReset }));
+const warBountyA = chooseWarBounty(bountyInput);
+const warBountyB = chooseWarBounty(bountyInput);
+check('war bounties use the mission seed and same pool but pay only small glory', !!warBountyA && warBountyA.id === bountyA.id && warBountyA.id === warBountyB.id && warBountyA.reward.glory === WAR_BOUNTY_GLORY && WAR_BOUNTY_GLORY > 0 && WAR_BOUNTY_GLORY <= 30 && !warBountyA.reward.credits && !warBountyA.reward.carry && bountyRewardText(warBountyA) === `+${WAR_BOUNTY_GLORY} glory` && bountyRewardText('hunter') === '+$25', JSON.stringify({ war: warBountyA && warBountyA.id, reward: warBountyA && warBountyA.reward }));
+const warSaved = {};
+const warMockState = { war: { mission: 'hunt' }, credits: 0, run: { kills: 2 }, prep: false };
+const warMock = createWar({
+  els: {}, state: warMockState, player: {}, enemies: [], pickups: [], scene: null, newPickupId: () => 1,
+  readStorage: (k, d) => (warSaved[k] ? JSON.parse(warSaved[k]) : d), writeStorage: (k, v) => { warSaved[k] = JSON.stringify(v); },
+  loadout: () => ({ party: { ready: true }, credits: 0 }), applyLoadout() {}, enterPrep() {}, beginFloor() {}, clearFloorEntities() {},
+  equipWeapon() {}, refreshGearMods() {}, updateHud() {}, releaseControls() {}, requestLock() {}, clearKeys() {}, ensurePadFocus() {},
+  audio: {}, showBanner() {}, endScreenReady: () => true, champion: { rankRewards: () => 0, setRankRewards() {} },
+});
+const warSpoils = warMock.complete('scraped', WAR_BOUNTY_GLORY);
+check('a met war bounty adds small glory to the mission payout and save', warSpoils.earned === 100 + 2 * 3 + WAR_BOUNTY_GLORY && warSpoils.total === warSpoils.earned && warMock.glory() === warSpoils.total && JSON.parse(warSaved['dust-and-bone-war-v1']).glory === warSpoils.total, JSON.stringify(warSpoils));
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({

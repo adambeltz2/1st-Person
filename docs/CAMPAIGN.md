@@ -29,7 +29,7 @@ Status: in progress. Becoming champion (phase 1), the war camp with Hunt and Hol
    - *Hold:* survive waves at a post.
    - *Siege:* break through to a gate against the clock.
    - *Warlord:* the boss fight.
-5. **Glory.** Kills, speed and missions earn glory. Glory raises your rank: Pit-Born, Blade, Warden, Champion, Warbringer. Each new rank pays a one-time credits reward (100, 250, 500 and 1000 credits) and shows a rank-up banner when the mission ends. The paid ranks are saved in the champion profile, so each rank pays once.
+5. **Glory.** Kills, speed and missions earn glory. A war mission also carries one optional bounty chosen from the mission seed; meeting it adds a small glory reward (20 glory). Pit bounty rules, rewards and seeds stay the same. Glory raises your rank: Pit-Born, Blade, Warden, Champion, Warbringer. Each new rank pays a one-time credits reward (100, 250, 500 and 1000 credits) and shows a rank-up banner when the mission ends. The paid ranks are saved in the champion profile, so each rank pays once.
 6. **Spoils.** Each warlord drops a relic weapon that no other source gives.
 
 ## "Open world"

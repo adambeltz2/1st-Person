@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- War missions now carry one optional bounty picked from the mission seed. It shows on the HUD like a Pit bounty and pays a small glory reward (20 glory) when met. Pit bounty rules, rewards and seeds do not change (#309).
+
 ## [1.47.0] - 2026-12-30
 
 ### Added

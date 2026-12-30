@@ -5,6 +5,7 @@ import { floorSeed } from './run.js';
 
 export const BOUNTY_NO_DAMAGE_SECONDS = 20;
 export const BOUNTY_CARRY_SECONDS = 5;
+export const WAR_BOUNTY_GLORY = 20; // small glory reward for a war mission bounty
 
 export const BOUNTIES = {
   hunter: {
@@ -67,12 +68,22 @@ export function chooseBounty({ seed = 0, depth = 1, kind = 'dungeon', hasChest =
   return { ...BOUNTIES[pool[roll % pool.length]] };
 }
 
+// War missions use the same goal rules and pool, picked from the mission seed,
+// but pay a small glory reward instead of credits or carried time. Pit bounties
+// keep their own rules, rewards and seeds above.
+export function chooseWarBounty(input = {}) {
+  const picked = chooseBounty(input);
+  if (!picked) return null;
+  return { ...picked, reward: { glory: WAR_BOUNTY_GLORY } };
+}
+
 export function bountyRewardText(bounty) {
   const id = typeof bounty === 'string' ? bounty : bounty && bounty.id;
-  const reward = (BOUNTIES[id] && BOUNTIES[id].reward) || {};
+  const reward = (bounty && typeof bounty === 'object' && bounty.reward) || (BOUNTIES[id] && BOUNTIES[id].reward) || {};
   const parts = [];
   if (reward.credits) parts.push(`+$${reward.credits}`);
   if (reward.carry) parts.push(`+${reward.carry}s next floor`);
+  if (reward.glory) parts.push(`+${reward.glory} glory`);
   return parts.join(' · ');
 }
 
