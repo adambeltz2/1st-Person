@@ -89,7 +89,8 @@ export default async function endings({ page, until, sleep, key, check, startRun
   check('clearing a floor after a missed day resets the streak to one', !reset.hidden && reset.text === 'Daily streak: 1 day' && reset.stored.last === today && reset.stored.count === 1, JSON.stringify(reset));
 
   // The music calms down on a results screen and drops in volume while paused.
-  await page(() => { const g = window.__game; g.restartRun(); g.spawnAt('stalker', 12); });
+  await startRun();
+  await page(() => window.__game.spawnAt('stalker', 12));
   await until(() => window.__game.audio.mood === 'fight', 'the fight track');
   await page(() => window.__game.openPause());
   await until(() => window.__game.audio.musicDuck < 1, 'the music to turn down');
