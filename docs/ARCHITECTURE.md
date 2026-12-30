@@ -191,6 +191,15 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 - `commitRunRecord()` folds a finished run into the lifetime record once. `saveOnLeave()` does the same on `pagehide`, counting only what is not yet banked.
 - Gear, guns and credits live in the current run only. A refresh or a new run starts fresh.
 
+## Offline and install
+
+- `public/manifest.webmanifest` makes the site installable: name, 192 and 512 px icons in `public/icons/`, `display: standalone`, theme colour `#0b070c` and start URL `/1st-Person/`. `index.html` links it with `rel="manifest"` and adds an `apple-touch-icon`.
+- `vite.config.js` has a small build plugin that writes `dist/sw.js` after the build. It caches every built file under `dust-and-bone-v<package version>`, so each release gets a new cache; activation deletes older `dust-and-bone-*` caches. Bump the version in `package.json` for a release to replace the cached build.
+- `src/main.js` registers `sw.js` in the production build only (`import.meta.env.PROD`). The dev server never caches.
+- The service worker handles same-origin GET requests under `/1st-Person/` only. Pages use network-first with the cached `index.html` as the offline fallback; hashed assets use cache-first and are added to the cache on first use. Requests to Google and Firebase go straight to the network, so cloud sign-in and sync need a connection.
+- Cloud saves stay optional offline: `src/cloud.js` keeps changes pending and sets the account bar phase to `offline` instead of an error when `navigator.onLine` is false. When the browser comes back online, pending saves sync. Local records and settings always save.
+- Checked in the `build` smoke area: the manifest loads, the service worker takes control, and after a reload with the network off the title screen loads and a run starts.
+
 ## Performance notes
 
 - Adaptive resolution lowers the pixel ratio when frames are slow (minimum 0.62) and raises it again when frames are fast.

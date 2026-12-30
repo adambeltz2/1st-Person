@@ -1605,6 +1605,7 @@ function renderAccountUI(snapshot) {
     const who = s.user.email || s.user.name || 'your Google account';
     if (s.status === 'syncing') text = `SYNCING ${who}…`;
     else if (s.status === 'saving') text = `SIGNED IN AS ${who} · SAVING…`;
+    else if (s.status === 'offline') text = `SIGNED IN AS ${who} · OFFLINE · SAVES ON THIS DEVICE`;
     else if (isError) text = `${s.message || 'Sync failed. Your local save is safe.'} (${who})`;
     else text = `SIGNED IN AS ${who} · SAVES SYNCED`;
     btn = 'SIGN OUT';
@@ -2735,5 +2736,13 @@ function boot() {
 }
 
 boot();
+// Installable app: the production build registers its service worker for offline play.
+function registerServiceWorker() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {});
+  });
+}
+registerServiceWorker();
 gameStarted(() => { openPause(); audio.suspend(); });
 
