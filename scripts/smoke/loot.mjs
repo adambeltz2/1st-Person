@@ -100,6 +100,61 @@ export default async function loot({ page, until, key, check, startRun }) {
   await key('Escape', 'Escape');
   check('Esc closes the bench', await page(() => window.__game.state.mode === 'playing' && document.getElementById('bench').classList.contains('hidden')));
 
+  // Lock and bulk salvage at the bench: locked, rare and held items stay; common spare pay is shown first.
+  const benchBulkStart = await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.state.credits = 100;
+    g.player.bag.length = 0;
+    g.player.slot = 0;
+    const base = g.player.weapons[0];
+    const common = (slot) => { const item = g.generateGear({ slot, rarity: 'common', level: 1 }); item.value = 100; return item; };
+    const rare = g.generateGear({ slot: 'mask', rarity: 'rare', level: 1 }); rare.value = 200;
+    const g1 = common('mask'); const g2 = common('mask'); g2.locked = true;
+    g.player.bag.push(g1, g2, rare);
+    window.__bulkLocked = g2.id;
+    window.__bulkRare = rare.id;
+    g.player.weapons[1] = { ...base, id: 9001, rarity: 'common', value: 200 };
+    g.player.weapons[2] = { ...base, id: 9002, rarity: 'common', value: 200, locked: true };
+    g.player.weapons[3] = { ...base, id: 9003, rarity: 'rare', value: 200 };
+    g.openBench();
+    return {
+      mode: g.state.mode,
+      button: document.querySelector('#bench-bulk [data-bench-bulk]')?.textContent || '',
+      locks: document.querySelectorAll('#bench-items [data-lock]').length,
+    };
+  });
+  check('the bench shows a bulk salvage button with its pay and a lock on each row', benchBulkStart.mode === 'bench' && benchBulkStart.button === 'SALVAGE ALL COMMON $90' && benchBulkStart.locks === 6, JSON.stringify(benchBulkStart));
+  await page(() => document.querySelector('#bench-bulk [data-bench-bulk]').click());
+  const benchBulkAsk = await page(() => ({
+    text: document.querySelector('#bench-bulk [data-bench-bulk]')?.textContent || '',
+    cancel: !!document.querySelector('#bench-bulk [data-bench-bulk-cancel]'),
+    bag: window.__game.player.bag.length,
+    credits: window.__game.state.credits,
+  }));
+  check('bulk salvage asks to confirm and pays nothing yet', benchBulkAsk.text === 'CONFIRM SALVAGE ALL COMMON $90' && benchBulkAsk.cancel && benchBulkAsk.bag === 3 && benchBulkAsk.credits === 100, JSON.stringify(benchBulkAsk));
+  await page(() => document.querySelector('#bench-bulk [data-bench-bulk]').click());
+  const benchBulkDone = await page(() => ({
+    credits: window.__game.state.credits,
+    bag: window.__game.player.bag.map((b) => b.id),
+    gun1: window.__game.player.weapons[1],
+    gun2: !!window.__game.player.weapons[2],
+    gun3: !!window.__game.player.weapons[3],
+    disabled: !!document.querySelector('#bench-bulk button')?.disabled,
+  }));
+  check('bulk salvage takes only unlocked common spares and pays the shown credits', benchBulkDone.credits === 190 && benchBulkDone.bag.length === 2 && benchBulkDone.bag.includes(window.__bulkLocked) && benchBulkDone.bag.includes(window.__bulkRare) && benchBulkDone.gun1 === null && benchBulkDone.gun2 && benchBulkDone.gun3 && benchBulkDone.disabled, JSON.stringify(benchBulkDone));
+  const benchLock = await page(() => {
+    document.querySelector('#bench-items [data-lock="bag:1"]')?.click();
+    let saved = false;
+    try { const s = JSON.parse(localStorage.getItem('dust-and-bone-run-v1') || 'null'); saved = !!(s && s.player && s.player.bag.some((b) => b && b.id === window.__bulkRare && b.locked)); } catch (err) { /* ignore */ }
+    return { locked: !!window.__game.player.bag[1].locked, saved, text: document.querySelector('#bench-items [data-lock="bag:1"]')?.textContent || '', salvageDisabled: !!document.querySelector('#bench-items [data-bench-salvage="gear:1"]')?.disabled };
+  });
+  check('the bench lock stops salvage and is saved with the run', benchLock.locked && benchLock.saved && benchLock.text === 'UNLOCK' && benchLock.salvageDisabled, JSON.stringify(benchLock));
+  await key('Escape', 'Escape');
+  check('Esc closes the bench after bulk salvage', await page(() => window.__game.state.mode === 'playing'));
+
   // The Field Arsenal shows + and − changes beside each stat and names set changes on spare gear.
   const compare = await page(() => {
     const g = window.__game;
@@ -133,6 +188,17 @@ export default async function loot({ page, until, key, check, startRun }) {
   const signed = (text) => text.startsWith('+') || text.startsWith('−');
   check('the Field Arsenal shows + and − changes beside gear and gun stats', compare.mode === 'inventory' && compare.bagCmp.includes('+12%') && compare.gunCmp.length > 0 && [...compare.bagCmp, ...compare.gunCmp].every(signed), JSON.stringify(compare));
   check('a bag piece that changes a set bonus says so on its card', compare.setText.includes('Starts the Bone set bonus') && compare.setText.includes('Breaks the Choir set bonus') && compare.wornText === '', JSON.stringify(compare));
+  const lockArsenal = await page(() => {
+    const g = window.__game;
+    document.querySelector('#inv-bag [data-lock="bag:0"]')?.click();
+    return {
+      locked: !!g.player.bag[0].locked,
+      salvageDisabled: !!document.querySelector('#inv-bag [data-salvage="0"]')?.disabled,
+      gunLocks: document.querySelectorAll('#inv-grid [data-lock]').length,
+      wornLocks: document.querySelectorAll('#inv-gear [data-lock]').length,
+    };
+  });
+  check('each Field Arsenal card has a lock toggle and a locked item cannot be salvaged', lockArsenal.locked && lockArsenal.salvageDisabled && lockArsenal.gunLocks === 2 && lockArsenal.wornLocks === 4, JSON.stringify(lockArsenal));
   await key('Escape', 'Escape');
 
   // The minimap marks the seen bench, market and gear, and drops each mark when it is gone.

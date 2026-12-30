@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The Field Arsenal now shows a small `+` or `−` beside each stat, compared with the item you would replace. A spare gear piece that would start or break a set bonus says so on its card (#233).
+- Lock a gun or gear piece in the Field Arsenal or at the bench to keep it safe from salvage. The bench has a SALVAGE ALL COMMON button: it takes only common spares that are not locked, shows the credits it will pay and asks you to confirm. The lock is saved with your run (#228).
 
 ## [1.26.0] - 2026-12-30
 

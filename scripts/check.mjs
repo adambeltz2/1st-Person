@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
-import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
 import { diffText } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -114,6 +114,10 @@ check('salvage refund rounds to whole credits', salvageRefund({ value: 10, rarit
 check('legendary salvage pays 50% rounded', salvageRefund({ value: 15, rarity: 'legendary' }) === 8 && salvageRefund({ value: 10, rarity: 'legendary' }) === 5 && salvageRefund({ value: 1, rarity: 'legendary' }) === 1);
 check('junk items have no salvage value', salvageRefund(null) === 0 && salvageRefund({ value: 'x' }) === 0 && salvageRefund({ value: -5 }) === 0);
 check('rare and better salvage asks first', !salvageNeedsConfirm({ rarity: 'common' }) && !salvageNeedsConfirm({ rarity: 'uncommon' }) && salvageNeedsConfirm({ rarity: 'rare' }) && salvageNeedsConfirm({ rarity: 'epic' }) && salvageNeedsConfirm({ rarity: 'legendary' }));
+const bulkBag = [{ id: 'g1', rarity: 'common' }, { id: 'g2', rarity: 'common', locked: true }, { id: 'g3', rarity: 'uncommon' }];
+const bulkGuns = [{ id: 1, rarity: 'common' }, { id: 2, rarity: 'common' }, { id: 3, rarity: 'common', locked: true }, { id: 4, rarity: 'rare' }, null];
+const bulkPicked = bulkSalvageCandidates(bulkBag, bulkGuns, 1);
+check('bulk salvage takes only unlocked common spares and skips the held gun', bulkPicked.map((c) => `${c.source}:${c.index}`).join() === 'gear:0,gun:0' && bulkSalvageCandidates([], [null], 0).length === 0);
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
