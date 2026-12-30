@@ -47,6 +47,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/bestiary.js` | The enemy pages of the Field Codex. |
 | `src/bolts.js` | Enemy shots: making, flying and hitting. |
 | `src/clock.js` | The Ash Clock: timer, grades, rewards and its HUD. |
+| `src/relic.js` | Active sigil powers: the power for each worn sigil, the cooldown helper and the tuning constants. No DOM dependency, checked by `npm run check`. |
 | `src/bosses.js` | The Bell Tyrant and Pulpit models, built with the kit from `enemies.js`. `shapes()` also gives the regular enemy builders a tapered limb, a skull, a chain run and a fist. |
 | `src/combat.js` | Melee, thrown bomb and explosive barrels. |
 | `src/pickups.js` | Pickups (guns, gear, health, ammo) and the Ash Market stall and screen. |

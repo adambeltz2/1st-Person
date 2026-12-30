@@ -112,6 +112,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | First-run tutorial | `src/tutorial.js`, tutorial card and pause skip button in `index.html`, hooks in `src/main.js` |
 | Seeds and Daily Pit | `src/run.js` |
 | Gear effects in play | `src/main.js` (`refreshGearMods`, `updatePlayer`, `killEnemy`, `beginFloor`) |
+| Sigil powers and cooldowns | `src/relic.js`, `useRelic` in `src/main.js`, HUD and Field Manual in `index.html` |
 | Gear drop rates | `src/main.js` (`spawnDrops`, `spawnTimeCache`) |
 | New floor kind or arena rules | `src/dungeon.js` (`floorKind`, `generateLayout`) |
 | Guns and gun legendaries | `src/loot.js` (`TYPES`, `MANUFACTURERS`, `LEGENDARIES`) |

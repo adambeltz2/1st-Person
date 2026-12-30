@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -281,6 +281,7 @@ export function createInput({
       if (pad.lookY) player.pitch = clamp(player.pitch - pad.lookY * (settings.invertY ? -1.9 : 1.9) * look, -1.48, 1.48);
       if (pad.melee) meleeStrike();
       if (pad.bomb) throwBomb();
+      if (pad.relic) useRelic();
       if (pad.next) cycleWeapon(1);
       if (pad.prev) cycleWeapon(-1);
       if (pad.interact) tryInteract();
@@ -592,6 +593,7 @@ export function createInput({
       if (action === 'interact') { if (!e.repeat) tryInteract(); return; }
       if (action === 'melee') { if (!e.repeat) meleeStrike(); return; }
       if (action === 'bomb') { if (!e.repeat) throwBomb(); return; }
+      if (action === 'relic') { if (!e.repeat) useRelic(); return; }
       if (action === 'jump') { if (!e.repeat) tryJump(); return; }
       if (action === 'sprint' && settings.toggleSprint) {
         if (!e.repeat) input.sprintToggle = !input.sprintToggle;

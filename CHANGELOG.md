@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A worn sigil now grants one active power on `Q` or D-pad down, with a cooldown on the HUD. A plain sigil or Toll Keeper gives **Hold the Bell**: the Ash Clock stops for 3 seconds (45 second cooldown). Hare's Heart gives **Hare's Leap**: add 4 seconds to the clock and +20% move speed for 2 seconds (60 second cooldown). The cooldown stops while paused, in the Field Arsenal and in the Ash Market, and resets when a floor starts and on a new run (#116).
+
 ## [1.36.0] - 2026-12-30
 
 ### Added

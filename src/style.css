@@ -1492,6 +1492,62 @@ body.no-grain .fx-grain {
 }
 .bomb-status.ready { color: #ffa13a; }
 
+.relic-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 8px;
+  background: rgba(12, 8, 14, 0.82);
+  border: 1px solid rgba(255, 190, 100, 0.25);
+  border-left: 3px solid #ffa13a;
+  border-radius: 3px;
+  color: #ffa13a;
+  font-weight: 700;
+  font-size: calc(11px * var(--text-scale, 1));
+  letter-spacing: 0.12em;
+  line-height: 1.15;
+  transform: skewX(-3deg);
+}
+
+.relic-status.cooldown {
+  color: #8d7f86;
+  border-color: rgba(141, 127, 134, 0.2);
+  border-left-color: #5d4e55;
+}
+
+.relic-icon {
+  --relic-fill: 100%;
+  position: relative;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: conic-gradient(#ffb347 var(--relic-fill), rgba(255, 179, 71, 0.16) 0);
+}
+
+.relic-icon::after {
+  content: '◆';
+  position: absolute;
+  inset: 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #120b12;
+  color: inherit;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.relic-status.cooldown .relic-icon::after { color: #8d7f86; }
+.relic-text { display: flex; flex-direction: column; }
+.relic-text b { font-size: calc(11px * var(--text-scale, 1)); }
+#relic-time {
+  color: #ffa13a;
+  font-size: calc(10px * var(--text-scale, 1));
+  letter-spacing: 0.16em;
+}
+.relic-status.cooldown #relic-time { color: #b09d8b; }
+
 .weapon-slots {
   display: flex;
   gap: 6px;
