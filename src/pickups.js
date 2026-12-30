@@ -6,6 +6,7 @@ import { buildWeaponModel } from './viewmodel.js';
 import { mergeStatic } from './merge.js';
 import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
 import { marketStock, MARKET_TIME } from './market.js';
+import { sigilPowerText } from './relic.js';
 
 export function createPickups({
   glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey, onBountyEvent = null,
@@ -426,8 +427,9 @@ export function createPickups({
       const info = GEAR_SLOTS[g.slot];
       const has = !!player.gear[g.slot];
       const lines = info.statKeys.filter((k) => g.stats[k]).slice(0, 3).map((k) => gearStatText(k, g.stats[k])).join(' · ');
+      const power = g.slot === 'sigil' ? `<div class="ip-gear ip-power">POWER: ${sigilPowerText(g)}</div>` : '';
       els.interactPrompt.style.setProperty('--rc', grc.color);
-      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${grc.label} ${info.label}</span><span class="ip-meta">LV ${g.level}${g.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${g.name}</div>${power}${lines ? `<div class="ip-gear">${lines}${g.set ? ` · ${GEAR_SETS[g.set].name} set` : ''}</div>` : ''}</div><span class="ip-hint">${has ? 'SWAP' : 'WEAR'}</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }

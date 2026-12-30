@@ -3,6 +3,7 @@ import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salva
 import { actionKeyLabel } from './keys.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { PRESET_COUNT } from './presets.js';
+import { sigilPowerText } from './relic.js';
 
 export function createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
@@ -342,6 +343,7 @@ export function createInventory({
     const refund = salvageRefund(item);
     const rc = rarityOf(item);
     const kind = source === 'gear' ? GEAR_SLOTS[item.slot].label : item.typeName.toUpperCase();
+    const power = source === 'gear' && item.slot === 'sigil' ? ` · POWER: ${sigilPowerText(item)}` : '';
     const key = `bench-${source}-${index}`;
     const lockKey = `${source === 'gear' ? 'bag' : 'gun'}:${index}`;
     const confirming = state.salvageConfirm === salvageKey(item);
@@ -352,7 +354,7 @@ export function createInventory({
       : confirming
         ? `<button class="btn btn-ghost danger" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">CONFIRM SALVAGE $${refund}</button><button class="btn btn-ghost" type="button" data-bench-cancel="1" data-pad-key="${key}">CANCEL</button>`
         : `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">SALVAGE $${refund}</button>`;
-    return `<div class="bench-row${item.locked ? ' locked' : ''}" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${lockBtn}${upgradeBtn}${buttons}</div></div>`;
+    return `<div class="bench-row${item.locked ? ' locked' : ''}" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}${power}</span></div><div class="bench-actions">${lockBtn}${upgradeBtn}${buttons}</div></div>`;
   }
   function bulkSalvageInfo() {
     const list = bulkSalvageCandidates(player.bag, player.weapons, player.slot);

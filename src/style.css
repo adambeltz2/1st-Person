@@ -3894,6 +3894,8 @@ body.no-grain .fx-grain {
 .preset-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .preset-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
 .lc-set { margin-top: 6px; font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.08em; color: #ffd071; }
+.lc-power { margin-top: 6px; font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.06em; color: #9fe3ff; }
+.ip-power { color: #9fe3ff; }
 .lc-set-change { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.04em; }
 .lc-set-change .set-up { color: #82ee7c; }
 .lc-set-change .set-down { color: #ff7f6b; }
