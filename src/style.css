@@ -3861,7 +3861,22 @@ body.no-grain .fx-grain {
 .practice-timer { font-size: calc(12px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.16em; color: #ffd07b; text-transform: uppercase; }
 
 .history-btn { margin-top: 12px; }
+.save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.save-actions .history-btn { margin-top: 0; }
 .history-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.transfer-card { width: min(680px, 94vw); max-height: 94vh; overflow: auto; }
+.transfer-label { display: block; margin: 2px 0 6px; font-size: calc(11px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.16em; color: var(--muted); }
+.transfer-code { width: 100%; box-sizing: border-box; min-height: 112px; resize: vertical; padding: 10px 12px; background: rgba(8, 6, 11, 0.62); color: #f3e8d0; border: 1px solid rgba(240, 225, 200, 0.28); font: 600 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+.transfer-code:focus { border-color: var(--gold); }
+.transfer-status { min-height: 1.3em; margin: 10px 0 0; font-size: calc(13px * var(--text-scale, 1)); font-weight: 700; color: #ffd071; }
+.transfer-status.error { color: #ff9a7a; }
+.transfer-actions { margin-top: 12px; }
+.transfer-note { margin: 12px 0 0; font-size: calc(12px * var(--text-scale, 1)); color: #b8a594; }
+#transfer.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+textarea:focus-visible {
+  outline: 3px solid #fff3d6;
+  outline-offset: 3px;
+}
 .history-totals { flex-wrap: wrap; margin: 0 0 16px; }
 .history-totals .record-cell { padding: 8px 16px; }
 .history-floors { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: calc(11.5px * var(--text-scale, 1)); font-weight: 700; }
@@ -3901,6 +3916,7 @@ html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 /* Keyboard focus: a bright frame around the focused button, card, slider or field. */
 button:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
 [tabindex='0']:focus-visible {
   outline: 3px solid #fff3d6;
   outline-offset: 3px;

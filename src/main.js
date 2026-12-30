@@ -20,6 +20,7 @@ import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP } from './options.js';
+import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
 import { RULES, twistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
@@ -103,6 +104,9 @@ const els = {
   codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'),
   history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
   btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'), btnHistoryCopy: $('btn-history-copy'),
+  transfer: $('transfer'), transferScroll: document.querySelector('#transfer .overlay-card'), transferCode: $('transfer-code'), transferStatus: $('transfer-status'),
+  btnExportSave: $('btn-export-save'), btnImportSave: $('btn-import-save'), btnTransferCopy: $('btn-transfer-copy'), btnTransferDownload: $('btn-transfer-download'),
+  btnTransferImport: $('btn-transfer-import'), btnTransferClose: $('btn-transfer-close'),
   btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
 };
 
@@ -283,6 +287,7 @@ const state = {
   manualOpen: false,
   codexOpen: false,
   historyOpen: false,
+  transferOpen: false,
 };
 
 // Gear bonuses add up here. The base human never changes: 100 health, no shield, fixed legs.
@@ -1332,6 +1337,100 @@ function openCodex() {
 function closeCodex() { codex.close(); }
 
 // ---------------------------------------------------------------------------
+// Save transfer
+// ---------------------------------------------------------------------------
+function setTransferStatus(text, error = false) {
+  els.transferStatus.textContent = text;
+  els.transferStatus.classList.toggle('error', error);
+}
+
+function openTransfer(mode) {
+  if (state.mode !== 'menu' || state.transferOpen || state.historyOpen || state.codexOpen || state.manualOpen) return;
+  state.transferOpen = true;
+  els.menu.classList.add('hidden');
+  els.transfer.classList.remove('hidden');
+  if (mode === 'export') {
+    els.transferCode.value = encodeSave({ record, settings: currentSettings() });
+    setTransferStatus('Code ready. Copy or download it.');
+  } else {
+    els.transferCode.value = '';
+    setTransferStatus('Paste a save code, then press Import code.');
+  }
+  els.transferScroll.scrollTop = 0;
+  ensurePadFocus();
+  audio.ui();
+}
+
+function closeTransfer() {
+  if (!state.transferOpen) return;
+  state.transferOpen = false;
+  els.transfer.classList.add('hidden');
+  if (state.mode === 'menu') els.menu.classList.remove('hidden');
+  audio.ui();
+}
+
+function resetTransfer() {
+  state.transferOpen = false;
+  els.transfer.classList.add('hidden');
+}
+
+function copyTransferCode() {
+  const code = els.transferCode.value.trim();
+  if (!code) { setTransferStatus('Press EXPORT SAVE to make a code first.', true); return; }
+  const failed = () => {
+    els.transferCode.focus();
+    els.transferCode.select();
+    setTransferStatus('Copy failed. Select the code and copy it.', true);
+  };
+  if (!navigator.clipboard) { failed(); return; }
+  navigator.clipboard.writeText(code).then(() => { setTransferStatus('Save code copied.'); audio.ui(); }, failed);
+}
+
+function downloadTransferCode() {
+  const code = els.transferCode.value.trim();
+  if (!code) { setTransferStatus('Press EXPORT SAVE to make a code first.', true); return; }
+  try {
+    const url = URL.createObjectURL(new Blob([`${code}\n`], { type: 'text/plain' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'dust-and-bone-save.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTransferStatus('Downloaded dust-and-bone-save.txt.');
+    audio.ui();
+  } catch (err) {
+    setTransferStatus('Download failed. Select the code and copy it instead.', true);
+  }
+}
+
+function importTransferCode() {
+  const decoded = decodeSave(els.transferCode.value);
+  if (!decoded.ok) { setTransferStatus(decoded.error, true); return; }
+  const merged = mergeTransfer({ record, settings: currentSettings() }, decoded);
+  record.bestWave = merged.record.bestWave;
+  record.totalKills = merged.record.totalKills;
+  record.legendaries = merged.record.legendaries;
+  Object.assign(settings, merged.settings);
+  audio.setVolume(settings.volume);
+  audio.setMuted(settings.muted);
+  audio.setLevels(settings.ambience, settings.effects);
+  audio.setMusicLevel(settings.music);
+  saveStamp = Date.now();
+  writeSettings();
+  writeStorage(RECORD_KEY, record);
+  pushCloudSave();
+  refreshRecordUI();
+  syncSettingsUI(false);
+  renderKeybinds();
+  updateHudWeapons();
+  tutorial.refreshSkipButton();
+  setTransferStatus(transferReport(record));
+  audio.ui();
+}
+
+// ---------------------------------------------------------------------------
 // Run lifecycle
 // ---------------------------------------------------------------------------
 function clearRunWorld() {
@@ -1457,6 +1556,7 @@ function startGame(opts = {}) {
   els.manual.classList.add('hidden');
   codex.reset();
   history.reset();
+  resetTransfer();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
   els.death.classList.add('hidden');
@@ -1530,6 +1630,7 @@ function quitToTitle() {
   els.manual.classList.add('hidden');
   codex.reset();
   history.reset();
+  resetTransfer();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
     state.prevHadLock = false;
@@ -1793,6 +1894,12 @@ function registerEvents() {
   els.btnHistoryClose.addEventListener('click', () => { history.close(); });
   els.btnHistoryClear.addEventListener('click', () => { history.clear(); });
   els.btnHistoryCopy.addEventListener('click', () => { history.copy(); });
+  els.btnExportSave.addEventListener('click', () => { openTransfer('export'); });
+  els.btnImportSave.addEventListener('click', () => { openTransfer('import'); });
+  els.btnTransferCopy.addEventListener('click', copyTransferCode);
+  els.btnTransferDownload.addEventListener('click', downloadTransferCode);
+  els.btnTransferImport.addEventListener('click', importTransferCode);
+  els.btnTransferClose.addEventListener('click', closeTransfer);
   els.btnCodex.addEventListener('click', () => { openCodex(); });
   els.btnPauseCodex.addEventListener('click', () => { openCodex(); });
   els.btnCodexClose.addEventListener('click', () => { closeCodex(); });
@@ -2083,7 +2190,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle,
 });
 
 const tutorial = createTutorial({

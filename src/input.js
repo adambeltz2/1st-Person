@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
 }) {
   let lockTimer = null;
 
@@ -21,10 +21,11 @@ export function createInput({
     padIndicatorTimeout = setTimeout(() => els.padIndicator.classList.add('hidden'), ms);
   }
 
-  // A full-screen page of text over the title or pause screen: the codex or run history.
+  // A full-screen page over the title or pause screen: codex, run history or save transfer.
   function openPage() {
     if (state.codexOpen) return { root: els.codex, scroll: els.codexScroll, close: closeCodex };
     if (state.historyOpen) return { root: els.history, scroll: els.historyScroll, close: closeHistory };
+    if (state.transferOpen) return { root: els.transfer, scroll: els.transferScroll, close: closeTransfer };
     return null;
   }
 
@@ -76,13 +77,13 @@ export function createInput({
   // control, arrow keys move a focused slider. Gamepad focus works as before.
   // ---------------------------------------------------------------------------
   function isTextEntry(el) {
-    return !!el && el.tagName === 'INPUT' && el.type !== 'range';
+    return !!el && ((el.tagName === 'INPUT' && el.type !== 'range') || el.tagName === 'TEXTAREA');
   }
 
   // Everything a keyboard player can Tab to on the active screen.
   function keyFocusable(root = visibleScreen()) {
     if (!root) return [];
-    return [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex="0"]')]
+    return [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
       .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
   }
 
@@ -539,7 +540,8 @@ export function createInput({
     }
     const reading = openPage();
     if (reading) {
-      if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); reading.close(); syncScreenFocus(true); return; }
+      if (code === 'Escape' || (code === 'Backspace' && !isTextEntry(document.activeElement))) { e.preventDefault(); reading.close(); syncScreenFocus(true); return; }
+      if (isTextEntry(document.activeElement)) return; // keep typing in the save code box
       if (code === 'Enter' || code === 'Space') {
         const button = activeScreenButton();
         if (button) { e.preventDefault(); button.click(); return; }
