@@ -104,7 +104,7 @@ const els = {
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
-  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'),
+  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'),
   history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
   btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'), btnHistoryCopy: $('btn-history-copy'),
   transfer: $('transfer'), transferScroll: document.querySelector('#transfer .overlay-card'), transferCode: $('transfer-code'), transferStatus: $('transfer-status'),
@@ -507,6 +507,7 @@ function enemyScaling(wave) {
 function spawnEnemy(kind, x, z) {
   const info = ENEMY_INFO[kind];
   if (!info) return null;
+  codex.meet(kind);
   const sc = enemyScaling(Math.max(1, state.wave));
   const model = createEnemyModel(kind);
   const group = model.group;
@@ -2283,7 +2284,7 @@ const history = createHistory({
 });
 
 const codex = createCodex({
-  els, state, champion, warWins: () => war.won(), audio,
+  els, state, champion, warWins: () => war.won(), audio, readStorage, writeStorage,
   ensurePadFocus: (...args) => ensurePadFocus(...args),
 });
 
