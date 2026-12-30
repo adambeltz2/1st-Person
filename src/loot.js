@@ -565,6 +565,17 @@ export function setText(key) {
   return `${set.name} set (${setPiecesNeeded(key)}): ${Object.entries(set.stats).map(([k, v]) => gearStatText(k, v)).join(', ')}`;
 }
 
+// Sets that wearing `item` would start or break, compared with what is worn now.
+export function setChange(worn, item) {
+  if (!item || item.kind !== 'gear' || !item.slot) return { starts: [], breaks: [] };
+  const before = activeSets(worn || {});
+  const after = activeSets({ ...(worn || {}), [item.slot]: item });
+  return {
+    starts: after.filter((key) => !before.includes(key)),
+    breaks: before.filter((key) => !after.includes(key)),
+  };
+}
+
 // Legendary gear has a fixed personality and red text. "effect" keys are wired in main.js.
 export const GEAR_LEGENDARIES = [
   {

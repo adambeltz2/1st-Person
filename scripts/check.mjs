@@ -2,7 +2,8 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
-import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { diffText } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
 import { AudioEngine } from '../src/audio.js';
@@ -393,6 +394,20 @@ const oldSetStats = new Set(['ash', 'bone', 'choir'].flatMap((k) => Object.keys(
 check('the new two-piece sets use new stats', ['gale', 'lodestone', 'toll'].every((k) => Object.keys(GEAR_SETS[k].stats).some((s) => !oldSetStats.has(s))));
 check('every set has a name, known stats and a piece count', Object.keys(GEAR_SETS).length === 7 && Object.keys(GEAR_SETS).every((k) => !!GEAR_SETS[k].name && setPiecesNeeded(k) >= 2 && setPiecesNeeded(k) <= GEAR_ORDER.length && Object.keys(GEAR_SETS[k].stats).every((s) => s in GEAR_STAT_INFO) && setText(k).includes(`(${setPiecesNeeded(k)})`)));
 check('only Aegis needs four pieces', Object.keys(GEAR_SETS).every((k) => setPiecesNeeded(k) === (k === 'aegis' ? 4 : 2)));
+const wornForSets = {
+  plating: { kind: 'gear', slot: 'plating', set: 'bone' },
+  boots: { kind: 'gear', slot: 'boots', set: 'ash' },
+  mask: { kind: 'gear', slot: 'mask', set: 'choir' },
+  sigil: { kind: 'gear', slot: 'sigil', set: 'choir' },
+};
+const swapChange = setChange(wornForSets, { kind: 'gear', slot: 'mask', set: 'bone' });
+const dropChange = setChange(wornForSets, { kind: 'gear', slot: 'mask', set: null });
+const sameChange = setChange(wornForSets, wornForSets.mask);
+check('a swap can start one set and break another', swapChange.starts.join() === 'bone' && swapChange.breaks.join() === 'choir');
+check('a plain piece breaks a set and starts none', dropChange.starts.length === 0 && dropChange.breaks.join() === 'choir');
+check('a worn piece and a gun change no set', sameChange.starts.length === 0 && sameChange.breaks.length === 0 && setChange(wornForSets, { kind: 'weapon', id: 1 }).starts.length === 0);
+check('a piece can start a set for an empty slot', setChange({ sigil: { kind: 'gear', slot: 'sigil', set: 'gale' } }, { kind: 'gear', slot: 'boots', set: 'gale' }).starts.join() === 'gale');
+check('stat changes use a plus or a minus sign', diffText(7) === '+7' && diffText(-2) === '−2' && diffText(0.123) === '+0.12' && diffText(-0.15, (n) => `${n}s`) === '−0.15s' && diffText(12, (n) => `${n}%`) === '+12%' && diffText(0) === '' && diffText(Infinity) === '+∞' && diffText(-Infinity) === '−∞' && diffText(5, null) === '+5');
 for (let i = 0; i < 60; i++) {
   const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);

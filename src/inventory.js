@@ -98,7 +98,7 @@ export function createInventory({
       const salvageBtns = confirming
         ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">CONFIRM SALVAGE $${refund}</button><button class="chip-btn" type="button" data-salvage-cancel="1" data-pad-key="bag-salvage-${i}">CANCEL</button>`
         : `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">SALVAGE $${refund}</button>`;
-      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot] })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
+      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot], worn: player.gear })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
     }).join('');
     els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
     if (els.invPresets) {

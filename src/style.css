@@ -2726,12 +2726,12 @@ body.no-grain .fx-grain {
   color: #ff7f6b;
 }
 
-.ls-row b .arrow,
-.ic-stats b .arrow {
-  margin-right: 2px;
-  font-size: calc(8px * var(--text-scale, 1));
+.ls-row b .cmp,
+.ic-stats b .cmp {
+  margin-left: 4px;
+  font-size: calc(9px * var(--text-scale, 1));
   vertical-align: middle;
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .ls-row.dps {
@@ -3771,6 +3771,9 @@ body.no-grain .fx-grain {
 .preset-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .preset-actions .chip-btn:disabled { opacity: 0.4; cursor: default; }
 .lc-set { margin-top: 6px; font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.08em; color: #ffd071; }
+.lc-set-change { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.04em; }
+.lc-set-change .set-up { color: #82ee7c; }
+.lc-set-change .set-down { color: #ff7f6b; }
 #market.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
 .market-card { height: auto; max-height: 92vh; overflow-y: auto; }
 /* Spares are compact so the guns below stay in view. */
