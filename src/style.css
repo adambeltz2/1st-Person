@@ -3925,6 +3925,13 @@ html.colorblind .r-chip.r-rare::before { content: '▲ '; }
 html.colorblind .r-chip.r-epic::before { content: '◆ '; }
 html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 
+/* What's new note */
+#whats-new.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+.whats-new-card { width: min(560px, 94vw); max-height: 94vh; overflow: auto; }
+.whats-new-list { display: grid; gap: 10px; margin: 0 0 22px; padding: 0 0 0 20px; color: #e4d4bd; font-size: calc(16px * var(--text-scale, 1)); font-weight: 500; line-height: 1.45; }
+.whats-new-list li::marker { color: var(--gold); }
+.whats-new-actions { display: flex; justify-content: flex-end; }
+
 /* Field codex */
 #codex.overlay:not(.hidden), #history.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
 .codex-wrap { position: relative; width: min(980px, 96vw); max-height: 94vh; margin: auto; padding: 24px 26px; overflow: auto; background: linear-gradient(170deg, rgba(26, 19, 29, 0.98), rgba(10, 8, 12, 0.99)); border: 3px solid var(--ink); box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.55); }

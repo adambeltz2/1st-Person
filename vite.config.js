@@ -2,9 +2,11 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { releaseNotes } from './src/whatsnew.js';
 
 // The title screen reads its version from package.json, so it always matches the release tag.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const changelog = readFileSync(new URL('./CHANGELOG.md', import.meta.url), 'utf8');
 const BASE = '/1st-Person/';
 const OUT_DIR = fileURLToPath(new URL('./dist', import.meta.url));
 
@@ -97,6 +99,7 @@ export default defineConfig({
   base: BASE,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_NEWS__: JSON.stringify(releaseNotes(pkg.version, changelog)),
   },
   build: {
     outDir: 'dist',
