@@ -45,6 +45,26 @@ The game should also pick a starting choice itself, without bothering the player
 - Bloom and fog for depth.
 - Art is the real limit. Today models and textures are generated in code, which tops out early. The next step is made or bought assets with a licence that allows use in an MIT project (CC0 is simplest). Record the source of each.
 
+## Rollout plan
+
+Not all art is replaced. Floors are built by code, so new materials and lighting reach every floor and depth theme at once. Each step ships on its own, is measured, and keeps Low quality working.
+
+| Step | What changes | New art needed |
+|---|---|---|
+| 0 | Judge the test room | None |
+| 1 | Low / High / Max setting and Optimize | None |
+| 2 | Floor and wall materials, firelight, shadows, fog, on every floor | None, textures made in code (bought or CC0 textures would add more) |
+| 3 | Props: columns, arches, braziers, rubble, chests, gates | A little |
+| 4 | Guns and hands, which are always on screen | New models |
+| 5 | Enemies and bosses, with better movement | New models and animation: the largest step |
+| 6 | Salt flats and later warlands, effects and loot | Some |
+
+The ink outlines and flat toon shading belong to today's style and clash with realistic materials. Step 2 has to decide whether they go.
+
+Before step 4, choose where models come from: made in code (free, limited), free CC0 packs (free, may not match each other) or commissioned (costs money, best match).
+
+The campaign's new warlands (#189 to #192) should wait for steps 2 to 5 or use the new methods from the start, so their art is not made twice.
+
 ## The test room
 
 `showroom.html`, opened by **GRAPHICS TEST** on the title screen, is one hall built to these ideas. It shares no code with the game's floors, so it cannot break them. Keys 1, 2 and 3 switch between Low, High and Max; the corner shows the frame rate; **COPY RESULTS** copies it with the graphics card's name.
