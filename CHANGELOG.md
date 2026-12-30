@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The Field Arsenal now shows a small `+` or `−` beside each stat, compared with the item you would replace. A spare gear piece that would start or break a set bonus says so on its card (#233).
+
 ## [1.26.0] - 2026-12-30
 
 ### Added

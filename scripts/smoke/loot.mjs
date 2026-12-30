@@ -100,6 +100,40 @@ export default async function loot({ page, until, key, check, startRun }) {
   await key('Escape', 'Escape');
   check('Esc closes the bench', await page(() => window.__game.state.mode === 'playing' && document.getElementById('bench').classList.contains('hidden')));
 
+  // The Field Arsenal shows + and − changes beside each stat and names set changes on spare gear.
+  const compare = await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    const gear = (slot, set) => { const item = g.generateGear({ slot, rarity: 'rare', level: 1 }); item.set = set; return item; };
+    g.player.gear.plating = gear('plating', 'bone');
+    g.player.gear.boots = gear('boots', 'ash');
+    g.player.gear.mask = gear('mask', 'choir');
+    g.player.gear.sigil = gear('sigil', 'choir');
+    g.player.bag.length = 0;
+    const spare = gear('mask', 'bone');
+    spare.stats.swap = (spare.stats.swap || 0) + 12;
+    g.player.bag.push(spare);
+    g.player.slot = 0;
+    g.player.weapons[0] = g.generateWeapon({ level: 1, rarity: 'common', type: 'pistol' });
+    g.player.weapons[1] = g.generateWeapon({ level: 1, rarity: 'rare', type: 'sniper' });
+    g.player.weapons[2] = g.player.weapons[3] = null;
+    g.openInventory('manage');
+    const setNote = document.querySelector('#inv-bag .lc-set-change');
+    return {
+      mode: g.state.mode,
+      setText: setNote ? setNote.textContent : '',
+      bagCmp: [...document.querySelectorAll('#inv-bag .ls-row b .cmp')].map((n) => n.textContent),
+      gunCmp: [...document.querySelectorAll('#inv-grid .ls-row b .cmp')].map((n) => n.textContent),
+      wornText: document.querySelector('#inv-gear .lc-set-change')?.textContent || '',
+    };
+  });
+  const signed = (text) => text.startsWith('+') || text.startsWith('−');
+  check('the Field Arsenal shows + and − changes beside gear and gun stats', compare.mode === 'inventory' && compare.bagCmp.includes('+12%') && compare.gunCmp.length > 0 && [...compare.bagCmp, ...compare.gunCmp].every(signed), JSON.stringify(compare));
+  check('a bag piece that changes a set bonus says so on its card', compare.setText.includes('Starts the Bone set bonus') && compare.setText.includes('Breaks the Choir set bonus') && compare.wornText === '', JSON.stringify(compare));
+  await key('Escape', 'Escape');
+
   // The minimap marks the seen bench, market and gear, and drops each mark when it is gone.
   const mapMarks = await page(() => {
     const g = window.__game;
