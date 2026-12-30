@@ -77,15 +77,41 @@ export function runHTML(entry) {
     + '</article>';
 }
 
-// Every listed run as plain text, to paste into a bug report or balance note. It holds
-// nothing about the player.
+// Totals per depth from the floor logs in the listed runs, lowest depth first.
+// Runs that ended at a depth but cleared no floor there still count as ended.
+export function depthTotals(list) {
+  const runs = normalizeHistory(list);
+  const byDepth = new Map();
+  const row = (depth) => {
+    if (!byDepth.has(depth)) byDepth.set(depth, { depth, floors: 0, seconds: 0, swift: 0, steady: 0, scraped: 0, ended: 0 });
+    return byDepth.get(depth);
+  };
+  for (const r of runs) {
+    for (const f of r.floors) {
+      const t = row(f.d);
+      t.floors += 1;
+      t.seconds += f.s;
+      t[f.g] += 1;
+    }
+    if (r.depth > 0) row(r.depth).ended += 1;
+  }
+  return [...byDepth.values()].sort((a, b) => a.depth - b.depth);
+}
+
+// Every listed run as plain text, to paste into a bug report or balance note, plus
+// a short totals section per depth. It holds nothing about the player.
 export function historyReport(list, version) {
   const runs = normalizeHistory(list);
-  return [`DUST & BONE v${version} · run report · ${runs.length} run${runs.length === 1 ? '' : 's'}`, ...runs.map((r) => [
+  const lines = [`DUST & BONE v${version} · run report · ${runs.length} run${runs.length === 1 ? '' : 's'}`, ...runs.map((r) => [
     `${r.weekly ? 'Weekly · ' : r.daily ? 'Daily · ' : ''}seed ${r.seed} · ${OUTCOMES[r.outcome].toLowerCase()} at depth ${r.depth}${r.won ? ' · champion' : ''} · ${r.kills} kills · ${runTime(r.seconds)} · ${r.gun || 'no gun'}`,
     `  grades swift ${r.grades.swift} / steady ${r.grades.steady} / scraped ${r.grades.scraped}`,
     ...(r.floors.length ? [`  floors ${r.floors.map((f) => `${f.d}:${runTime(f.s)} ${f.g}`).join(', ')}`] : []),
-  ].join('\n'))].join('\n');
+  ].join('\n'))];
+  const totals = depthTotals(runs);
+  if (totals.length) {
+    lines.push('depth totals', ...totals.map((t) => `  depth ${t.depth}: ${t.floors} floor${t.floors === 1 ? '' : 's'} · clear time ${runTime(t.seconds)} · avg ${t.floors ? runTime(Math.round(t.seconds / t.floors)) : '—'} · swift ${t.swift} / steady ${t.steady} / scraped ${t.scraped} · ${t.ended} run${t.ended === 1 ? '' : 's'} ended here`));
+  }
+  return lines.join('\n');
 }
 
 // What a share card holds for one run. No player details: only the run itself.

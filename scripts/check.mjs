@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
-import { addRun, historyReport, historyTotals, normalizeHistory, runHTML, runCard, HISTORY_CAP } from '../src/history.js';
+import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, runHTML, runCard, HISTORY_CAP } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { CAPTIONS } from '../src/captions.js';
@@ -766,6 +766,15 @@ const clock = { active: true, limit: 90, left: LAST_SECONDS, sealed: false };
 check('the music changes only when a running clock is nearly out', clockRunningOut(clock, true) && !clockRunningOut(clock, false) && !clockRunningOut({ ...clock, left: LAST_SECONDS + 1 }, true) && !clockRunningOut({ ...clock, active: false }, true) && !clockRunningOut({ ...clock, left: 0 }, true) && !clockRunningOut(null, true));
 const report = historyReport([{ id: 1, outcome: 'fell', depth: 4, kills: 9, seconds: 125, seed: 'abc', floors: [{ d: 1, s: 40, g: 'swift' }] }], '9.9.9');
 check('the run report lists each run with its floor times', report.startsWith('DUST & BONE v9.9.9') && report.includes('seed abc · fell at depth 4') && report.includes('floors 1:0:40 swift') && !historyReport([], '1').includes('floors'));
+const depthReport = historyReport([
+  { id: 1, outcome: 'fell', depth: 2, kills: 9, seconds: 125, seed: 'abc', floors: [{ d: 1, s: 40, g: 'swift' }, { d: 2, s: 50, g: 'steady' }] },
+  { id: 2, outcome: 'sealed', depth: 1, kills: 4, seconds: 30, seed: 'def', floors: [{ d: 1, s: 20, g: 'scraped' }] },
+], '9.9.9');
+const depthRows = depthTotals([
+  { id: 1, outcome: 'fell', depth: 2, floors: [{ d: 1, s: 40, g: 'swift' }, { d: 2, s: 50, g: 'steady' }] },
+  { id: 2, outcome: 'sealed', depth: 1, floors: [{ d: 1, s: 20, g: 'scraped' }] },
+]);
+check('the run report adds short totals per depth and no player details', depthRows.map((t) => `${t.depth}:${t.floors}:${t.seconds}:${t.swift}/${t.steady}/${t.scraped}:${t.ended}`).join('|') === '1:2:60:1/0/1:1|2:1:50:0/1/0:1' && depthReport.includes('depth totals\n  depth 1: 2 floors · clear time 1:00 · avg 0:30 · swift 1 / steady 0 / scraped 1 · 1 run ended here\n  depth 2: 1 floor · clear time 0:50 · avg 0:50 · swift 0 / steady 1 / scraped 0 · 1 run ended here') && !/player|email|account|uid/i.test(depthReport.slice(depthReport.indexOf('depth totals'))) && historyReport([{ id: 3, outcome: 'quit', depth: 3, kills: 0, seconds: 5, seed: 'x' }], '1').includes('depth 3: 0 floors · clear time 0:00 · avg — · swift 0 / steady 0 / scraped 0 · 1 run ended here'), depthReport);
 const card = runCard({ id: 7, outcome: 'fell', depth: 4, kills: 9, seconds: 125, seed: 'ABC', gun: 'RUSTBORE', grades: { swift: 2, steady: 1, scraped: 0 } });
 const cardKeys = Object.keys(card).sort().join();
 check('a run share card holds depth, time, kills and best gun and no player details', !!card && card.filename === 'dust-and-bone-run-7.png' && card.title === 'FELL AT DEPTH 4' && card.kicker === 'SEED ABC' && card.stats.map((s) => `${s.label}:${s.value}`).join('|') === 'DEPTH:4|KILLS:9|TIME:2:05|BEST GUN:RUSTBORE' && card.grades === '2 SWIFT · 1 STEADY · 0 SCRAPED' && cardKeys === 'filename,footer,grades,id,kicker,stats,title' && !/earned|player|email|account|uid/i.test(JSON.stringify(card)) && runCard(null) === null, JSON.stringify(card));
