@@ -19,7 +19,7 @@ import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { createDamage } from './damage.js';
-import { createOptions, KEYBIND_HELP } from './options.js';
+import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
 import { RULES, twistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
@@ -92,6 +92,7 @@ const els = {
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
   btnFullscreen: $('btn-fullscreen'), hintFullscreen: $('hint-fullscreen'), fullscreenLabel: $('fullscreen-label'),
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
+  padbindGrid: $('padbind-grid'), btnPadReset: $('btn-pad-reset'), padbindNote: $('padbind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
   echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
@@ -1260,6 +1261,7 @@ function openPause() {
   cancelKeyCapture();
   renderKeybinds();
   if (els.keybindNote) els.keybindNote.textContent = KEYBIND_HELP;
+  if (els.padbindNote) els.padbindNote.textContent = PADBIND_HELP;
   tutorial.refreshSkipButton();
   els.pause.classList.remove('hidden');
   ensurePadFocus();
@@ -1925,6 +1927,13 @@ function registerEvents() {
     });
   }
   if (els.btnKeyReset) els.btnKeyReset.addEventListener('click', resetKeybindings);
+  if (els.padbindGrid) {
+    els.padbindGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-pad-action]');
+      if (btn) startPadCapture(btn.dataset.padAction);
+    });
+  }
+  if (els.btnPadReset) els.btnPadReset.addEventListener('click', resetPadbindings);
   document.addEventListener('keydown', onKeyCapture, true);
   registerSettingControls();
   if (els.accountBtn) {
@@ -2063,7 +2072,7 @@ const {
 });
 
 const {
-  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, syncSettingsUI, toggleMute, cancelKeyCapture,
+  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture,
 } = createOptions({
   els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings,
   updateHudWeapons: (...args) => updateHudWeapons(...args),
@@ -2191,7 +2200,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 const tutorial = createTutorial({

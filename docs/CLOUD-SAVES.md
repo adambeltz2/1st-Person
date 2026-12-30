@@ -11,8 +11,9 @@ One Firestore document per player: `players/{uid}`.
 | `record.bestWave` | Deepest depth reached. |
 | `record.totalKills` | Lifetime kills across runs. |
 | `record.legendaries` | Legendary guns and gear found. |
-| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone`, `lowQualitySuggested` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). `lowQualitySuggested` is true once the slow-frames hint was answered, so it is not shown again. |
+| `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone`, `lowQualitySuggested`, `bindings` and `padBindings`. `textSize` is 0, 1 or 2 (small, normal, large). `lowQualitySuggested` is true once the slow-frames hint was answered, so it is not shown again. |
 | `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
+| `settings.padBindings` | Saved controller buttons: the 8 action names (`jump`, `reload`, `interact`, `melee`, `bomb`, `aim`, `arsenal`, `pause`), each mapped to a standard gamepad button number from 0 to 15. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
 | `champion` | Champion profile: `{ since, gun, seed, kills, rankRewards }`, or `null`. `since` is the ISO time of the first win, `gun` is the best gun's name or `null`, `seed` is the run seed text, `kills` is the run's kills, and `rankRewards` is how many rank-up credit rewards were already paid (0–4), so each glory rank pays once on every device. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
@@ -112,7 +113,7 @@ With real values saved, verify in a browser:
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
 - Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
-- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-30 (the champion profile `rankRewards` field, #226). Publishing and retesting sign-in is still open (issue #52).
+- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-30 (controller button bindings, #165). Publishing and retesting sign-in is still open (issue #52).
 
 ## Local emulators (dev server only)
 

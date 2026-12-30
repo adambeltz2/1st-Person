@@ -3,8 +3,10 @@
 import { createCaptions } from './captions.js';
 import { applyPalette } from './palette.js';
 import { BINDABLE_ACTIONS, bindingHint, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
+import { PAD_ACTIONS, PAD_CANCEL_BUTTON, normalizePadBindings, padButtonLabel, setPadBinding } from './gamepad.js';
 
 export const KEYBIND_HELP = 'Click a key, then press the new key. ESC cancels.';
+export const PADBIND_HELP = 'Click a button, then press the new controller button. B cancels.';
 
 export function createOptions({
   els, state, settings, input, audio, readStorage, writeStorage, saveSettings, updateHudWeapons, applyGraphicsSettings,
@@ -139,6 +141,7 @@ export function createOptions({
       '<div><kbd>1–4 / WHEEL</kbd><span>Swap gun</span></div>'
     );
     els.keybindGrid.innerHTML = rows.join('');
+    renderPadbinds();
   }
 
   function focusKeybind(action) {
@@ -215,6 +218,7 @@ export function createOptions({
       muteTimeout = setTimeout(() => els.muteIndicator.classList.add('hidden'), 1300);
     }
     applyKeyLabels();
+    applyPadLabels();
     applyGraphicsSettings();
     applyTextSize();
     syncFullscreenUI();
@@ -226,10 +230,80 @@ export function createOptions({
     syncSettingsUI(true);
   }
 
-  // Leaving the pause screen forgets a key that was waiting to be pressed.
-  function cancelKeyCapture() {
-    keyCapture = null;
+  // Controller buttons on the pause screen: pick an action, press the new button.
+  // The button that goes back (B) cancels the change.
+  let padCapture = null;
+
+  function applyPadLabels() {
+    const bindings = normalizePadBindings(settings.padBindings);
+    for (const el of document.querySelectorAll('[data-pad]')) {
+      const text = padButtonLabel(bindings[el.dataset.pad]);
+      if (el.textContent !== text) el.textContent = text;
+    }
   }
 
-  return { registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, syncSettingsUI, toggleMute, cancelKeyCapture };
+  function renderPadbinds() {
+    applyPadLabels();
+    if (!els.padbindGrid) return;
+    const bindings = normalizePadBindings(settings.padBindings);
+    const rows = PAD_ACTIONS.map(({ id, label }) => {
+      const capturing = padCapture === id;
+      return `<div><button type="button" class="keybind-btn${capturing ? ' capturing' : ''}" data-pad-action="${id}" aria-label="Change the controller button for ${label}">${capturing ? 'PRESS A BUTTON' : padButtonLabel(bindings[id])}</button><span>${label}</span></div>`;
+    });
+    els.padbindGrid.innerHTML = rows.join('');
+  }
+
+  function focusPadbind(action) {
+    if (!els.padbindGrid) return;
+    const btn = els.padbindGrid.querySelector(`[data-pad-action="${action}"]`);
+    if (btn) btn.focus({ preventScroll: true });
+  }
+
+  function startPadCapture(action) {
+    padCapture = action;
+    renderPadbinds();
+    if (els.padbindNote) els.padbindNote.textContent = 'Press the new controller button now. B cancels.';
+    focusPadbind(action);
+  }
+
+  // Called for a new controller button press. Returns true while a change is waiting.
+  function onPadCapturePress(pressed) {
+    if (!padCapture || state.mode !== 'paused') return false;
+    const action = padCapture;
+    if (pressed === PAD_CANCEL_BUTTON) {
+      padCapture = null;
+      if (els.padbindNote) els.padbindNote.textContent = PADBIND_HELP;
+      renderPadbinds();
+      focusPadbind(action);
+      return true;
+    }
+    settings.padBindings = setPadBinding(settings.padBindings, action, pressed);
+    padCapture = null;
+    if (els.padbindNote) els.padbindNote.textContent = PADBIND_HELP;
+    saveSettings();
+    syncSettingsUI(false);
+    renderPadbinds();
+    focusPadbind(action);
+    audio.ui();
+    return true;
+  }
+
+  function resetPadbindings() {
+    settings.padBindings = normalizePadBindings({});
+    padCapture = null;
+    saveSettings();
+    syncSettingsUI(false);
+    renderPadbinds();
+    if (els.padbindNote) els.padbindNote.textContent = 'Controller buttons reset to defaults.';
+    if (els.btnPadReset) els.btnPadReset.focus({ preventScroll: true });
+    audio.ui();
+  }
+
+  // Leaving the pause screen forgets a key or controller button that was waiting to be pressed.
+  function cancelKeyCapture() {
+    keyCapture = null;
+    padCapture = null;
+  }
+
+  return { registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture };
 }

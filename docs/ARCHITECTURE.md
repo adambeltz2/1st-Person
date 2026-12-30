@@ -53,7 +53,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/effects.js` | Particles and tracers. |
 | `src/minimap.js` | The corner map: explored rooms, the gate, seen chest/bench/market/loot marks and awake enemies. The Field Manual names the marks and colours; keep it in step with `mark()` calls here. |
 | `src/main.js` | Boot, renderer/camera, post-processing (a 4x multisampled scene target, ink, bloom and output passes), game state, run lifecycle, player movement, gear runtime and gear bag, champion variants, record storage, cloud wiring, `window.__game` debug API. |
-| `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, and just-pressed edges. No DOM dependency, checked by `npm run check`. |
+| `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, controller button bindings and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; SVG icons for guns and gear. |
 | `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
@@ -68,7 +68,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
 | `src/damage.js` | Damage to enemies, elemental and legendary effects, damage over time. |
-| `src/options.js` | The pause screen's settings, key bindings and accessibility switches. |
+| `src/options.js` | The pause screen's settings, keyboard and controller button bindings and accessibility switches. |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step triggers and finish rules, the HUD card and the saved skip/done flag. Step rules are checked by `npm run check`. |
 | `src/run.js` | Run seeds, per-floor seeds, seed share links, the Daily Pit best and the daily streak. Layouts, enemies and champions follow the seed; loot does not. |
