@@ -10,7 +10,7 @@ export const RANKS = [
   { name: 'WARBRINGER', at: 3000, reward: 1000 },
 ];
 
-export const MISSION_GLORY = { hunt: 100, hold: 100, mother: 400 };
+export const MISSION_GLORY = { hunt: 100, hold: 100, raid: 150, mother: 400 };
 export const KILL_GLORY = 3;
 export const SPEED_GLORY = { swift: 60, steady: 30, scraped: 0 };
 

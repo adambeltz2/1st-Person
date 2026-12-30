@@ -16,6 +16,7 @@ export const CAPTAIN = 'RIG BOSS MARN';
 export const MISSIONS = {
   hunt: { name: 'HUNT THE RIG BOSS', kind: 'dungeon', brief: 'Marn runs the Iron Mother’s wrecking crews. Find him and kill him.', banner: 'Find Marn. The rest do not matter.' },
   hold: { name: 'HOLD THE SALT POST', kind: 'arena', brief: 'Her crews want the water post back. Kill every wave.' },
+  raid: { name: 'RAID THE SUPPLY CAMP', kind: 'dungeon', brief: 'Her camp feeds the whole war. Burn its three supply piles.', banner: 'Burn the three piles. The guards do not matter.', needs: ['hunt', 'hold'] },
   mother: { name: 'THE IRON MOTHER', kind: 'arena', brief: 'She rides the Crusher. Shoot her, or break its wheels.', banner: 'Shoot her or the wheels. Bait it into rock.', needs: ['hunt', 'hold'] },
 };
 
@@ -42,6 +43,35 @@ export function mothersFlats(layout) {
   }
   // Longer than a Pit champion's clock: a warlord takes some killing.
   layout.clockLimit = ashClockLimit('boss', layout.depth, 1, 1, 1) + 60;
+}
+
+// Where a Raid's supply piles stand: in the rooms farthest from where you ride in,
+// on clear floor. The piles become obstacles, so nothing walks through them.
+export const STORE_PILES = 3;
+export function campStores(layout) {
+  const far = (p) => Math.hypot(p.cx - layout.entry.x, p.cz - layout.entry.z);
+  const clear = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => layout.floorAt(...layout.cellOf(x + dx, z + dz)))
+    && layout.obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + 2)
+    && Math.hypot(layout.entry.x - x, layout.entry.z - z) > 8
+    && Math.hypot(layout.portal.x - x, layout.portal.z - z) > 4.5 // the way back to camp stays open
+    && (!layout.chest || Math.hypot(layout.chest.x - x, layout.chest.z - z) > 3);
+  const piles = [];
+  const rooms = [...layout.rooms].sort((a, b) => far(b) - far(a));
+  // One pile to a room; a cramped floor takes a second pile in a room before giving up.
+  for (let pass = 0; pass < 2 && piles.length < STORE_PILES; pass++) {
+    for (const room of rooms) {
+      if (piles.length >= STORE_PILES) break;
+      for (const [dx, dz] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3], [3, 3], [-3, -3], [3, -3], [-3, 3]]) {
+        const x = room.cx + dx, z = room.cz + dz;
+        if (!clear(x, z)) continue;
+        const pile = { x, z, r: 1.2 };
+        piles.push(pile);
+        layout.obstacles.push(pile);
+        break;
+      }
+    }
+  }
+  return piles;
 }
 
 export function createWar({
@@ -206,6 +236,8 @@ export function createWar({
       layout.waves.push(layout.waves[0].map((s) => ({ ...s })));
       const count = layout.waves.reduce((n, w) => n + w.length, 0);
       layout.clockLimit = ashClockLimit('arena', layout.depth, count, layout.waves.length, layout.roomCount);
+    } else if (mission === 'raid') {
+      layout.stores = campStores(layout);
     } else if (mission === 'hunt') {
       // Marn waits with the pack farthest from where you ride in.
       const far = (s) => Math.hypot(s.x - layout.entry.x, s.z - layout.entry.z);
@@ -228,6 +260,8 @@ export function createWar({
   }
 
   const captainStanding = () => state.floorSpawns.some((s) => s.captain) || enemies.some((e) => e.captain && !e.dead);
+
+  const storesLeft = () => enemies.filter((e) => e.info.prop && !e.dead).length;
 
   // The mission is won: bank the glory. A new rank pays its credit reward once, and
   // the paid ranks are kept in the champion profile (see src/glory.js). The gate now
@@ -289,8 +323,9 @@ export function createWar({
     if (state.war.cleared) return 'MISSION COMPLETE · WALK INTO THE GOLD GATE';
     if (state.war.mission === 'hunt') return `KILL ${CAPTAIN}`;
     if (state.war.mission === 'mother') return 'KILL THE IRON MOTHER';
+    if (state.war.mission === 'raid') return `BURN THE SUPPLY PILES · ${storesLeft()} LEFT`;
     return `HOLD THE SALT POST · WAVE ${Math.max(1, state.pit.waveIndex + 1)} / ${state.pit.waves}`;
   }
 
-  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, complete, ride, fail, abandon, saveOnLeave, objective, wins, won, glory };
+  return { arrive, toCamp, setTable, openMap, closeMap, launch, prepare, crown, captainStanding, storesLeft, complete, ride, fail, abandon, saveOnLeave, objective, wins, won, glory };
 }

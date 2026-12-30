@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A third war mission, **Raid the Supply Camp**. After the hunt and the hold, ride in and burn three supply piles before the Ash Clock runs out. The guards are optional. The piles show as gold squares on your map, and a win pays 150 glory or more (#232).
+
 ## [1.25.0] - 2026-12-30
 
 ### Added

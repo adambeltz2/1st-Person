@@ -136,6 +136,7 @@ export function createFloors({
     refreshWorldHitMeshes();
     rebuildRayTargets();
     layout.updateFlow(layout.entry.x, layout.entry.z);
+    for (const pile of layout.stores || []) spawnEnemy('stores', pile.x, pile.z);
     if (layout.chest) spawnChest(layout.chest);
     const echo = state.war || state.practice ? null : echoes.place(layout);
     player.pos.set(layout.entry.x, 0, layout.entry.z);
@@ -540,6 +541,14 @@ export function createFloors({
     // A hunt ends with its captain, whoever else is left.
     if (state.war?.mission === 'hunt') {
       if (war.captainStanding()) return;
+      state.floorSpawns = [];
+      clearBossLeftovers();
+      endFloor();
+      return;
+    }
+    // A raid ends when its last supply pile burns.
+    if (state.war?.mission === 'raid') {
+      if (war.storesLeft() > 0) return;
       state.floorSpawns = [];
       clearBossLeftovers();
       endFloor();

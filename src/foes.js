@@ -76,6 +76,13 @@ export function createFoes({
 
   function updateEnemyDeath(e, dt) {
     e.deathT += dt;
+    // A burned supply pile slumps and keeps burning where it stood.
+    if (e.info.prop) {
+      const slump = clamp(e.deathT / 0.6, 0, 1);
+      e.group.scale.y = e.baseScale * (1 - 0.55 * slump);
+      if (Math.random() < dt * 14) sparks.burst(new THREE.Vector3(e.x + randRange(-0.8, 0.8), 0.6, e.z + randRange(-0.8, 0.8)), '#ff8a24', 3, { speedMin: 0.4, speedMax: 1.6, lifeMin: 0.3, lifeMax: 0.8, gravity: 2 });
+      return;
+    }
     const k = clamp(e.deathT / 0.5, 0, 1);
     e.group.rotation.x = -(k * k) * 1.35;
     if (e.deathT > 0.62) {
@@ -121,6 +128,10 @@ export function createFoes({
       e.losTimer -= dt;
       tickStatuses(e, dt);
       if (e.dead) continue;
+      if (e.info.prop) {
+        e.group.position.set(e.x, 0, e.z);
+        continue;
+      }
       if (e.dummy) {
         e.staggerT = Math.max(0, e.staggerT - dt * 2);
         e.group.rotation.y = Math.atan2(player.pos.x - e.x, player.pos.z - e.z);

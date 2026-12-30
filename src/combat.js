@@ -18,7 +18,7 @@ export function createCombat({
 
   // Knock the fight out of an enemy. Big ones shrug off more of it.
   function staggerEnemy(e, nx, nz) {
-    if (e.info.boss || e.dummy) return;
+    if (e.info.boss || e.info.prop || e.dummy) return;
     const heavy = e.kind === 'husk';
     e.staggerT = 1;
     if (!heavy) { e.attacking = false; e.attack = null; e.burstLeft = 0; }
