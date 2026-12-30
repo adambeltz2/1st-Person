@@ -4,11 +4,12 @@ const MINUS = '\u2212';
 
 // A small gain or loss beside a stat, e.g. "+7" or "−0.15s". Empty when the stat is equal.
 export function diffText(diff, format = (n) => `${n}`) {
+  const fmt = typeof format === 'function' ? format : (n) => `${n}`;
   if (!Number.isFinite(diff)) return diff > 0 ? '+∞' : `${MINUS}∞`;
   const abs = Math.abs(diff);
   if (abs < 0.0001) return '';
   const rounded = Math.round(abs * 100) / 100;
-  return `${diff > 0 ? '+' : MINUS}${format(rounded)}`;
+  return `${diff > 0 ? '+' : MINUS}${fmt(rounded)}`;
 }
 
 function diffMarkup(diff, format) {

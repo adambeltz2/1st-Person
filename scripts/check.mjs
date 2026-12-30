@@ -406,7 +406,7 @@ check('a swap can start one set and break another', swapChange.starts.join() ===
 check('a plain piece breaks a set and starts none', dropChange.starts.length === 0 && dropChange.breaks.join() === 'choir');
 check('a worn piece and a gun change no set', sameChange.starts.length === 0 && sameChange.breaks.length === 0 && setChange(wornForSets, { kind: 'weapon', id: 1 }).starts.length === 0);
 check('a piece can start a set for an empty slot', setChange({ sigil: { kind: 'gear', slot: 'sigil', set: 'gale' } }, { kind: 'gear', slot: 'boots', set: 'gale' }).starts.join() === 'gale');
-check('stat changes use a plus or a minus sign', diffText(7) === '+7' && diffText(-2) === '−2' && diffText(0.123) === '+0.12' && diffText(-0.15, (n) => `${n}s`) === '−0.15s' && diffText(12, (n) => `${n}%`) === '+12%' && diffText(0) === '' && diffText(Infinity) === '+∞' && diffText(-Infinity) === '−∞');
+check('stat changes use a plus or a minus sign', diffText(7) === '+7' && diffText(-2) === '−2' && diffText(0.123) === '+0.12' && diffText(-0.15, (n) => `${n}s`) === '−0.15s' && diffText(12, (n) => `${n}%`) === '+12%' && diffText(0) === '' && diffText(Infinity) === '+∞' && diffText(-Infinity) === '−∞' && diffText(5, null) === '+5');
 for (let i = 0; i < 60; i++) {
   const g = generateGear({ level: 4, rarity: i % 2 ? 'rare' : 'common' });
   check('only better gear has a set', g.rarity === 'common' ? g.set === null : !!GEAR_SETS[g.set], `${g.rarity} ${g.set}`);
