@@ -6,7 +6,7 @@ import { generateWeapon, generateGear } from './loot.js';
 import { ashClockLimit } from './dungeon.js';
 import { boxMesh, toonMaterial } from './render.js';
 import { warMapCanvas } from './warmap.js';
-import { gloryFor, rankFor, rankLine, MISSION_GLORY } from './glory.js';
+import { gloryFor, rankFor, rankLine, rankReward, MISSION_GLORY } from './glory.js';
 
 const KEY = 'dust-and-bone-war-v1';
 const VERSION = 1;
@@ -47,7 +47,7 @@ export function mothersFlats(layout) {
 export function createWar({
   els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage,
   loadout, applyLoadout, enterPrep, beginFloor, clearFloorEntities, equipWeapon, refreshGearMods,
-  updateHud, releaseControls, requestLock, clearKeys, ensurePadFocus, audio, showBanner, endScreenReady,
+  updateHud, releaseControls, requestLock, clearKeys, ensurePadFocus, audio, showBanner, endScreenReady, champion,
 }) {
   let launched = null; // what the war party carried when it rode out
   let killsAtLaunch = 0;
@@ -229,16 +229,25 @@ export function createWar({
 
   const captainStanding = () => state.floorSpawns.some((s) => s.captain) || enemies.some((e) => e.captain && !e.dead);
 
-  // The mission is won: bank the glory. The gate now leads back to camp.
+  // The mission is won: bank the glory. A new rank pays its credit reward once, and
+  // the paid ranks are kept in the champion profile (see src/glory.js). The gate now
+  // leads back to camp.
   function complete(grade) {
     const tally = { ...won() };
     tally[state.war.mission] = (tally[state.war.mission] || 0) + 1;
     const earned = gloryFor(state.war.mission, state.run.kills - killsAtLaunch, grade);
     const before = glory(), total = before + earned;
+    const paid = champion.rankRewards();
+    const reward = rankReward(paid, total);
+    if (reward.credits > 0) {
+      state.credits += reward.credits;
+      updateHud();
+    }
+    if (reward.paid !== paid) champion.setRankRewards(reward.paid);
     state.war.cleared = true;
     save({ won: tally, glory: total });
     const rank = rankFor(total).name;
-    return { earned, total, rank, rankedUp: rank !== rankFor(before).name };
+    return { earned, total, rank, rankedUp: rank !== rankFor(before).name, reward: reward.credits };
   }
 
   // The gate at the end of a won mission.

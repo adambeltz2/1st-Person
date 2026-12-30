@@ -18,6 +18,17 @@ export function createChampion({ els, readStorage, writeStorage, removeStorage, 
     const saved = readStorage(KEY, null);
     return saved && saved.since ? saved : null;
   };
+  // How many rank-up credit rewards were already paid (see RANKS in src/glory.js).
+  const rankRewards = () => Math.max(0, Math.floor(profile()?.rankRewards || 0));
+
+  // Remember a paid rank in the profile so the cloud save carries it to other devices.
+  // A champion from before profiles existed gets one so the count is still kept.
+  function setRankRewards(count) {
+    const saved = profile() || { since: new Date().toISOString(), gun: null, seed: '', kills: 0 };
+    if ((saved.rankRewards || 0) === count) return;
+    writeStorage(KEY, { ...saved, rankRewards: count });
+    if (onChange) onChange();
+  }
   // Clearing depth 10 before this update counts too.
   const isChampion = () => !!profile() || record.bestWave >= 10;
 
@@ -38,7 +49,7 @@ export function createChampion({ els, readStorage, writeStorage, removeStorage, 
   // in the middle of the story loses nothing.
   function begin(details) {
     if (!profile()) {
-      writeStorage(KEY, { since: new Date().toISOString(), ...details });
+      writeStorage(KEY, { since: new Date().toISOString(), ...details, rankRewards: 0 });
       if (onChange) onChange();
     }
     page = 0;
@@ -66,5 +77,5 @@ export function createChampion({ els, readStorage, writeStorage, removeStorage, 
 
   const note = () => (isChampion() ? '♛ CHAMPION OF THE PIT · MARSHAL VEY IS WAITING' : '');
 
-  return { begin, next, finish, note, isChampion, profile, adopt, telling: () => page >= 0 };
+  return { begin, next, finish, note, isChampion, profile, adopt, rankRewards, setRankRewards, telling: () => page >= 0 };
 }

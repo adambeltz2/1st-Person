@@ -2367,7 +2367,7 @@ const war = createWar({
   loadout: resume.loadout, applyLoadout: resume.applyLoadout, enterPrep: (...args) => enterPrep(...args), beginFloor: (...args) => beginFloor(...args), clearFloorEntities: (...args) => clearFloorEntities(...args), equipWeapon: (...args) => equipWeapon(...args), refreshGearMods,
   updateHud: () => { updateVitalsHud(); updateCreditsHud(); updateKillsHud(); updateHudWeapons(); },
   releaseControls, requestLock: (...args) => requestLock(...args), clearKeys: (...args) => clearKeys(...args), ensurePadFocus: (...args) => ensurePadFocus(...args),
-  audio, showBanner, endScreenReady,
+  audio, showBanner, endScreenReady, champion,
 });
 
 const codex = createCodex({

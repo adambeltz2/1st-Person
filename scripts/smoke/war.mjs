@@ -148,11 +148,28 @@ export default async function war({ page, until, key, check, gameSeconds, reload
     return e.preacher.hp === 0 && before - e.hp >= 100;
   }));
   await draw();
+  const beforeMother = await page(() => ({ credits: window.__game.state.credits, glory: window.__game.war.glory(), paid: JSON.parse(localStorage.getItem('dust-and-bone-champion-v1') || '{}').rankRewards || 0 }));
   await page(() => window.__game.applyDamage(window.__rig, 1e6, { weak: true }));
   await gameSeconds(0.3);
   check('killing her completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
   const spoils = await page(() => ({ glory: window.__game.war.glory(), ram: window.__game.pickups.some((p) => p.weapon?.name === 'Mother’s Ram'), saved: JSON.parse(localStorage.getItem('dust-and-bone-war-v1')).glory }));
   check('she drops her relic, and three wins have banked glory', spoils.ram && spoils.glory >= 600 && spoils.saved === spoils.glory, JSON.stringify(spoils));
+  const rank = await page((b) => {
+    const g = window.__game;
+    const glory = g.war.glory();
+    const tiers = [[300, 100], [800, 250], [1600, 500], [3000, 1000]];
+    const crossed = tiers.filter(([at]) => b.glory < at && glory >= at);
+    const reward = crossed.reduce((n, [, c]) => n + c, 0);
+    const profile = JSON.parse(localStorage.getItem('dust-and-bone-champion-v1') || 'null') || {};
+    const banner = document.querySelector('#wave-banner').textContent;
+    return {
+      glory, crossed: crossed.length, reward, creditsUp: g.state.credits - b.credits,
+      paid: profile.rankRewards || 0, paidBefore: b.paid, expectedPaid: tiers.filter(([at]) => glory >= at).length,
+      bannerUp: banner.includes('YOU ARE NOW'), bannerRank: banner.includes('YOU ARE NOW') || banner.includes('THE IRON MOTHER FALLS'),
+      gate: document.querySelector('#gate-sub').textContent,
+    };
+  }, beforeMother);
+  check('a rank-up pays its credits once and saves the paid ranks in the champion profile', rank.paid === rank.expectedPaid && rank.paid === rank.paidBefore + rank.crossed && (rank.reward > 0 ? rank.creditsUp >= rank.reward && rank.bannerUp && rank.gate.includes(`+${rank.reward} credits`) : rank.creditsUp >= 0 && rank.bannerRank), JSON.stringify(rank));
   // The Ram shoves an ordinary enemy away.
   check('the relic shoves what it hits', await page(() => {
     const g = window.__game, p = g.player.pos;

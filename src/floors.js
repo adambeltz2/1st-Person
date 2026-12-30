@@ -482,9 +482,15 @@ export function createFloors({
     if (state.war) {
       const spoils = war.complete(res?.grade);
       saveRecord();
-      setGateNote(true, 'MISSION COMPLETE', `+${spoils.earned} glory. Take the loot, then walk into the gold gate to ride back to camp.`);
       const slain = state.war.mission === 'mother';
-      showBanner(slain ? 'THE IRON MOTHER FALLS' : 'MISSION COMPLETE', 'THE GATE LEADS TO CAMP', spoils.rankedUp ? `You are now ${spoils.rank}.` : slain ? 'The salt flats are yours.' : 'Vey will want to hear of this.', 2600, false);
+      const paid = spoils.reward > 0 ? ` +${spoils.reward} credits.` : '';
+      setGateNote(true, 'MISSION COMPLETE', `+${spoils.earned} glory.${spoils.rankedUp ? ` New rank: ${spoils.rank}.${paid}` : ''} Take the loot, then walk into the gold gate to ride back to camp.`);
+      showBanner(
+        slain ? 'THE IRON MOTHER FALLS' : spoils.rankedUp ? 'RANK UP' : 'MISSION COMPLETE',
+        spoils.rankedUp ? `YOU ARE NOW ${spoils.rank}` : 'THE GATE LEADS TO CAMP',
+        spoils.rankedUp ? `${spoils.reward > 0 ? `+${spoils.reward} credits. ` : ''}Walk into the gold gate to ride back to camp.` : slain ? 'The salt flats are yours.' : 'Vey will want to hear of this.',
+        spoils.rankedUp ? 3200 : 2600, spoils.rankedUp,
+      );
       return;
     }
     record.bestWave = Math.max(record.bestWave, cleared);
