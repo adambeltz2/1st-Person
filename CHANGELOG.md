@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-30
+
 ### Added
 
 - Run History now has a SAVE CARD button under each run. It downloads a picture card of that run with its depth, time, kills and best gun. The card holds nothing about the player and is never uploaded (#302).
