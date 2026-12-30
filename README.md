@@ -54,7 +54,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Keyboard menus.** Every menu, the war map and the Field Codex work with the keyboard alone: Tab and Shift+Tab move focus, Enter or Space press the focused control, arrow keys move a slider, and Esc or Backspace go back or close.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Floor bounties.** Each floor in a normal, Daily Pit or Weekly Challenge run has one optional bounty picked from the floor seed: kill 3 enemies, kill an enemy with melee, open the cursed chest, clear without healing, take no damage for 20 seconds after the clock starts, or clear with half the Ash Clock left. A small HUD line shows it and its reward: credits or a few seconds carried to the next floor. Floors that cannot offer a bounty skip it, and the same seed gives everyone the same bounty. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
-- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Sigil cards, bench rows and loot prompts name the sigil's active power and its cooldown. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect. A sigil power plays a sound when it fires and a short chime when its cooldown ends; both follow the effects volume and mute, and both have sound captions.
+- **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. Sigil cards, bench rows and loot prompts name the sigil's active power and its cooldown. Worn boots also give **Spur Dash**: press `F` or D-pad up to dash 4.5 metres in 0.2 seconds along your movement, or along your view when standing still. It stops at walls and has a 10 second cooldown; the HUD shows SPUR DASH and its cooldown. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect. A sigil power plays a sound when it fires and a short chime when its cooldown ends; both follow the effects volume and mute, and both have sound captions.
 - **Share a run.** Copy a short text summary or a seed link from any end screen, or save a picture card of one run from Run History. COPY REPORT in Run History lists each run and adds totals per depth: floor clears, clear time, average time, grades and runs ended there.
 - **Seven enemies.** Flayed Runners, Scrap Deacons, Reliquaries, Fuse Pilgrims, Choir Cantors that slow you, and two champions.
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
@@ -64,7 +64,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit or the Weekly Challenge. The Weekly Challenge gives everyone one seed and one twist for each UTC week (Monday to Sunday), and keeps your best depth for that week on this device.
 - **Install and play offline.** The live site is a web app: install it from your browser's address bar or menu, and it plays offline after the first load. The built game, fonts and Firebase files are cached under a versioned cache, and a new release replaces the old one. Cloud sign-in and sync need a connection and fail quietly offline; local records and settings still save.
 - **Move your progress.** EXPORT SAVE and IMPORT SAVE on the title screen turn your records and settings into one short text code. Copy or download it, then paste it on another browser and press Import code. Records keep the best of both copies. Your Daily Pit best and streak and your Weekly Challenge best are not in the code.
-- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large), a fullscreen button, and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can change the buttons for jump, reload, take loot, melee, the bomb, sights, the Field Arsenal and pause, and reset them to defaults. The pause screen and Field Manual show your buttons. Controller players can also set the stick deadzone, right-stick aim speed and vibration on the same screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on the low-quality preset. It never turns it on without a click, and Not now is saved. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
+- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large), a fullscreen button, and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can change the buttons for jump, reload, take loot, melee, the bomb, the sigil power, the boot dash, sights, the Field Arsenal and pause, and reset them to defaults. The pause screen and Field Manual show your buttons. Controller players can also set the stick deadzone, right-stick aim speed and vibration on the same screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on the low-quality preset. It never turns it on without a click, and Not now is saved. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
 
 ### Controls
 
@@ -81,6 +81,7 @@ These are the default keyboard keys. Change them on the pause screen; the HUD hi
 | `E` | Swap a gun or gear, open the bench or market |
 | `V` | Melee strike |
 | `G` | Throw a bomb |
+| `F` | Spur dash (worn boots) |
 | `SHIFT` | Sprint |
 | `SPACE` | Jump |
 | `TAB` | Field arsenal (loadout) |
@@ -91,7 +92,7 @@ These are the default keyboard keys. Change them on the pause screen; the HUD hi
 
 Plug in a standard-mapping controller (Xbox, PlayStation, 8BitDo or similar) and press any button. The game switches to the controller and works in every menu. Move the mouse or press a key to switch back.
 
-These are the default controller buttons. Change jump, reload, take loot, melee, the bomb, sights, the Field Arsenal and pause on the pause screen. Reset them to defaults there too. The pause screen and Field Manual show your buttons. `A` and `B` stay as pick and go back in menus. The sticks, triggers, D-pad and `Y` stay fixed.
+These are the default controller buttons. Change jump, reload, take loot, melee, the bomb, the sigil power, the boot dash, sights, the Field Arsenal and pause on the pause screen. Reset them to defaults there too. The pause screen and Field Manual show your buttons. `A` and `B` stay as pick and go back in menus. The sticks, triggers and `Y` stay fixed; D-pad left and right stay as gun swap.
 
 | Input | Action |
 | --- | --- |
@@ -106,6 +107,7 @@ These are the default controller buttons. Change jump, reload, take loot, melee,
 | `Y` | Next gun |
 | `LB` | Melee strike (change on pause) |
 | `RB` | Throw a bomb (change on pause) |
+| D-pad up | Spur dash (change on pause) |
 | D-pad left | Previous gun |
 | D-pad right | Next gun |
 | `VIEW` (Back) | Field arsenal (change on pause) |

@@ -2,6 +2,7 @@
 import { CLOCK_CARRY_CAP, clockGrade, clockCarry } from './dungeon.js';
 import { generateGear } from './loot.js';
 import { resetRelicState } from './relic.js';
+import { resetDashState } from './dash.js';
 import { clamp } from './render.js';
 
 export function createClock({
@@ -26,6 +27,7 @@ export function createClock({
   // Build the timer for a fresh floor: floor limit + carried time + sigil seconds.
   function startFloorClock(layout) {
     resetRelicState(player.relic);
+    resetDashState(player.dash);
     const base = layout && layout.clockLimit ? layout.clockLimit : 0;
     const carryNext = state.clock ? (state.clock.carryNext || 0) : 0;
     const carry = Math.min(CLOCK_CARRY_CAP, carryNext);

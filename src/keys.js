@@ -11,6 +11,7 @@ export const BINDABLE_ACTIONS = [
   { id: 'melee', label: 'Melee strike' },
   { id: 'bomb', label: 'Throw a bomb' },
   { id: 'relic', label: 'Use sigil power' },
+  { id: 'dash', label: 'Use boot dash' },
   { id: 'arsenal', label: 'Field Arsenal' },
   { id: 'mute', label: 'Mute sound' },
   { id: 'pause', label: 'Pause' },
@@ -19,7 +20,7 @@ export const BINDABLE_ACTIONS = [
 export const DEFAULT_BINDINGS = Object.freeze({
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
   sprint: 'ShiftLeft', jump: 'Space', reload: 'KeyR', interact: 'KeyE',
-  melee: 'KeyV', bomb: 'KeyG', relic: 'KeyQ', arsenal: 'Tab', mute: 'KeyM', pause: 'KeyP',
+  melee: 'KeyV', bomb: 'KeyG', relic: 'KeyQ', dash: 'KeyF', arsenal: 'Tab', mute: 'KeyM', pause: 'KeyP',
 });
 
 const BINDABLE_CODE = /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space|Tab|Enter|Backspace|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Backquote|IntlBackslash|Numpad[0-9]|Numpad(Add|Subtract|Multiply|Divide|Decimal|Enter))$/;
