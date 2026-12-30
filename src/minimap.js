@@ -1,5 +1,6 @@
 // The corner map: explored rooms, the gate, seen loot and stations, practice targets, awake enemies and you.
 import { RULES } from './rules.js';
+import { colorblindOn, mapColors, RARITY_SHAPES } from './palette.js';
 import { GRID, ORIGIN, CELL } from './dungeon.js';
 import { RARITIES } from './loot.js';
 
@@ -70,7 +71,7 @@ export function createMinimap({
     ctx.translate(px, pz);
     ctx.rotate(Math.PI / 4);
     const ps = state.gateOpen ? 3.2 + Math.sin(state.time * 6) * 0.8 : 2.6;
-    ctx.fillStyle = state.gateOpen ? '#ffc24a' : '#82443a';
+    ctx.fillStyle = state.gateOpen ? mapColors().gateOpen : mapColors().gateShut;
     ctx.fillRect(-ps, -ps, ps * 2, ps * 2);
     ctx.strokeStyle = '#120b10';
     ctx.lineWidth = 1.2;
@@ -140,7 +141,17 @@ export function createMinimap({
       } else if (p.kind === 'weapon' || p.kind === 'gear') {
         const item = p.kind === 'weapon' ? p.weapon : p.gear;
         const color = (RARITIES[item.rarity] || RARITIES.common).color;
-        mark(p.x, p.z, color, 'diamond');
+        if (colorblindOn()) {
+          // The rarity's own shape, outlined so it reads on any ground.
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = '#120b10';
+          ctx.strokeText(RARITY_SHAPES[item.rarity] || '●', mx(p.x), mz(p.z));
+          ctx.fillStyle = color;
+          ctx.fillText(RARITY_SHAPES[item.rarity] || '●', mx(p.x), mz(p.z));
+        } else mark(p.x, p.z, color, 'diamond');
       }
     }
 
@@ -163,7 +174,7 @@ export function createMinimap({
     // Awake enemies.
     for (const e of dark ? [] : enemies) {
       if (e.dead || e.dummy || e.info.prop) continue;
-      ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
+      ctx.fillStyle = e.info.boss ? mapColors().champion : mapColors().foe;
       ctx.beginPath();
       ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);
       ctx.fill();

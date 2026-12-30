@@ -20,6 +20,7 @@ import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { RULES, twistFor } from './rules.js';
 import { createCaptions } from './captions.js';
+import { applyPalette } from './palette.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
@@ -1349,7 +1350,19 @@ function registerSettingControls() {
       syncSettingsUI(false);
     });
   }
-  access = { captions: false, ...readStorage(ACCESS_KEY, null) };
+  access = { captions: false, colorblind: false, ...readStorage(ACCESS_KEY, null) };
+  applyPalette(access.colorblind);
+  const colorButton = document.getElementById('set-colorblind');
+  const showColorSetting = () => { colorButton.textContent = access.colorblind ? 'ON' : 'OFF'; };
+  showColorSetting();
+  colorButton.addEventListener('click', () => {
+    access.colorblind = !access.colorblind;
+    applyPalette(access.colorblind);
+    writeStorage(ACCESS_KEY, access);
+    showColorSetting();
+    updateHudWeapons();
+    audio.ui();
+  });
   const captionButton = document.getElementById('set-captions');
   const showCaptionSetting = () => { captionButton.textContent = access.captions ? 'ON' : 'OFF'; };
   showCaptionSetting();

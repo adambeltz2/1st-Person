@@ -1,6 +1,7 @@
 // Loot on the floor, walking over it, and the Ash Market stall.
 import * as THREE from 'three';
 import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf } from './loot.js';
+import { colorblindOn, RARITY_SHAPES } from './palette.js';
 import { buildWeaponModel } from './viewmodel.js';
 import { mergeStatic } from './merge.js';
 import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
@@ -49,6 +50,30 @@ export function createPickups({
 
   const BEAM_HEIGHTS = { common: 4.2, uncommon: 5.0, rare: 6.2, epic: 7.6, legendary: 11.5 };
 
+  // With colorblind colours on, the rarity's shape floats over its beam.
+  const shapeTextures = {};
+  function addShape(group, rarity) {
+    if (!colorblindOn()) return;
+    if (!shapeTextures[rarity]) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = '48px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#120b10';
+      ctx.fillStyle = '#fff';
+      ctx.strokeText(RARITY_SHAPES[rarity], 32, 34);
+      ctx.fillText(RARITY_SHAPES[rarity], 32, 34);
+      shapeTextures[rarity] = new THREE.CanvasTexture(canvas);
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: shapeTextures[rarity], color: 0x9a9a9a, depthWrite: false, fog: false }));
+    sprite.position.y = 1.9;
+    sprite.scale.setScalar(0.8);
+    group.add(sprite);
+  }
+
   function spawnWeaponPickup(w, x, z, opts = {}) {
     const { arc = true, silent = false } = opts;
     const rc = rarityOf(w);
@@ -90,6 +115,7 @@ export function createPickups({
     glowSpr.scale.setScalar(isLeg ? 4.6 : 2.6);
     group.add(glowSpr);
 
+    addShape(group, w.rarity);
     group.position.set(x, arc ? 0.8 : 0, z);
     scene.add(group);
     const p = {
@@ -167,6 +193,7 @@ export function createPickups({
     group.add(glowSpr);
 
     group.position.set(x, arc ? 0.8 : 0, z);
+    addShape(group, g.rarity);
     scene.add(group);
     const p = {
       id: newPickupId(), kind: 'gear', manual: !!opts.manual, gear: g, weapon: null, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
