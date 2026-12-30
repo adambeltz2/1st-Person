@@ -172,7 +172,8 @@ export function createFloors({
       showBanner(`DEPTH ${n}`, FLOOR_TITLES[n - 1] || 'DEEPER STILL', n === 1 ? 'Gear up. Beat the Ash Clock. Go down.' : 'New ground. Same hunger.', 2500, false);
     }
     const rule = RULES[layout.rule];
-    if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · ${state.seed.kind === 'daily' ? 'DAILY TWIST' : 'FLOOR RULE'}`, rule.name, rule.text, 4000, true);
+    const twistName = state.seed.kind === 'weekly' ? 'WEEKLY TWIST' : state.seed.kind === 'daily' ? 'DAILY TWIST' : 'FLOOR RULE';
+    if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · ${twistName}`, rule.name, rule.text, 4000, true);
     // Arm the Ash Clock and fire floor-start gear effects.
     startFloorClock(layout);
     if (player.gearMods.effects.warden) player.shield = player.maxShield;

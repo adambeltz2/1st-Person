@@ -83,6 +83,22 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
   check('the music changes when the Ash Clock is nearly out', true);
   await page(() => window.__game.resetRun());
 
+  // The Weekly Challenge: one seed and twist for the week, best kept on the device.
+  await page(() => window.__game.quitToTitle());
+  const weeklyTitle = await page(() => document.querySelector('#weekly-best').textContent);
+  await page(() => document.querySelector('#btn-weekly').click());
+  await until(() => window.__game.state.mode === 'playing', 'a Weekly Challenge run');
+  const weekly = await page(() => ({ kind: window.__game.state.seed.kind, week: window.__game.state.seed.week, rule: window.__game.state.layout.rule }));
+  check('the Weekly Challenge shows its twist on the title and applies it from depth 1', weeklyTitle.startsWith('WEEKLY TWIST: ') && weeklyTitle.includes('NOT PLAYED THIS WEEK') && weekly.kind === 'weekly' && typeof weekly.week === 'string' && !!weekly.rule, JSON.stringify({ weeklyTitle, weekly }));
+  const weeklyBest = await page(() => {
+    const g = window.__game;
+    g.state.wave = 2; g.state.run.kills = 4; g.quitToTitle();
+    return { best: JSON.parse(localStorage.getItem('dust-and-bone-weekly-v1') || 'null'), title: document.querySelector('#weekly-best').textContent };
+  });
+  check('the Weekly Challenge keeps the best result on the device', weeklyBest.best && weeklyBest.best.week === weekly.week && weeklyBest.best.depth === 2 && weeklyBest.best.kills === 4 && weeklyBest.title.includes('BEST: DEPTH 2'), JSON.stringify(weeklyBest));
+  await page(() => document.querySelector('#btn-start').click());
+  await until(() => window.__game.state.mode === 'playing', 'a normal run after the weekly');
+
   // Captions are off until asked for, then name a warning sound.
   const caption = await page(() => {
     const g = window.__game;

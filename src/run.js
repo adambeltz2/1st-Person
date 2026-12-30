@@ -27,6 +27,19 @@ export function dailySeed(now = new Date()) {
   return { ...parseSeed(`DAILY ${date}`), date };
 }
 
+// The Weekly Challenge: one seed for everyone in the same UTC week (Monday to Sunday).
+export function weekKey(now = new Date()) {
+  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = date.getUTCDay() || 7; // Monday = 1 ... Sunday = 7
+  date.setUTCDate(date.getUTCDate() - (day - 1));
+  return date.toISOString().slice(0, 10);
+}
+
+export function weeklySeed(now = new Date()) {
+  const week = weekKey(now);
+  return { ...parseSeed(`WEEKLY ${week}`), week };
+}
+
 export function floorSeed(runSeed, depth) {
   return hash(`${runSeed >>> 0}:${depth}`);
 }
@@ -56,6 +69,13 @@ export function readSeedLink(search = '') {
 // Best result for one day's Daily Pit: deeper wins, then more kills.
 export function betterDaily(best, result) {
   if (!best || best.date !== result.date) return result;
+  if (result.depth !== best.depth) return result.depth > best.depth ? result : best;
+  return result.kills > best.kills ? result : best;
+}
+
+// Best result for one Weekly Challenge week: deeper wins, then more kills.
+export function betterWeekly(best, result) {
+  if (!best || best.week !== result.week) return result;
   if (result.depth !== best.depth) return result.depth > best.depth ? result : best;
   return result.kills > best.kills ? result : best;
 }
@@ -105,11 +125,11 @@ export function streakText(count) {
 }
 
 // Plain text a player can paste anywhere. It holds nothing about the player.
-export function runSummary({ outcome, depth, kills, seed, dailyDate, twist, gun, seconds, grades }) {
+export function runSummary({ outcome, depth, kills, seed, dailyDate, weeklyWeek, twist, gun, seconds, grades }) {
   const g = grades || {};
   const time = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
   return [
-    `DUST & BONE${dailyDate ? ` · Daily Pit ${dailyDate}` : ''}${twist ? ` · ${twist}` : ''}`,
+    `DUST & BONE${dailyDate ? ` · Daily Pit ${dailyDate}` : ''}${weeklyWeek ? ` · Weekly Challenge ${weeklyWeek}` : ''}${twist ? ` · ${twist}` : ''}`,
     `${outcome} at depth ${depth} · ${kills} kills · ${time}`,
     `Swift ${g.swift || 0} / Steady ${g.steady || 0} / Scraped ${g.scraped || 0}`,
     `Best gun: ${gun || 'none'}`,

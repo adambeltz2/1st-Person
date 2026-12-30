@@ -1,7 +1,7 @@
 // The death and victory screens, run stats and the copyable summary.
 import { RARITIES } from './loot.js';
 import { runSummary, seedLinkText } from './run.js';
-import { RULES, twistFor } from './rules.js';
+import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 
 export function createEndings({
   player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, failMission, champion,
@@ -42,17 +42,20 @@ export function createEndings({
       ['SEED', escapeHTML(state.seed.label), 'seed'],
     ];
     container.innerHTML = cells.map(([label, val, cls]) => `<div class="es-cell ${cls}"><span>${label}</span><b>${val}</b></div>`).join('');
+    const daily = state.seed.kind === 'daily';
+    const weekly = state.seed.kind === 'weekly';
     state.summary = runSummary({
       outcome: state.mode === 'victory' ? 'Won' : state.mode === 'sealed' ? 'Sealed in' : 'Fell',
       depth: state.wave, kills: state.run.kills, seed: state.seed.label,
-      dailyDate: state.seed.kind === 'daily' ? state.seed.date : null,
-      twist: state.seed.kind === 'daily' ? RULES[twistFor(state.seed.date)].name : null,
+      dailyDate: daily ? state.seed.date : null,
+      weeklyWeek: weekly ? state.seed.week : null,
+      twist: daily ? RULES[twistFor(state.seed.date)].name : weekly ? RULES[weeklyTwistFor(state.seed.week)].name : null,
       gun: best ? best.name : null, seconds: elapsed / 1000, grades: state.run.grades,
     });
     for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';
     for (const button of document.querySelectorAll('.btn-seed-link')) button.textContent = 'COPY SEED LINK';
-    // The Daily Pit uses its own seed, so there is nothing to replay.
-    for (const button of document.querySelectorAll('.btn-replay-seed')) button.classList.toggle('hidden', state.seed.kind === 'daily');
+    // The Daily Pit and Weekly Challenge use their own seed, so there is nothing to replay.
+    for (const button of document.querySelectorAll('.btn-replay-seed')) button.classList.toggle('hidden', daily || weekly);
   }
 
   function copySummary(button) {

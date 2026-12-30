@@ -19,6 +19,7 @@ export function normalizeRun(r) {
     id: count(r.id, Number.MAX_SAFE_INTEGER),
     seed: String(r.seed ?? '').slice(0, 40),
     daily: !!r.daily,
+    weekly: !!r.weekly,
     outcome: r.outcome,
     won: !!r.won || r.outcome === 'won',
     depth: count(r.depth, 9999),
@@ -68,7 +69,7 @@ export function runHTML(entry) {
   if (!r) return '';
   const floors = r.floors.map((f) => `<li class="floor-${f.g}" title="${f.g.toUpperCase()}">${f.d} · ${runTime(f.s)}</li>`).join('');
   return `<article class="codex-page history-run${r.won ? ' unlocked' : ''}" data-run="${r.id}">`
-    + `<div class="codex-kicker">${r.daily ? 'DAILY PIT · ' : ''}SEED ${esc(r.seed)}</div>`
+    + `<div class="codex-kicker">${r.weekly ? 'WEEKLY CHALLENGE · ' : r.daily ? 'DAILY PIT · ' : ''}SEED ${esc(r.seed)}</div>`
     + `<h3>${r.won ? '♛ ' : ''}${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}</h3>`
     + `<p>${r.kills} kills · ${runTime(r.seconds)} · ${r.gun ? esc(r.gun) : 'no gun'}</p>`
     + (floors ? `<ul class="history-floors" aria-label="Floor clear times">${floors}</ul>` : '')
@@ -81,7 +82,7 @@ export function runHTML(entry) {
 export function historyReport(list, version) {
   const runs = normalizeHistory(list);
   return [`DUST & BONE v${version} · run report · ${runs.length} run${runs.length === 1 ? '' : 's'}`, ...runs.map((r) => [
-    `${r.daily ? 'Daily · ' : ''}seed ${r.seed} · ${OUTCOMES[r.outcome].toLowerCase()} at depth ${r.depth}${r.won ? ' · champion' : ''} · ${r.kills} kills · ${runTime(r.seconds)} · ${r.gun || 'no gun'}`,
+    `${r.weekly ? 'Weekly · ' : r.daily ? 'Daily · ' : ''}seed ${r.seed} · ${OUTCOMES[r.outcome].toLowerCase()} at depth ${r.depth}${r.won ? ' · champion' : ''} · ${r.kills} kills · ${runTime(r.seconds)} · ${r.gun || 'no gun'}`,
     `  grades swift ${r.grades.swift} / steady ${r.grades.steady} / scraped ${r.grades.scraped}`,
     ...(r.floors.length ? [`  floors ${r.floors.map((f) => `${f.d}:${runTime(f.s)} ${f.g}`).join(', ')}`] : []),
   ].join('\n'))].join('\n');
@@ -94,7 +95,7 @@ export function runCard(entry) {
   return {
     id: r.id,
     filename: `dust-and-bone-run-${r.id}.png`,
-    kicker: `${r.daily ? 'DAILY PIT · ' : ''}SEED ${r.seed}`,
+    kicker: `${r.weekly ? 'WEEKLY CHALLENGE · ' : r.daily ? 'DAILY PIT · ' : ''}SEED ${r.seed}`,
     title: `${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}`,
     stats: [
       { label: 'DEPTH', value: String(r.depth) },
@@ -203,7 +204,7 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     if (outcome === 'quit' && state.wave <= 1 && !state.run.kills) return;
     state.run.id ||= Date.now();
     writeStorage(KEY, addRun(list(), {
-      id: state.run.id, seed: state.seed.label, daily: state.seed.kind === 'daily', outcome, won: state.victoryShown,
+      id: state.run.id, seed: state.seed.label, daily: state.seed.kind === 'daily', weekly: state.seed.kind === 'weekly', outcome, won: state.victoryShown,
       depth: state.wave, kills: state.run.kills, seconds: (performance.now() - state.run.startedAt) / 1000,
       grades: state.run.grades, gun: bestGun()?.name, floors: state.run.floors,
     }));
