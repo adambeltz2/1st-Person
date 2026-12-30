@@ -171,6 +171,27 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await sleep(50);
   const report = await page(() => ({ clip: window.__smokeClip, label: document.querySelector('#btn-history-copy').textContent }));
   check('Copy report copies the listed runs with floor times', report.label === 'REPORT COPIED' && report.clip.includes('fell at depth 1') && report.clip.includes('floors 1:0:42 swift'), JSON.stringify(report));
+  const card = await page(() => new Promise((resolve) => {
+    let name = '', type = '', size = 0;
+    const create = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => { type = blob.type; size = blob.size; return create.call(URL, blob); };
+    HTMLAnchorElement.prototype.click = function () { name = this.download; };
+    const button = document.querySelector('.history-card-btn');
+    button.click();
+    const started = Date.now();
+    const wait = () => {
+      if (name || Date.now() - started > 2000) {
+        HTMLAnchorElement.prototype.click = origClick;
+        URL.createObjectURL = create;
+        resolve({ name, type, size, label: button.textContent });
+        return;
+      }
+      setTimeout(wait, 30);
+    };
+    wait();
+  }));
+  check('Run History saves a run as a PNG card', card.name.startsWith('dust-and-bone-run-') && card.name.endsWith('.png') && card.type === 'image/png' && card.size > 1000 && card.label === 'CARD SAVED', JSON.stringify(card));
   const armed = await page(() => { const b = document.querySelector('#btn-history-clear'); b.click(); return { text: b.textContent, runs: window.__game.history.list().length }; });
   const cleared = await page(() => { document.querySelector('#btn-history-clear').click(); return window.__game.history.list().length; });
   check('clearing the history takes two presses', armed.runs === 1 && armed.text === 'PRESS AGAIN TO CLEAR' && cleared === 0, JSON.stringify({ armed, cleared }));

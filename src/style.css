@@ -3978,6 +3978,7 @@ textarea:focus-visible {
 .history-floors li { padding: 2px 6px; background: rgba(240, 225, 200, 0.08); border-bottom: 3px solid #8a7a6c; }
 .history-floors li.floor-swift { border-bottom-color: var(--gold); }
 .history-floors li.floor-steady { border-bottom-color: #e8dcc4; }
+.history-card-row { margin-top: 10px; }
 
 .caption { position: absolute; left: 50%; bottom: 33%; transform: translateX(-50%); max-width: 80%; padding: 6px 14px; background: rgba(8, 5, 8, 0.82); color: #fff; font-weight: 700; font-size: calc(15px * var(--text-scale, 1)); text-align: center; pointer-events: none; z-index: 6; }
 

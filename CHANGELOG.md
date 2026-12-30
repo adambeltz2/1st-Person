@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- Run History now has a SAVE CARD button under each run. It downloads a picture card of that run with its depth, time, kills and best gun. The card holds nothing about the player and is never uploaded (#302).
+
+### Added
+
 - The bounty line on the HUD now shows live progress: kills so far for the three-kill bounty (for example `1/3`) and the seconds left for the no-damage bounty. The line wraps on small screens (#301).
 
 ## [1.38.0] - 2026-12-30
