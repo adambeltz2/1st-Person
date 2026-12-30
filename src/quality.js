@@ -1,0 +1,14 @@
+// The Low / High / Max graphics choice (docs/GRAPHICS.md). The choice stays on the
+// device. The older synced `lowQuality` setting is kept in step with it, and decides
+// for a player who has not chosen.
+
+export const LEVELS = ['low', 'high', 'max'];
+export const QUALITY = {
+  low: { label: 'LOW', pixelRatio: 1, shadows: 0, effects: false },
+  high: { label: 'HIGH', pixelRatio: 1.75, shadows: 2048, effects: true },
+  max: { label: 'MAX', pixelRatio: 2, shadows: 4096, effects: true },
+};
+
+export const levelFor = (choice, settings) => (LEVELS.includes(choice) ? choice : settings?.lowQuality ? 'low' : 'high');
+export const nextLevel = (level) => LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
+export const pixelCap = (level, devicePixelRatio) => Math.min(devicePixelRatio || 1, QUALITY[level].pixelRatio);

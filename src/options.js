@@ -2,6 +2,7 @@
 // size, mute, and the accessibility switches that stay on this device.
 import { createCaptions } from './captions.js';
 import { applyPalette } from './palette.js';
+import { QUALITY, levelFor, nextLevel } from './quality.js';
 import { BINDABLE_ACTIONS, bindingHint, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
 import { PAD_ACTIONS, PAD_CANCEL_BUTTON, normalizePadBindings, padButtonLabel, setPadBinding } from './gamepad.js';
 
@@ -20,7 +21,7 @@ export function createOptions({
 
   // Comfort controls on the pause screen: [element id, setting, slider units per 1.0].
   const SETTING_SLIDERS = [['set-sensitivity', 'sensitivity', 100], ['set-fov', 'fov', 1], ['set-ambience', 'ambience', 100], ['set-effects', 'effects', 100], ['set-music', 'music', 100], ['set-deadzone', 'deadzone', 100], ['set-controller-aim', 'controllerAim', 100]];
-  const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-lowq', 'lowQuality'], ['set-vibration', 'vibration'], ['set-toggle-aim', 'toggleAim'], ['set-toggle-sprint', 'toggleSprint']];
+  const SETTING_TOGGLES = [['set-invert', 'invertY'], ['set-shake', 'reduceShake'], ['set-flash', 'reduceFlash'], ['set-grain', 'grain'], ['set-vibration', 'vibration'], ['set-toggle-aim', 'toggleAim'], ['set-toggle-sprint', 'toggleSprint']];
   const TEXT_SIZES = ['SMALL', 'NORMAL', 'LARGE'];
   const TEXT_SCALE = [0.9, 1, 1.15];
 
@@ -70,6 +71,12 @@ export function createOptions({
         audio.ui();
       });
     }
+    document.getElementById('set-quality').addEventListener('click', () => {
+      setQuality(nextLevel(quality()));
+      saveSettings();
+      syncSettingsUI(false);
+      audio.ui();
+    });
     const textBtn = document.getElementById('set-textsize');
     if (textBtn) {
       textBtn.addEventListener('click', () => {
@@ -105,6 +112,20 @@ export function createOptions({
       : document.documentElement.requestFullscreen();
     if (req && req.catch) req.catch(() => {}); // a refused request leaves fullscreen off
     audio.ui();
+  }
+
+  // The graphics level in use on this device.
+  const quality = () => levelFor(access.quality, settings);
+  function setQuality(level) {
+    access.quality = level;
+    settings.lowQuality = level === 'low';
+    writeStorage(ACCESS_KEY, access);
+  }
+
+  function showQuality() {
+    const button = document.getElementById('set-quality');
+    button.textContent = QUALITY[quality()].label;
+    button.setAttribute('aria-label', `Graphics quality: ${QUALITY[quality()].label}`);
   }
 
   function applyTextSize() {
@@ -217,6 +238,7 @@ export function createOptions({
       clearTimeout(muteTimeout);
       muteTimeout = setTimeout(() => els.muteIndicator.classList.add('hidden'), 1300);
     }
+    showQuality();
     applyKeyLabels();
     applyPadLabels();
     applyGraphicsSettings();
@@ -305,5 +327,5 @@ export function createOptions({
     padCapture = null;
   }
 
-  return { registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture };
+  return { registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality };
 }

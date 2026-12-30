@@ -20,6 +20,7 @@ import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
+import { QUALITY, pixelCap } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
 import { RULES, twistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
@@ -1209,23 +1210,43 @@ function saveSettings() {
   writeSettings();
   pushCloudSave();
 }
-// The low-quality preset caps resolution. Normal play can use up to MAX_PIXEL_RATIO.
+// Each graphics level caps the resolution.
 function maxPixelRatio() {
-  return settings.lowQuality ? Math.min(MAX_PIXEL_RATIO, 1) : MAX_PIXEL_RATIO;
+  return pixelCap(quality(), window.devicePixelRatio);
 }
 
-// Film grain and hatching are part of the ink pass; the low-quality preset turns the
-// whole pass and bloom off. Both are applied from settings whenever the UI syncs.
+// Film grain and hatching are part of the ink pass; Low turns the whole pass, bloom and
+// shadows off. Max draws finer shadows. Applied from settings whenever the UI syncs.
+let shownQuality = null;
+function applyShadows(size) {
+  renderer.shadowMap.enabled = size > 0;
+  scene.traverse((o) => {
+    if (o.isDirectionalLight && o.castShadow && size && o.shadow.mapSize.x !== size) {
+      o.shadow.mapSize.set(size, size);
+      o.shadow.map?.dispose();
+      o.shadow.map = null;
+    }
+    if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true; // shaders change with shadows
+  });
+}
+
 function applyGraphicsSettings() {
-  const low = !!settings.lowQuality;
+  const level = quality();
+  const low = !QUALITY[level].effects;
   document.body.classList.toggle('no-grain', low || !settings.grain);
   inkPass.uniforms.uGrain.value = settings.grain ? 1 : 0;
   inkPass.uniforms.uHatch.value = settings.grain ? 1 : 0;
   inkPass.enabled = !low;
   bloomPass.enabled = !low;
   scenePass.copyToBuffer = low;
+  const changed = level !== shownQuality;
+  if (changed) {
+    shownQuality = level;
+    applyShadows(QUALITY[level].shadows);
+  }
+  // A new level starts at its own resolution; otherwise only come down to the cap.
   const cap = maxPixelRatio();
-  if (pixelRatio > cap) {
+  if (changed || pixelRatio > cap) {
     pixelRatio = cap;
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -1353,7 +1374,7 @@ function finishSlowHint(turnOn) {
   state.slowHint = false;
   els.lowqHint.classList.add('hidden');
   settings.lowQualitySuggested = true;
-  if (turnOn) settings.lowQuality = true;
+  if (turnOn) setQuality('low');
   saveSettings();
   syncSettingsUI(false);
   audio.ui();
@@ -2152,7 +2173,7 @@ const {
 });
 
 const {
-  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture,
+  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality,
 } = createOptions({
   els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings,
   updateHudWeapons: (...args) => updateHudWeapons(...args),

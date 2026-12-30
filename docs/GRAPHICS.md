@@ -21,7 +21,7 @@ Rules of thumb for a mid-range laptop at 1080p, to be replaced by measured numbe
 
 ## Player settings
 
-The player chooses the quality in the game. Before the new look reaches the game's floors, the pause screen gets a **Low / High / Max** choice in place of today's Low Quality switch:
+The player chooses the quality with the **Low / High / Max** button on the pause screen:
 
 - Low runs well on weak computers: no shadows, no bloom, lower resolution.
 - Every effect above Low can be turned off this way.
@@ -64,7 +64,7 @@ Not all art is replaced. Floors are built by code, so new materials and lighting
 | Step | What changes | New art needed |
 |---|---|---|
 | 0 | Judge the test room | None |
-| 1 | Low / High / Max setting and Optimize | None |
+| 1 | Low / High / Max setting (done) and Optimize | None |
 | 2 | Floor and wall materials, firelight, shadows, fog, on every floor | None, textures made in code (bought or CC0 textures would add more) |
 | 3 | Props: columns, arches, braziers, rubble, chests, gates | A little |
 | 4 | Guns and hands, which are always on screen | New models |
