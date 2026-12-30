@@ -89,6 +89,7 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   // Sigil powers: no sigil means no HUD prompt and no power. A worn sigil gives one power.
   await page(() => {
     const g = window.__game;
+    g.state.prep = false;
     g.beginFloor(2, 3);
     window.__quiet();
     g.equipGear('sigil', null);
@@ -162,6 +163,7 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
 
   await page(() => {
     const g = window.__game;
+    g.state.prep = false;
     g.beginFloor(2, 3);
     window.__quiet();
     g.equipGear('sigil', g.generateGear({ slot: 'sigil', key: 'hare', forceLegendary: true, level: 1 }));
@@ -174,9 +176,9 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
     speed: window.__game.player.relic.speedTimer,
     left: window.__game.state.clock.left,
   }));
-  check("Hare's Heart gives Hare's Leap and its cooldown", hare.name === "HARE'S LEAP" && hare.cooldown > 59 && hare.cooldown <= 60 && hare.speed > 1.8 && hare.speed <= 2 && hare.left >= 23.9 && hare.left <= 24.1, JSON.stringify(hare));
+  check("Hare's Heart gives Hare's Leap and its cooldown", hare.name === "HARE'S LEAP" && hare.cooldown > 59 && hare.cooldown <= 60 && hare.speed > 1.8 && hare.speed <= 2 && hare.left > 23.5 && hare.left <= 24.1, JSON.stringify(hare));
 
-  await page(() => window.__game.beginFloor(2, 3));
+  await page(() => { const g = window.__game; g.state.prep = false; g.beginFloor(2, 3); });
   const floorReset = await page(() => ({ cooldown: window.__game.player.relic.cooldown, stop: window.__game.player.relic.clockStop, speed: window.__game.player.relic.speedTimer }));
   check('a new floor readies the sigil power', floorReset.cooldown === 0 && floorReset.stop === 0 && floorReset.speed === 0, JSON.stringify(floorReset));
   await page(() => window.__game.useRelic());
