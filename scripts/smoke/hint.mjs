@@ -57,4 +57,15 @@ export default async function hint({ page, until, key, check, reload, startRun, 
   await sleep(300);
   const persisted = await state();
   check('the saved answer keeps the hint away after a reload', persisted.mode === 'playing' && persisted.hidden, JSON.stringify(persisted));
+
+  // A device set to High still gets the hint when a synced save says low quality.
+  await page(() => {
+    localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true, lowQuality: true, lowQualitySuggested: false }));
+    localStorage.setItem('dust-and-bone-access-v1', JSON.stringify({ quality: 'high' }));
+  });
+  await reload();
+  await startRun();
+  await page(() => window.__game.offerLowQuality());
+  await sleep(300);
+  check('the hint goes by the quality in use, not the synced setting', !(await state()).hidden);
 }

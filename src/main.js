@@ -609,9 +609,8 @@ function addXp(amount) {
     player.xp -= player.xpNext;
     player.level++;
     // Levels make drops better. They do not make the human tougher: gear does that.
-    const hpBefore = player.hp;
+    // A level-up is not a chosen heal, so it does not fail the no-healing bounty.
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.35);
-    if (player.hp > hpBefore) bountyEvent({ type: 'heal' });
     player.shield = player.maxShield;
     player.xpNext = Math.round(70 + 48 * (player.level - 1) + 6 * (player.level - 1) ** 2);
     leveled = true;
@@ -1363,7 +1362,7 @@ function openPause() {
 // Slow frames in play: offer the low-quality preset once, paused so the buttons can
 // be clicked. It never turns the preset on by itself.
 function offerLowQuality() {
-  if (state.mode !== 'playing' || state.slowHint || !shouldSuggestLowQuality(settings)) return;
+  if (state.mode !== 'playing' || state.slowHint || !shouldSuggestLowQuality({ ...settings, lowQuality: quality() === 'low' })) return;
   state.slowHint = true;
   els.lowqHint.classList.remove('hidden');
   openPause(); // releases the mouse and puts focus on Turn on (the first primary button)
@@ -2356,7 +2355,7 @@ if (import.meta.env.DEV) window.__game = {
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
-  generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
+  generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
   restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, upgradeBagGear, upgradeGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.

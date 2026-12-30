@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- Levelling up no longer fails the No Healing bounty, and two bounty names now say what to do.
+
 ## [1.35.0] - 2026-12-30
 
 ### Added

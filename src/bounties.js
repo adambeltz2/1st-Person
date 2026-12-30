@@ -34,13 +34,13 @@ export const BOUNTIES = {
   },
   untouched: {
     id: 'untouched',
-    title: 'UNTOUCHED',
-    text: 'Take no damage for 20 seconds after the clock starts.',
+    title: 'NO DAMAGE FOR 20s',
+    text: 'Go 20 seconds without taking damage.',
     reward: { carry: BOUNTY_CARRY_SECONDS },
   },
   clock: {
     id: 'clock',
-    title: 'HALF CLOCK',
+    title: 'CLEAR WITH HALF THE CLOCK',
     text: 'Clear the floor with half the Ash Clock left.',
     reward: { carry: BOUNTY_CARRY_SECONDS },
   },
