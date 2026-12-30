@@ -8,7 +8,7 @@ import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
 import { marketStock, MARKET_TIME } from './market.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey, onBountyEvent = null,
 }) {
   const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
@@ -356,6 +356,7 @@ export function createPickups({
       if (player.hp >= player.maxHp) return;
       const before = player.hp;
       player.hp = Math.min(player.maxHp, player.hp + 34);
+      if (player.hp > before && onBountyEvent) onBountyEvent({ type: 'heal' });
       audio.heal();
       spawnFloaterAtPlayer(`+${Math.ceil(player.hp - before)} HEALTH`, 'heal');
       updateVitalsHud();

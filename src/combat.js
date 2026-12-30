@@ -44,7 +44,7 @@ export function createCombat({
       if (d > MELEE_RANGE + e.radius || (dx * fx + dz * fz) / d < MELEE_ARC) continue;
       if (wallBetween(player.pos.x, player.pos.z, e.x, e.z)) continue;
       landed = true;
-      const res = applyDamage(e, damage, { hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+      const res = applyDamage(e, damage, { hitPoint: new THREE.Vector3(e.x, 1.35, e.z), melee: true });
       if (res.killed) killed = true;
       else staggerEnemy(e, dx / d, dz / d);
     }

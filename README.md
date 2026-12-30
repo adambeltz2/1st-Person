@@ -53,6 +53,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Field Codex.** Story pages for Marshal Vey and the warlords of the Warlands are on the title screen and the pause screen. A page unlocks when you meet the person in it.
 - **Keyboard menus.** Every menu, the war map and the Field Codex work with the keyboard alone: Tab and Shift+Tab move focus, Enter or Space press the focused control, arrow keys move a slider, and Esc or Backspace go back or close.
 - **Beat the Ash Clock.** Every floor has a time limit built from that floor. Clear it in time to earn **SWIFT**, **STEADY** or **SCRAPED**. At zero the gate seals and the run ends. You do not die; you just ran out of time. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
+- **Floor bounties.** Each floor in a normal or Daily Pit run has one optional bounty picked from the floor seed: kill 3 enemies, kill an enemy with melee, open the cursed chest, clear without healing, take no damage for 20 seconds after the clock starts, or clear with half the Ash Clock left. A small HUD line shows it and its reward: credits or a few seconds carried to the next floor. Floors that cannot offer a bounty skip it, and the same seed gives everyone the same bounty. See [docs/ASH-CLOCK.md](docs/ASH-CLOCK.md).
 - **Gear up.** Four gear slots: **plating** (shield), **boots** (speed), **mask** (reload and swap speed), **sigil** (clock seconds, luck, credits). Walking over gear wears it if the slot is empty; otherwise press `E` to swap, and the old piece goes into a four-slot gear bag. Two pieces of one set add a bonus. In the Field Arsenal you can save up to three loadout presets and wear them when no enemy is awake. Eight legendary pieces carry red text and a real effect.
 - **Share a run.** Copy a short text summary or a seed link from any end screen.
 - **Seven enemies.** Flayed Runners, Scrap Deacons, Reliquaries, Fuse Pilgrims, Choir Cantors that slow you, and two champions.
@@ -179,6 +180,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/render.js` | Shared toon materials and mesh helpers. |
 | `src/settings.js` | Player setting defaults and limits. |
 | `src/run.js` | Run seeds, seed share links and the Daily Pit. |
+| `src/bounties.js` | Optional floor bounties: deterministic pick, progress events, clear rules and small rewards. |
 | `src/market.js` | Ash Market stock and prices. |
 | `src/status.js` | Damage-over-time refresh helper for burn and corrode. |
 | `src/range.js` | Practice-range readout: total damage and damage per second on a target. |

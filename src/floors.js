@@ -17,6 +17,7 @@ export function createFloors({
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
+  bounty = null,
 }) {
   // ---------------------------------------------------------------------------
   // Floors: random dungeons, room ambushes and the rune gate
@@ -79,6 +80,7 @@ export function createFloors({
   function clearFloorEntities() {
     returnAmmo();
     state.prep = false;
+    if (bounty) bounty.clear();
     for (const e of enemies) {
       scene.remove(e.group);
       disposeTree(e.group);
@@ -125,6 +127,10 @@ export function createFloors({
     els.waveChip.classList.remove('hidden');
     state.layout = layout;
     state.wave = n;
+    if (bounty) {
+      if (state.war || state.practice) bounty.clear();
+      else bounty.start(layout, n);
+    }
     state.waveInProgress = true;
     state.floorCleared = false;
     state.gateOpen = false;
@@ -296,6 +302,7 @@ export function createFloors({
     // The curse is only live while the floor still is.
     if (p.opened || !state.waveInProgress) return;
     p.opened = true;
+    if (bounty) bounty.event({ type: 'chest' });
     p.seal.visible = false;
     p.lid.rotation.x = -1.9;
     state.promptKey = null;
@@ -463,6 +470,7 @@ export function createFloors({
 
     // Settle the Ash Clock first: the grade scales the pay and banks spare time.
     const res = settleClockOnClear();
+    if (bounty) bounty.finish(res);
     let creditPay = 30 + cleared * 12;
     let xpPay = 25 + cleared * 8;
     // Arena floors pay a tribute: bonus credits, extra XP and a supply drop in the centre.
@@ -623,6 +631,7 @@ export function createFloors({
       layout.updateFlow(player.pos.x, player.pos.z);
     }
     if (state.mode !== 'playing') return;
+    if (bounty && state.waveInProgress && state.clock.started) bounty.tick(dt);
 
     if (state.waveInProgress) return;
     // Gate is open: walk into it to go deeper.
