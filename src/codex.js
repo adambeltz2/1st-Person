@@ -1,8 +1,10 @@
 // Field Codex: lore pages for the Warlands story (see docs/CAMPAIGN.md).
 // A page unlocks when the player meets the person in it. The unlocks come from
 // saves the game already keeps: the champion profile and the war camp win tally.
-// The enemy pages below them live in bestiary.js.
-import { BESTIARY_KEY, bestiaryHTML, bestiaryPages, metKinds } from './bestiary.js';
+// The enemy and legendary pages below them live in bestiary.js.
+import {
+  BESTIARY_KEY, FOUND_KEY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages,
+} from './bestiary.js';
 
 export const CODEX_PAGES = [
   {
@@ -59,6 +61,15 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
   let met = null; // enemy kinds met on this device
   const seen = () => (met ||= metKinds(readStorage(BESTIARY_KEY)));
 
+  let found = null; // legendaries found on this device
+  const collected = () => (found ||= foundNames(readStorage(FOUND_KEY)));
+
+  function find(name) {
+    if (collected().has(name) || !foundNames([name]).size) return;
+    found.add(name);
+    writeStorage(FOUND_KEY, [...found]);
+  }
+
   // Called as enemies appear, so it only writes for a new kind.
   function meet(kind) {
     if (seen().has(kind) || !metKinds([kind]).size) return;
@@ -74,6 +85,9 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
     const foes = bestiaryPages(seen());
     if (els.bestiaryCount) els.bestiaryCount.textContent = `${foes.filter((p) => p.unlocked).length} / ${foes.length} MET`;
     if (els.bestiaryPages) els.bestiaryPages.innerHTML = foes.map(bestiaryHTML).join('');
+    const loot = legendaryPages(collected());
+    if (els.legendaryCount) els.legendaryCount.textContent = `${loot.filter((p) => p.unlocked).length} / ${loot.length} FOUND`;
+    if (els.legendaryPages) els.legendaryPages.innerHTML = loot.map(legendaryHTML).join('');
   }
 
   // `origin` is 'menu' or 'paused'.
@@ -106,5 +120,5 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
     if (els.codex) els.codex.classList.add('hidden');
   }
 
-  return { open, close, reset, render, meet, isOpen: () => !!state.codexOpen };
+  return { open, close, reset, render, meet, find, isOpen: () => !!state.codexOpen };
 }

@@ -1,6 +1,8 @@
-// The enemy half of the Field Codex: a page per enemy, locked until the player meets it.
-// What has been met is kept on this device. A new enemy kind needs a page here.
+// The Field Codex collections: a page per enemy and per legendary, locked until the player
+// meets or finds it. Both are kept on this device. A new enemy kind needs a page here;
+// legendary pages come from the loot tables.
 import { ENEMY_INFO } from './enemies.js';
+import { LEGENDARIES, GEAR_LEGENDARIES, TYPES, GEAR_SLOTS } from './loot.js';
 
 export const BESTIARY_KEY = 'dust-and-bone-bestiary-v1';
 
@@ -32,4 +34,26 @@ export function bestiaryHTML(page) {
   if (!page.unlocked) return `<article class="codex-page locked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>NOT MET</h3><p class="codex-hint">${page.hint}</p></article>`;
   const stats = `Health ${page.hp}${page.damage ? ` · Damage ${page.damage}` : ''} at depth 1`;
   return `<article class="codex-page unlocked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>${page.name.toUpperCase()}</h3><p>${page.note}</p><p class="codex-hint">${stats}</p></article>`;
+}
+
+export const FOUND_KEY = 'dust-and-bone-found-v1';
+
+const LEGENDARY_LIST = [
+  ...LEGENDARIES.map((l) => ({ name: l.name, desc: l.desc, quote: l.redText, kind: TYPES[l.type].name, relic: !!l.relic })),
+  ...GEAR_LEGENDARIES.map((l) => ({ name: l.name, desc: l.desc, quote: l.redText, kind: GEAR_SLOTS[l.slot].label, relic: false })),
+];
+
+export function foundNames(raw) {
+  return new Set((Array.isArray(raw) ? raw : []).filter((n) => LEGENDARY_LIST.some((l) => l.name === n)));
+}
+
+export function legendaryPages(found) {
+  return LEGENDARY_LIST.map((l) => ({ ...l, unlocked: found.has(l.name) }));
+}
+
+export function legendaryHTML(page) {
+  const kicker = `LEGENDARY ${page.kind.toUpperCase()}`;
+  const hint = page.relic ? 'A warlord carries it.' : 'Out there somewhere.';
+  if (!page.unlocked) return `<article class="codex-page locked" data-legendary="locked"><div class="codex-kicker">${kicker}</div><h3>NOT FOUND</h3><p class="codex-hint">${hint}</p></article>`;
+  return `<article class="codex-page unlocked" data-legendary="${page.name}"><div class="codex-kicker">${kicker}</div><h3>${page.name.toUpperCase()}</h3><p>${page.desc}</p><p class="codex-hint">${page.quote}</p></article>`;
 }

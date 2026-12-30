@@ -106,7 +106,7 @@ const els = {
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
-  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'),
+  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'), legendaryPages: $('legendary-pages'), legendaryCount: $('legendary-count'),
   history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
   btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'), btnHistoryCopy: $('btn-history-copy'),
   transfer: $('transfer'), transferScroll: document.querySelector('#transfer .overlay-card'), transferCode: $('transfer-code'), transferStatus: $('transfer-status'),
@@ -912,6 +912,7 @@ function equipGear(slot, g) {
 
 // A legendary piece counts once per run, even when it is dropped and picked up again.
 function countLegendary(item) {
+  codex.find(item.name);
   if (!state.run.legendarySeen) state.run.legendarySeen = new WeakSet();
   if (state.run.legendarySeen.has(item)) return;
   state.run.legendarySeen.add(item);

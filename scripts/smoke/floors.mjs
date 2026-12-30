@@ -136,4 +136,19 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     return { husk: document.querySelector('[data-enemy="husk"]')?.classList.contains('unlocked'), count: document.querySelector('#bestiary-count').textContent };
   });
   check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 9 MET$/.test(shown.count), JSON.stringify(shown));
+
+  // Picking up a legendary unlocks its page.
+  const legendary = await page(() => {
+    const g = window.__game;
+    document.querySelector('#btn-codex-close').click();
+    document.querySelector('#btn-start').click();
+    return new Promise((done) => setTimeout(() => {
+      g.resumeGame();
+      const gear = g.generateGear({ rarity: 'legendary', slot: 'boots', level: 3 });
+      g.spawnGearPickup(gear, g.player.pos.x, g.player.pos.z, { arc: false });
+      g.pickupGear(g.pickups.find((p) => p.gear === gear));
+      done(JSON.parse(localStorage.getItem('dust-and-bone-found-v1') || '[]'));
+    }, 1500));
+  });
+  check('picking up a legendary records it for the codex', legendary.length === 1, JSON.stringify(legendary));
 }
