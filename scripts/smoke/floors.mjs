@@ -1,7 +1,7 @@
 // Floors of every kind with their enemies awake, and every enemy drawn once.
 import { ENEMY_INFO } from '../../src/enemies.js';
 
-export default async function floors({ page, until, gameSeconds, check, errors, draw, startRun }) {
+export default async function floors({ page, until, gameSeconds, check, errors, draw, startRun, reload }) {
   await startRun();
   // Several floors, including champion floors.
   for (const [depth, seed] of [[3, 3], [4, 2], [5, 12], [8, 5], [10, 4]]) {
@@ -123,4 +123,17 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     return { healed: g.player.hp > 10, failed: g.state.bounty.failed };
   });
   check('a level-up heals without failing the no-healing bounty', clean.healed && !clean.failed, JSON.stringify(clean));
+
+  // Meeting an enemy unlocks its codex page, and it stays unlocked after a reload.
+  const unlocked = () => page(() => {
+    window.__game.spawnEnemy('husk', window.__game.player.pos.x + 4, window.__game.player.pos.z);
+    return JSON.parse(localStorage.getItem('dust-and-bone-bestiary-v1') || '[]');
+  });
+  check('meeting an enemy records it once', (await unlocked()).filter((k) => k === 'husk').length === 1);
+  await reload();
+  const shown = await page(() => {
+    document.querySelector('#btn-codex').click();
+    return { husk: document.querySelector('[data-enemy="husk"]')?.classList.contains('unlocked'), count: document.querySelector('#bestiary-count').textContent };
+  });
+  check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 9 MET$/.test(shown.count), JSON.stringify(shown));
 }

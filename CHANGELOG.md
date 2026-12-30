@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The Field Codex now has a page for every enemy, unlocked the first time you meet it. It is kept on this device (#107).
+
 ### Fixed
 
 - Levelling up no longer fails the No Healing bounty, and two bounty names now say what to do.

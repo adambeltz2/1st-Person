@@ -11,6 +11,7 @@ import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { CODEX_PAGES, codexPages } from '../src/codex.js';
+import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds } from '../src/bestiary.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -414,6 +415,11 @@ check('cloud rules allow every champion profile key', championRuleKeys.join() ==
 check('cloud rules keep the champion field optional and checked', !!validSaveBlock && validSaveBlock[1].includes("('champion' in d) || validChampion(d.champion)"));
 const docChampionRow = cloudDoc.split('\n').find((line) => line.startsWith('| `champion` |')) || '';
 check('cloud docs describe the champion profile fields', championKeys.every((k) => docChampionRow.includes('`' + k + '`')), docChampionRow);
+
+// Every enemy that can be met has a codex page; props do not.
+check('every enemy has one codex page', BESTIARY.map((b) => b.kind).sort().join() === Object.keys(ENEMY_INFO).filter((k) => !ENEMY_INFO[k].prop).sort().join());
+const foePages = bestiaryPages(metKinds(['husk', 'nonsense']));
+check('enemy pages hide the name until met', foePages.filter((p) => p.unlocked).map((p) => p.kind).join() === 'husk' && foePages.every((p) => bestiaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked) && metKinds('broken').size === 0);
 
 // --- Field codex: Warlands story pages unlock as their people are met ---------
 const codexLocked = codexPages({});
