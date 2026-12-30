@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The Daily Pit has one twist each day, such as Long Bell or Powder Floor, shown on the title screen and in the run summary (#117).
+- The music changes in the last 15 seconds of the Ash Clock: faster, with a tolling bell (#99).
+- COPY REPORT on the Run History screen copies every listed run as plain text (#257).
 - From depth 11, each floor that is not a champion's has one extra rule with a cost and a reward: Long Fuse, Powder Floor, Frenzy, Double Tithe, Dry Well or Blackout. A banner explains it, and the same seed gives the same rules (#111).
 
 ## [1.28.0] - 2026-12-30

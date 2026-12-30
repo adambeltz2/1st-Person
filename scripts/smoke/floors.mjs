@@ -1,7 +1,7 @@
 // Floors of every kind with their enemies awake, and every enemy drawn once.
 import { ENEMY_INFO } from '../../src/enemies.js';
 
-export default async function floors({ page, gameSeconds, check, errors, draw, startRun }) {
+export default async function floors({ page, until, gameSeconds, check, errors, draw, startRun }) {
   await startRun();
   // Several floors, including champion floors.
   for (const [depth, seed] of [[3, 3], [4, 2], [5, 12], [8, 5], [10, 4]]) {
@@ -70,4 +70,16 @@ export default async function floors({ page, gameSeconds, check, errors, draw, s
     return { early, names: Object.keys(seen).sort(), banners: Object.values(seen).every((v) => v.banner && v.enemy) };
   });
   check('story floors have no floor rule and endless floors announce one of six', rules.early === null && rules.names.length === 6 && rules.banners, JSON.stringify(rules));
+
+  // The Daily Pit's twist, and the music as the clock runs out.
+  await page(() => window.__game.quitToTitle());
+  const title = await page(() => document.querySelector('#daily-best').textContent);
+  await page(() => document.querySelector('#btn-daily').click());
+  await until(() => window.__game.state.mode === 'playing', 'a Daily Pit run');
+  const daily = await page(() => ({ kind: window.__game.state.seed.kind, rule: window.__game.state.layout.rule }));
+  check('the Daily Pit shows its twist on the title and applies it from depth 1', title.startsWith('TWIST: ') && daily.kind === 'daily' && !!daily.rule, JSON.stringify({ title, daily }));
+  await page(() => { const g = window.__game; g.resumeGame(); g.player.hp = g.player.maxHp = 100000; g.beginFloor(2, 1, 'arena'); g.state.clock.left = 8; });
+  await until(() => window.__game.audio.mood === 'last', 'the last-seconds music');
+  check('the music changes when the Ash Clock is nearly out', true);
+  await page(() => window.__game.resetRun());
 }
