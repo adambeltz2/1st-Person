@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-30
+
 ### Added
 
 - Three new rules join both the endless floor pool and the Daily Pit and Weekly Challenge twist pool: Brittle Bones (−15% Ash Clock, enemies have −20% health), Iron Hide (enemies have +25% health, +40% credits) and Quick Feet (enemies move 20% faster, clearing a floor heals you fully) (#306).
