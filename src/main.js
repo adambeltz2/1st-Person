@@ -1362,7 +1362,7 @@ function openPause() {
 // Slow frames in play: offer the low-quality preset once, paused so the buttons can
 // be clicked. It never turns the preset on by itself.
 function offerLowQuality() {
-  if (state.mode !== 'playing' || state.slowHint || !shouldSuggestLowQuality(settings)) return;
+  if (state.mode !== 'playing' || state.slowHint || !shouldSuggestLowQuality({ ...settings, lowQuality: quality() === 'low' })) return;
   state.slowHint = true;
   els.lowqHint.classList.remove('hidden');
   openPause(); // releases the mouse and puts focus on Turn on (the first primary button)
