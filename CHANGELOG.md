@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - A QUALITY button on the pause screen replaces the Low Quality switch: Low (no shadows or effects), High (as before) and Max (sharper, with finer shadows). The choice stays on the device (#281).
 
+### Changed
+
+- Fights draw about half as much per frame, so they should run more smoothly on weaker computers. Enemies look and play the same (#282).
+
 ## [1.34.0] - 2026-12-30
 
 ### Added

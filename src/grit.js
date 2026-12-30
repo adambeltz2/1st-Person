@@ -142,7 +142,10 @@ varying float vGritHeight;
 vec2 gritAt(vec3 p, vec3 w) {
   return texture2D(uGrime, p.zy).rg * w.x + texture2D(uGrime, p.xz).rg * w.y + texture2D(uGrime, p.xy).rg * w.z;
 }`)
+      // Part colours must be applied before grime and rust, as a material colour would be.
+      .replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `#include <map_fragment>
+#include <color_fragment>
 vec3 gritW = pow(abs(normalize(vGritNormal)), vec3(4.0));
 gritW /= gritW.x + gritW.y + gritW.z;
 vec2 gritBig = gritAt(vGritPos * 0.31, gritW);

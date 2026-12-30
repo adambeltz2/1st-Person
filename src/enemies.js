@@ -330,7 +330,7 @@ function buildTemplate(kind) {
     anchors.add(model.parts[name]);
   }
   if (model.parts.muzzle) model.parts.muzzle.userData.joint = 'muzzle';
-  const merged = mergeStatic(model.group, anchors);
+  const merged = mergeStatic(model.group, anchors, { tint: true, flash: model.flashMats, inkShadows: true });
   model.group.traverse((o) => { if (o.isMesh) o.geometry.userData.shared = true; });
 
   const nodes = [];

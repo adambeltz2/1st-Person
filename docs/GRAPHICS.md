@@ -43,11 +43,11 @@ Measured by `npm run smoke -- budget`, one frame with every pass. These are coun
 
 | Floor | Draw calls | Triangles |
 |---|---|---|
-| Depth 2 halls, 4 enemies | 849 | 0.75 million |
-| Depth 4 arena, 8 enemies | 1,687 | 1.6 million |
-| Depth 10 champion, 3 enemies | 1,997 | 2.1 million |
+| Depth 2 halls, 4 enemies | 563 | 0.75 million |
+| Depth 4 arena, 8 enemies | 871 | 1.6 million |
+| Depth 10 champion, 3 enemies | 983 | 2.1 million |
 
-Fights are already about twice over the draw call target, mostly because of the enemies. That gets fixed (#282) before rollout step 3 adds more to the floors.
+Fights were about twice over the draw call target until enemy parts were merged (#282). There is little room left, so measure after every step.
 
 ## How to get there
 

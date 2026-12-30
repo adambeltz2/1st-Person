@@ -9,8 +9,8 @@ const TEXTURE_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'bumpMap',
 
 // Materials merge only when they draw the same way. Everything that changes the look or
 // the draw state must match, or the first material would be used for every part.
-const materialKey = (m) => [
-  m.type, m.soot ?? '', m.color ? m.color.getHex() : '', m.side, m.toneMapped, m.fog, m.flatShading, m.vertexColors,
+const materialKey = (m, anyColor) => [
+  m.type, m.soot ?? '', anyColor ? '*' : m.color ? m.color.getHex() : '', m.side, m.toneMapped, m.fog, m.flatShading, m.vertexColors,
   m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity ?? '',
   m.transparent, m.opacity, m.depthWrite, m.depthTest, m.blending, m.alphaTest, m.wireframe,
 ].join('|');
@@ -27,11 +27,28 @@ function bake(geometry, matrix) {
   return g.applyMatrix4(matrix);
 }
 
+// Parts that differ only in colour can share one material if each carries its colour.
+const canTint = (m) => m.isMeshToonMaterial && !m.vertexColors;
+
+function paint(geometry, color) {
+  const count = geometry.attributes.position.count;
+  const values = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) color.toArray(values, i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(values, 3));
+  return geometry;
+}
+
 // Merge the meshes under each anchor (a node that moves on its own) into one mesh per
 // material, plus one mesh for all the ink outlines. Returns the replaced source parts as
 // { anchor, parts: [{ mesh, matrix }] } so callers can still hit-test the original shapes.
-export function mergeStatic(root, anchors = new Set([root])) {
+//
+// Options, both off by default:
+// - `tint`: merge parts that differ only in colour. `flash` is the list of materials that
+//   light up when hit; merged replacements of those are added to it.
+// - `inkShadows`: the one outline mesh casts the shadow for every outlined part.
+export function mergeStatic(root, anchors = new Set([root]), { tint = false, flash = [], inkShadows = false } = {}) {
   const result = [];
+  const tinted = new Map(); // shared materials, reused across joints
   root.updateMatrixWorld(true);
   for (const anchor of anchors) {
     const toAnchor = anchor.matrixWorld.clone().invert();
@@ -53,18 +70,36 @@ export function mergeStatic(root, anchors = new Set([root])) {
       const matrix = toAnchor.clone().multiply(m.matrixWorld);
       parts.push({ mesh: m, matrix });
       if (!canMerge(m)) continue;
-      const key = `${materialKey(m.material)}|${m.castShadow}|${m.receiveShadow}`;
-      if (!buckets.has(key)) buckets.set(key, { source: m, geometries: [] });
-      buckets.get(key).geometries.push(bake(m.geometry, matrix));
+      const anyColor = tint && canTint(m.material);
+      const inked = m.children.some((o) => o.userData.outline);
+      const base = `${materialKey(m.material, anyColor)}|${anyColor && flash.includes(m.material)}`;
+      const key = `${base}|${m.castShadow}|${m.receiveShadow}|${inked}`;
+      if (!buckets.has(key)) buckets.set(key, { source: m, geometries: [], anyColor, base, inked });
+      const geometry = bake(m.geometry, matrix);
+      buckets.get(key).geometries.push(anyColor ? paint(geometry, m.material.color) : geometry);
       for (const o of m.children) {
         if (o.userData.outline) outlines.push(bake(o.geometry, toAnchor.clone().multiply(o.matrixWorld)));
       }
     }
     for (const m of found) if (canMerge(m)) m.removeFromParent();
 
-    for (const { source, geometries } of buckets.values()) {
-      const merged = new THREE.Mesh(mergeGeometries(geometries), source.material);
-      merged.castShadow = source.castShadow;
+    let inkCasts = false;
+    for (const { source, geometries, anyColor, base, inked } of buckets.values()) {
+      let material = source.material;
+      if (anyColor) {
+        if (!tinted.has(base)) {
+          const shared = source.material.clone();
+          shared.color.set(0xffffff);
+          shared.vertexColors = true;
+          tinted.set(base, shared);
+          if (flash.includes(source.material)) flash.push(shared);
+        }
+        material = tinted.get(base);
+      }
+      const merged = new THREE.Mesh(mergeGeometries(geometries), material);
+      const inkShadow = inkShadows && inked && source.castShadow;
+      inkCasts ||= inkShadow;
+      merged.castShadow = source.castShadow && !inkShadow;
       merged.receiveShadow = source.receiveShadow;
       anchor.add(merged);
     }
@@ -72,6 +107,7 @@ export function mergeStatic(root, anchors = new Set([root])) {
       const ink = new THREE.Mesh(mergeGeometries(outlines), outlineMaterial);
       ink.userData.outline = true;
       ink.raycast = () => {};
+      ink.castShadow = inkCasts;
       anchor.add(ink);
     }
     result.push({ anchor, parts });

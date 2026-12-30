@@ -4,9 +4,9 @@
 // Floors to measure: depth, kind and the enemies placed in front of the player. The
 // limits are about a third above what was measured when they were written.
 const FLOORS = [
-  { name: 'depth 2 halls', depth: 2, kind: 'dungeon', foes: ['choirman', 'husk', 'stalker', 'bomber'], calls: 1150, triangles: 1000000 },
-  { name: 'depth 4 arena', depth: 4, kind: 'arena', foes: ['choirman', 'choirman', 'husk', 'husk', 'stalker', 'cantor', 'bomber', 'bomber'], calls: 2250, triangles: 2150000 },
-  { name: 'depth 10 champion', depth: 10, kind: 'boss', foes: ['pulpit', 'choirman', 'choirman'], calls: 2650, triangles: 2750000 },
+  { name: 'depth 2 halls', depth: 2, kind: 'dungeon', foes: ['choirman', 'husk', 'stalker', 'bomber'], calls: 750, triangles: 1000000 },
+  { name: 'depth 4 arena', depth: 4, kind: 'arena', foes: ['choirman', 'choirman', 'husk', 'husk', 'stalker', 'cantor', 'bomber', 'bomber'], calls: 1150, triangles: 2150000 },
+  { name: 'depth 10 champion', depth: 10, kind: 'boss', foes: ['pulpit', 'choirman', 'choirman'], calls: 1300, triangles: 2750000 },
 ];
 
 export default async function budget({ page, sleep, check, startRun }) {
