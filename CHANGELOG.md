@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- COPY REPORT in Run History now adds a short totals section for each depth: floor clears, clear time, average time, grades and runs that ended there. It still holds nothing about the player (#310).
+
 ## [1.43.0] - 2026-12-30
 
 ### Added

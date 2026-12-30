@@ -170,7 +170,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
   });
   await sleep(50);
   const report = await page(() => ({ clip: window.__smokeClip, label: document.querySelector('#btn-history-copy').textContent }));
-  check('Copy report copies the listed runs with floor times', report.label === 'REPORT COPIED' && report.clip.includes('fell at depth 1') && report.clip.includes('floors 1:0:42 swift'), JSON.stringify(report));
+  check('Copy report copies the listed runs with floor times and per-depth totals', report.label === 'REPORT COPIED' && report.clip.includes('fell at depth 1') && report.clip.includes('floors 1:0:42 swift') && report.clip.includes('depth totals') && report.clip.includes('depth 1: 1 floor · clear time 0:42 · avg 0:42 · swift 1 / steady 0 / scraped 0 · 1 run ended here'), JSON.stringify(report));
   const card = await page(() => new Promise((resolve) => {
     let name = '', type = '', size = 0;
     const create = URL.createObjectURL;
