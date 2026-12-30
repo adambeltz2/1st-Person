@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- From depth 11, each floor that is not a champion's has one extra rule with a cost and a reward: Long Fuse, Powder Floor, Frenzy, Double Tithe, Dry Well or Blackout. A banner explains it, and the same seed gives the same rules (#111).
+
 ## [1.28.0] - 2026-12-30
 
 ### Added

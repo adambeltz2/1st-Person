@@ -24,6 +24,7 @@ import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
 import { addRun, historyTotals, normalizeHistory, runHTML, HISTORY_CAP } from '../src/history.js';
+import { RULES, RULE_KEYS, ruleFor, applyRule } from '../src/rules.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -565,6 +566,21 @@ runs = addRun(addRun([], { id: 1, outcome: 'won', depth: 10 }), { id: 1, outcome
 check('a run that goes on after winning stays one won run', runs.length === 1 && runs[0].won && runs[0].depth === 14 && runs[0].outcome === 'fell');
 check('broken history loads as empty or skips bad lines', normalizeHistory('junk').length === 0 && normalizeHistory([null, { outcome: 'nope' }, { outcome: 'quit' }]).length === 1 && historyTotals(null).runs === 0);
 check('a seed typed by a player is shown as text, not markup', !runHTML({ id: 1, outcome: 'quit', seed: '<img src=x>' }).includes('<img'));
+const ruled = Array.from({ length: 600 }, (_, i) => ruleFor(i + 11, 77));
+check('depths 1 to 10 and champion floors never have a floor rule', Array.from({ length: 10 }, (_, i) => ruleFor(i + 1, 77)).every((r) => r === null) && [15, 20, 25].every((d) => ruleFor(d, 77) === null));
+check('every endless floor rule turns up, fixed by seed and depth', RULE_KEYS.length >= 6 && RULE_KEYS.every((k) => ruled.includes(k)) && ruleFor(12, 'abc') === ruleFor(12, 'abc') && ruled.join() !== Array.from({ length: 600 }, (_, i) => ruleFor(i + 11, 78)).join());
+for (const key of RULE_KEYS) {
+  const floor = (kind) => generateLayout({ depth: 13, seed: 5, kind });
+  for (const kind of ['dungeon', 'arena']) {
+    const plain = floor(kind), changed = applyRule(floor(kind), key), rule = RULES[key];
+    const foes = (l) => (l.waves ? l.waves.flat() : l.spawns);
+    check(`floor rule ${key} changes only what it says (${kind})`, changed.rule === key && rule.text.length > 20
+      && changed.clockLimit === Math.round(plain.clockLimit * (rule.clock || 1)) && changed.walls.length === plain.walls.length && changed.obstacles.length === plain.obstacles.length
+      && foes(changed).length === foes(plain).length
+      && (rule.powder ? changed.barrels.every((b) => b.kind === 0) && foes(changed).filter((s) => s.kind === 'bomber').length > foes(plain).filter((s) => s.kind === 'bomber').length
+        : foes(changed).map((s) => s.kind).join() === foes(plain).map((s) => s.kind).join()));
+  }
+}
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

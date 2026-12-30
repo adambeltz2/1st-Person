@@ -18,6 +18,7 @@ import { createWar } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
+import { RULES } from './rules.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
@@ -497,11 +498,13 @@ function spawnEnemy(kind, x, z) {
   const sc = enemyScaling(Math.max(1, state.wave));
   const model = createEnemyModel(kind);
   const group = model.group;
-  const maxHp = Math.round(info.hp * sc.hp);
+  const rule = RULES[state.layout?.rule]; // an endless floor's extra rule, if any
+  const maxHp = Math.round(info.hp * sc.hp * (rule?.hp || 1));
   const enemy = {
     id: nextEnemyId++, kind, info, model, group, x, z, y: 0,
     hp: maxHp, maxHp, radius: info.radius, height: info.height,
-    speed: info.speed * sc.speed, dmgMul: sc.dmg, xpValue: Math.round(info.xp * (1 + 0.05 * (Math.max(1, state.wave) - 1))),
+    speed: info.speed * sc.speed * (rule?.speed || 1), dmgMul: sc.dmg,
+    xpValue: Math.round(info.xp * (1 + 0.05 * (Math.max(1, state.wave) - 1)) * (rule?.xp || 1)),
     state: 'spawn', spawning: true, spawnT: 0, baseScale: info.scale,
     phase: Math.random() * 10, flash: 0, staggerT: 0, attackCooldown: randRange(0.8, 2.0),
     attacking: false, attack: null, burstLeft: 0, burstTimer: 0, recoil: 0,
@@ -877,6 +880,7 @@ function spawnDrops(enemy) {
   const lvl = lootLevel();
   const info = enemy.info;
   const gearLuck = player.gearMods ? (player.gearMods.luck || 0) : 0;
+  const dropHealth = (x, z) => { if (!RULES[state.layout?.rule]?.noHealth) spawnPickup('health', x, z); };
   const dropWeapon = (opts, ox = 0, oz = 0) => {
     const w = generateWeapon({
       level: opts.level ?? lvl, luck: (opts.luck ?? 0) + gearLuck, minRarity: opts.minRarity ?? 'common', forceLegendary: !!opts.forceLegendary, type: opts.type || null,
@@ -900,12 +904,12 @@ function spawnDrops(enemy) {
     dropGear({ minRarity: 'rare', luck: 4, level: lvl + 1 }, randRange(-0.9, 0.9), randRange(0.4, 1.0));
     // A warlord's relic comes from no other source.
     if (enemy.kind === 'ironmother') spawnWeaponPickup(generateWeapon({ relic: 'Mother’s Ram', level: lvl + 1 }), px, pz + 2, { arc: true });
-    spawnPickup('health', px + randRange(-1.2, 1.2), pz + 1.2);
+    dropHealth(px + randRange(-1.2, 1.2), pz + 1.2);
     spawnPickup('ammo', px + randRange(-1.2, 1.2), pz - 1.0);
   } else if (enemy.kind === 'husk') {
     dropWeapon({ minRarity: 'uncommon', luck: info.lootLuck + 1, level: lvl + (Math.random() < 0.3 ? 1 : 0) }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
     if (Math.random() < 0.5) dropGear({ minRarity: 'uncommon', luck: 1, level: lvl + (Math.random() < 0.25 ? 1 : 0) }, randRange(-0.6, 0.6), randRange(-0.6, 0.6));
-    if (Math.random() < 0.55) spawnPickup('health', px + randRange(-1, 1), pz + randRange(-1, 1));
+    if (Math.random() < 0.55) dropHealth(px + randRange(-1, 1), pz + randRange(-1, 1));
     if (Math.random() < 0.6) spawnPickup('ammo', px + randRange(-1, 1), pz + randRange(-1, 1));
   } else {
     let chance = info.lootChance;
@@ -913,7 +917,7 @@ function spawnDrops(enemy) {
     if (state.run.weaponDrops < 2) chance = 1;
     if (Math.random() < chance) dropWeapon({ luck: info.lootLuck, level: lvl }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
     if (Math.random() < 0.13) dropGear({ luck: 0, level: lvl }, randRange(-0.5, 0.5), randRange(-0.5, 0.5));
-    if (Math.random() < 0.15) spawnPickup('health', px + randRange(-0.8, 0.8), pz + randRange(-0.8, 0.8));
+    if (Math.random() < 0.15) dropHealth(px + randRange(-0.8, 0.8), pz + randRange(-0.8, 0.8));
     if (Math.random() < 0.23) spawnPickup('ammo', px + randRange(-0.8, 0.8), pz + randRange(-0.8, 0.8));
   }
 }
@@ -940,7 +944,7 @@ function killEnemy(enemy, opts = {}) {
   // Gear effects on kill: Windstep stacks speed, Hare's Heart feeds the clock.
   if (player.gearMods.effects.windstep) { player.windstep.stacks = Math.min(3, player.windstep.stacks + 1); player.windstep.timer = 4; }
   if (player.gearMods.effects.hare && state.clock.active) state.clock.left = Math.min(state.clock.limit, state.clock.left + 0.6);
-  addCredits(randInt(enemy.info.credits[0], enemy.info.credits[1]));
+  addCredits(randInt(enemy.info.credits[0], enemy.info.credits[1]) * (RULES[state.layout?.rule]?.credits || 1));
   addXp(enemy.xpValue);
   audio.kill();
   triggerHitmarker(true, !!opts.isCrit);
@@ -1996,6 +2000,8 @@ function updateHudDynamic(dt) {
       objective = `CHOIR REMAINING · ${alive + asleep}`;
     }
   }
+  const ruleName = !state.prep && RULES[layoutHud?.rule]?.name;
+  if (ruleName) objective = `${objective} · ${ruleName}`;
   if (els.hudObjective.textContent !== objective) els.hudObjective.textContent = objective;
 }
 
