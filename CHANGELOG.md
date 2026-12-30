@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-30
+
 ### Added
 
 - The Field Codex also has a page for every legendary gun and gear piece, unlocked when you pick it up (#107).
