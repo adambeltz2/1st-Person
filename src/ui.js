@@ -1,4 +1,21 @@
-import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, gearIcon, gearStatValue, setText } from './loot.js';
+import { RARITIES, rarityOf, elementOf, weaponIcon, statDelta, GEAR_SLOTS, GEAR_STAT_INFO, GEAR_SETS, gearIcon, gearStatValue, setText, setChange } from './loot.js';
+
+const MINUS = '\u2212';
+
+// A small gain or loss beside a stat, e.g. "+7" or "−0.15s". Empty when the stat is equal.
+export function diffText(diff, format = (n) => `${n}`) {
+  const fmt = typeof format === 'function' ? format : (n) => `${n}`;
+  if (!Number.isFinite(diff)) return diff > 0 ? '+∞' : `${MINUS}∞`;
+  const abs = Math.abs(diff);
+  if (abs < 0.0001) return '';
+  const rounded = Math.round(abs * 100) / 100;
+  return `${diff > 0 ? '+' : MINUS}${fmt(rounded)}`;
+}
+
+function diffMarkup(diff, format) {
+  const text = diffText(diff, format);
+  return text ? `<span class="cmp">${text}</span>` : '';
+}
 
 function tagsHTML(w, includeElement = true) {
   const el = elementOf(w);
@@ -11,11 +28,11 @@ function tagsHTML(w, includeElement = true) {
   return parts.join('');
 }
 
-function deltaMarkup(value, baseValue, lowerIsBetter = false, rawValue = value, baseRaw = baseValue) {
+function deltaMarkup(value, baseValue, lowerIsBetter = false, rawValue = value, baseRaw = baseValue, format = null) {
   if (baseValue === undefined || baseValue === null) return `<b>${value}</b>`;
   const d = statDelta(rawValue, baseRaw, lowerIsBetter);
   if (d.cls === 'neutral') return `<b>${value}</b>`;
-  return `<b class="${d.cls}"><span class="arrow">${d.arrow}</span>${value}</b>`;
+  return `<b class="${d.cls}">${value}${diffMarkup(rawValue - baseRaw, format)}</b>`;
 }
 
 function statRows(w, compare) {
@@ -25,11 +42,13 @@ function statRows(w, compare) {
   const dmgVal = s.pellets > 1 ? `${s.damage}×${s.pellets}` : `${s.damage}`;
   const magVal = w.infinite ? Infinity : s.mag;
   const ammoVal = w.infinite ? Infinity : w.reserve;
+  const perSec = (n) => `${n}/s`;
+  const seconds = (n) => `${n}s`;
   const rows = [];
   rows.push(`<div class="ls-row"><span>DMG</span>${deltaMarkup(dmgVal, b ? b.damage * b.pellets : null, false, s.damage * s.pellets)}</div>`);
-  rows.push(`<div class="ls-row"><span>RATE</span>${deltaMarkup(`${s.fireRate}/s`, b ? b.fireRate : null, false, s.fireRate)}</div>`);
+  rows.push(`<div class="ls-row"><span>RATE</span>${deltaMarkup(`${s.fireRate}/s`, b ? b.fireRate : null, false, s.fireRate, b ? b.fireRate : null, perSec)}</div>`);
   rows.push(`<div class="ls-row"><span>MAG</span>${deltaMarkup(w.infinite ? '∞' : s.mag, b ? (cw.infinite ? Infinity : b.mag) : null, false, magVal)}</div>`);
-  rows.push(`<div class="ls-row"><span>RELOAD</span>${deltaMarkup(`${s.reload}s`, b ? b.reload : null, true, s.reload)}</div>`);
+  rows.push(`<div class="ls-row"><span>RELOAD</span>${deltaMarkup(`${s.reload}s`, b ? b.reload : null, true, s.reload, b ? b.reload : null, seconds)}</div>`);
   rows.push(`<div class="ls-row"><span>CRIT</span>${deltaMarkup(`×${s.crit.toFixed(2)}`, b ? b.crit : null, false, s.crit)}</div>`);
   rows.push(`<div class="ls-row"><span>AMMO</span>${deltaMarkup(w.infinite ? '∞' : w.reserve, b ? (cw.infinite ? Infinity : cw.reserve) : null, false, ammoVal)}</div>`);
   rows.push(`<div class="ls-row dps"><span>DPS</span>${deltaMarkup(w.dps, b ? cw.dps : null, false, w.dps)}</div>`);
@@ -83,12 +102,12 @@ export function incomingCardHTML(w, compare) {
   const stats = [
     ['DPS', w.dps, cw ? cw.dps : null, false, w.dps],
     ['DMG', w.stats.pellets > 1 ? `${w.stats.damage}×${w.stats.pellets}` : `${w.stats.damage}`, b ? b.damage * b.pellets : null, false, w.stats.damage * w.stats.pellets],
-    ['RATE', `${w.stats.fireRate}/s`, b ? b.fireRate : null, false, w.stats.fireRate],
+    ['RATE', `${w.stats.fireRate}/s`, b ? b.fireRate : null, false, w.stats.fireRate, b ? b.fireRate : null, (n) => `${n}/s`],
     ['MAG', w.infinite ? '∞' : w.stats.mag, cw ? (cw.infinite ? Infinity : b.mag) : null, false, w.infinite ? Infinity : w.stats.mag],
-    ['RELOAD', `${w.stats.reload}s`, b ? b.reload : null, true, w.stats.reload],
+    ['RELOAD', `${w.stats.reload}s`, b ? b.reload : null, true, w.stats.reload, b ? b.reload : null, (n) => `${n}s`],
     ['CRIT', `×${w.stats.crit.toFixed(2)}`, b ? b.crit : null, false, w.stats.crit],
   ];
-  const statHTML = stats.map(([label, val, base, lower, raw]) => `<span>${label} ${deltaMarkup(val, base, lower, raw)}</span>`).join('');
+  const statHTML = stats.map(([label, val, base, lower, raw, rawBase, fmt]) => `<span>${label} ${deltaMarkup(val, base, lower, raw, rawBase === undefined ? base : rawBase, fmt || null)}</span>`).join('');
   return `<div class="incoming-card" style="--rc:${rc.color};--ec:${el.color}">
     <div class="ic-icon">${weaponIcon(w)}</div>
     <div class="ic-body">
@@ -116,21 +135,32 @@ function gearStatRows(g, compare) {
     if (c) {
       const d = statDelta(value, base, false);
       cls = d.cls;
-      if (cls !== 'neutral') mark = `<span class="arrow">${d.arrow}</span>`;
+      if (cls !== 'neutral') mark = diffMarkup(value - base, (n) => gearStatValue(key, n));
     }
-    rows.push(`<div class="ls-row"><span>${meta.label}</span><b class="${cls}">${mark}${gearStatValue(key, value)}</b></div>`);
+    rows.push(`<div class="ls-row"><span>${meta.label}</span><b class="${cls}">${gearStatValue(key, value)}${mark}</b></div>`);
   }
   return rows.join('');
 }
 
+function setChangeHTML(worn, g) {
+  if (!worn) return '';
+  const change = setChange(worn, g);
+  const lines = [
+    ...change.starts.map((key) => `<span class="set-up">Starts the ${GEAR_SETS[key].name} set bonus</span>`),
+    ...change.breaks.map((key) => `<span class="set-down">Breaks the ${GEAR_SETS[key].name} set bonus</span>`),
+  ];
+  return lines.length ? `<div class="lc-set-change">${lines.join('')}</div>` : '';
+}
+
 export function gearCardHTML(g, opts = {}) {
-  const { compare = null, active = false } = opts;
+  const { compare = null, active = false, worn = null } = opts;
   const rc = rarityOf(g);
   const info = GEAR_SLOTS[g.slot];
   const red = g.legendary
     ? `<div class="lc-red">“${g.redText}”</div><div class="lc-desc">${g.desc}</div>`
     : '';
   const flag = active ? '<span class="equipped-flag">WORN</span>' : `<span>VALUE $${g.value}</span>`;
+  const setNote = active ? '' : setChangeHTML(worn, g);
   return `<article class="loot-card gear-card r-${g.rarity}" data-gear-slot="${g.slot}" style="--rc:${rc.color};--ec:${rc.color}" aria-label="${g.name}">
     <div class="lc-head">
       <span class="lc-rarity">${rc.label}</span>
@@ -142,6 +172,7 @@ export function gearCardHTML(g, opts = {}) {
     ${red}
     <div class="lc-stats">${gearStatRows(g, compare)}</div>
     ${g.set ? `<div class="lc-set">${setText(g.set)}</div>` : ''}
+    ${setNote}
     <div class="lc-foot">${flag}<span>${info.label}</span></div>
   </article>`;
 }
