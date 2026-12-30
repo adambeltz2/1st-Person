@@ -113,7 +113,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     g.player.gear.sigil = gear('sigil', 'choir');
     g.player.bag.length = 0;
     const spare = gear('mask', 'bone');
-    spare.stats.swap = (spare.stats.swap || 0) + 12;
+    spare.stats.swap = (g.player.gear.mask.stats.swap || 0) + 12;
     g.player.bag.push(spare);
     g.player.slot = 0;
     g.player.weapons[0] = g.generateWeapon({ level: 1, rarity: 'common', type: 'pistol' });
