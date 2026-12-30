@@ -6,12 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Each floor in a normal or Daily Pit run has one optional bounty picked from its seed, shown on a small HUD line: kill 3 enemies, a melee kill, open the cursed chest, clear without healing, take no damage for 20 seconds, or clear with half the Ash Clock left. Clear it for a small reward in credits or seconds carried to the next floor (#174).
+
 ## [1.33.0] - 2026-12-30
 
 ### Added
 
 - Upgrade spare guns and spare bag gear for credits at the prep room bench, or in the Field Arsenal while in a prep room. Each UPGRADE raises an item one level and keeps its rarity, set, affixes and effect; stats and value go up with it. The price rises with level and rarity, and you get 2 upgrades per floor. Legendary items, worn gear and the held gun cannot be upgraded (#175).
-- Each floor in a normal or Daily Pit run has one optional bounty picked from its seed, shown on a small HUD line: kill 3 enemies, a melee kill, open the cursed chest, clear without healing, take no damage for 20 seconds, or clear with half the Ash Clock left. Clear it for a small reward in credits or seconds carried to the next floor (#174).
 
 ## [1.32.0] - 2026-12-30
 
