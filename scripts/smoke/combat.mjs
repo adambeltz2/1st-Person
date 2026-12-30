@@ -118,6 +118,7 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   }));
   check('a worn sigil shows its power on the HUD', !plainHud.hidden && plainHud.name === 'HOLD THE BELL' && plainHud.time === 'READY' && plainHud.hints, JSON.stringify(plainHud));
   await key('KeyQ', 'q');
+  await until(() => window.__game.player.relic.cooldown > 0, 'Hold the Bell to start its cooldown', 10);
   const bell = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,
     stop: window.__game.player.relic.clockStop,
