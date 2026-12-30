@@ -11,7 +11,7 @@ export default async function hint({ page, until, key, check, reload, startRun, 
     asked: window.__game.localSaveData().settings.lowQualitySuggested,
     stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}'),
     hidden: document.querySelector('#lowq-hint').classList.contains('hidden'),
-    toggle: document.querySelector('#set-lowq').textContent,
+    toggle: document.querySelector('#set-quality').textContent,
     focus: document.activeElement && document.activeElement.id,
   }));
 
@@ -25,7 +25,7 @@ export default async function hint({ page, until, key, check, reload, startRun, 
   await page(() => document.querySelector('#btn-lowq-on').click());
   await until(() => window.__game.state.mode === 'playing', 'play after Turn on');
   const on = await state();
-  check('Turn on sets and saves low quality, hides the hint and returns to play', on.mode === 'playing' && on.lowQuality === true && on.asked === true && on.stored.lowQuality === true && on.stored.lowQualitySuggested === true && on.hidden && on.toggle === 'ON', JSON.stringify(on));
+  check('Turn on sets and saves low quality, hides the hint and returns to play', on.mode === 'playing' && on.lowQuality === true && on.asked === true && on.stored.lowQuality === true && on.stored.lowQualitySuggested === true && on.hidden && on.toggle === 'LOW', JSON.stringify(on));
 
   // Low quality off and the hint unanswered again, then Not now with the keyboard.
   await page(() => {
@@ -33,6 +33,7 @@ export default async function hint({ page, until, key, check, reload, startRun, 
     s.lowQuality = false;
     s.lowQualitySuggested = false;
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify(s));
+    localStorage.removeItem('dust-and-bone-access-v1'); // the device's quality choice
   });
   await reload();
   await startRun();
@@ -43,7 +44,7 @@ export default async function hint({ page, until, key, check, reload, startRun, 
   await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'playing', 'play after Not now');
   const later = await state();
-  check('Not now keeps low quality off, saves the answer and returns to play', later.mode === 'playing' && later.lowQuality === false && later.asked === true && later.stored.lowQualitySuggested === true && later.hidden && later.toggle === 'OFF', JSON.stringify(later));
+  check('Not now keeps low quality off, saves the answer and returns to play', later.mode === 'playing' && later.lowQuality === false && later.asked === true && later.stored.lowQualitySuggested === true && later.hidden && later.toggle === 'HIGH', JSON.stringify(later));
 
   // The answer sticks: the hint is not offered again, even after a reload.
   await page(() => window.__game.offerLowQuality());

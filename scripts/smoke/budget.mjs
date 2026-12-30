@@ -35,4 +35,20 @@ export default async function budget({ page, sleep, check, startRun }) {
     console.log(`     ${floor.name}: ${drawn.calls} draw calls, ${drawn.triangles} triangles (limits ${floor.calls}, ${floor.triangles})`);
     await sleep(100);
   }
+
+  // The quality button: Low drops shadows, Max draws finer ones, and High comes back.
+  const levels = await page(() => {
+    const g = window.__game;
+    const button = document.querySelector('#set-quality');
+    const read = () => {
+      let size = 0;
+      g.scene.traverse((o) => { if (o.isDirectionalLight && o.castShadow) size = Math.max(size, o.shadow.mapSize.x); });
+      return { label: button.textContent, shadows: g.renderer.shadowMap.enabled, size, low: g.localSaveData().settings.lowQuality };
+    };
+    const seen = [read()];
+    for (let i = 0; i < 3; i++) { button.click(); seen.push(read()); }
+    return seen;
+  });
+  const [high, max, low, back] = levels;
+  check('the quality button switches shadows and keeps the older low setting in step', high.label === 'HIGH' && max.label === 'MAX' && max.size === 4096 && low.label === 'LOW' && !low.shadows && low.low === true && back.label === 'HIGH' && back.shadows && back.size === 2048 && back.low === false, JSON.stringify(levels));
 }

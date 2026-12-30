@@ -67,6 +67,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
 | `src/transfer.js` | Save transfer: a short `DB1-` text code with records and settings for Export save and Import save on the title screen. Never includes the Daily Pit best or streak. |
 | `src/captions.js` | Optional captions for warning sounds. |
+| `src/quality.js` | The Low / High / Max graphics levels. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
 | `src/damage.js` | Damage to enemies, elemental and legendary effects, damage over time. |
 | `src/options.js` | The pause screen's settings, keyboard and controller button bindings and accessibility switches. |
