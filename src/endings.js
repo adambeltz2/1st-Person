@@ -1,6 +1,7 @@
 // The death and victory screens, run stats and the copyable summary.
 import { RARITIES } from './loot.js';
 import { runSummary, seedLinkText } from './run.js';
+import { RULES, twistFor } from './rules.js';
 
 export function createEndings({
   player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, failMission, champion,
@@ -45,6 +46,7 @@ export function createEndings({
       outcome: state.mode === 'victory' ? 'Won' : state.mode === 'sealed' ? 'Sealed in' : 'Fell',
       depth: state.wave, kills: state.run.kills, seed: state.seed.label,
       dailyDate: state.seed.kind === 'daily' ? state.seed.date : null,
+      twist: state.seed.kind === 'daily' ? RULES[twistFor(state.seed.date)].name : null,
       gun: best ? best.name : null, seconds: elapsed / 1000, grades: state.run.grades,
     });
     for (const button of document.querySelectorAll('.btn-summary')) button.textContent = 'COPY SUMMARY';

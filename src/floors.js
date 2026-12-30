@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { generateLayout, CHAMPIONS, bossFor } from './dungeon.js';
 import { MISSIONS, mothersFlats } from './war.js';
 import { themeFor } from './themes.js';
-import { RULES, ruleFor, applyRule } from './rules.js';
+import { RULES, floorRule, applyRule } from './rules.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
 import { toonMaterial, boxMesh } from './render.js';
@@ -120,7 +120,7 @@ export function createFloors({
     const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n), kind });
     war.prepare(layout);
     layout.theme = themeFor(n, state.seed.seed);
-    if (!state.war && !state.practice && layout.kind !== 'boss') applyRule(layout, ruleFor(n, state.seed.seed));
+    if (!state.war && !state.practice && layout.kind !== 'boss') applyRule(layout, floorRule(n, state.seed));
     if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
     els.waveChip.classList.remove('hidden');
     state.layout = layout;
@@ -166,7 +166,7 @@ export function createFloors({
       showBanner(`DEPTH ${n}`, FLOOR_TITLES[n - 1] || 'DEEPER STILL', n === 1 ? 'Gear up. Beat the Ash Clock. Go down.' : 'New ground. Same hunger.', 2500, false);
     }
     const rule = RULES[layout.rule];
-    if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · FLOOR RULE`, rule.name, rule.text, 4000, true);
+    if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · ${state.seed.kind === 'daily' ? 'DAILY TWIST' : 'FLOOR RULE'}`, rule.name, rule.text, 4000, true);
     // Arm the Ash Clock and fire floor-start gear effects.
     startFloorClock(layout);
     if (player.gearMods.effects.warden) player.shield = player.maxShield;

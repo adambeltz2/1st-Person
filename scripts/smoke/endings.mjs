@@ -112,6 +112,14 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await key('Escape', 'Escape');
   check('Esc closes Run History back to the title', await page(() => window.__game.state.mode === 'menu' && !window.__game.state.historyOpen && !document.querySelector('#menu').classList.contains('hidden')));
   await page(() => document.querySelector('#btn-history').click());
+  await page(() => {
+    window.__smokeClip = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__smokeClip = t; return Promise.resolve(); } } });
+    document.querySelector('#btn-history-copy').click();
+  });
+  await sleep(50);
+  const report = await page(() => ({ clip: window.__smokeClip, label: document.querySelector('#btn-history-copy').textContent }));
+  check('Copy report copies the listed runs with floor times', report.label === 'REPORT COPIED' && report.clip.includes('fell at depth 1') && report.clip.includes('floors 1:0:42 swift'), JSON.stringify(report));
   const armed = await page(() => { const b = document.querySelector('#btn-history-clear'); b.click(); return { text: b.textContent, runs: window.__game.history.list().length }; });
   const cleared = await page(() => { document.querySelector('#btn-history-clear').click(); return window.__game.history.list().length; });
   check('clearing the history takes two presses', armed.runs === 1 && armed.text === 'PRESS AGAIN TO CLEAR' && cleared === 0, JSON.stringify({ armed, cleared }));

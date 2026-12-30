@@ -73,7 +73,18 @@ export function runHTML(entry) {
     + '</article>';
 }
 
-export function createHistory({ els, state, readStorage, writeStorage, audio, ensurePadFocus, bestGun }) {
+// Every listed run as plain text, to paste into a bug report or balance note. It holds
+// nothing about the player.
+export function historyReport(list, version) {
+  const runs = normalizeHistory(list);
+  return [`DUST & BONE v${version} · run report · ${runs.length} run${runs.length === 1 ? '' : 's'}`, ...runs.map((r) => [
+    `${r.daily ? 'Daily · ' : ''}seed ${r.seed} · ${OUTCOMES[r.outcome].toLowerCase()} at depth ${r.depth}${r.won ? ' · champion' : ''} · ${r.kills} kills · ${runTime(r.seconds)} · ${r.gun || 'no gun'}`,
+    `  grades swift ${r.grades.swift} / steady ${r.grades.steady} / scraped ${r.grades.scraped}`,
+    ...(r.floors.length ? [`  floors ${r.floors.map((f) => `${f.d}:${runTime(f.s)} ${f.g}`).join(', ')}`] : []),
+  ].join('\n'))].join('\n');
+}
+
+export function createHistory({ els, state, readStorage, writeStorage, audio, ensurePadFocus, bestGun, version }) {
   let armed = false; // Clear History was pressed once and waits for the second press
 
   const list = () => normalizeHistory(readStorage(KEY, []));
@@ -97,6 +108,15 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     els.historyRuns.innerHTML = runs.length ? runs.map(runHTML).join('') : '<p class="codex-sub">No runs yet. Enter the Pit and come back.</p>';
     els.btnHistoryClear.textContent = armed ? 'PRESS AGAIN TO CLEAR' : 'CLEAR HISTORY';
     els.btnHistoryClear.disabled = !runs.length;
+    els.btnHistoryCopy.disabled = !runs.length;
+    els.btnHistoryCopy.textContent = 'COPY REPORT';
+  }
+
+  function copy() {
+    const done = (ok) => { els.btnHistoryCopy.textContent = ok ? 'REPORT COPIED' : 'COPY FAILED'; };
+    if (!navigator.clipboard) { done(false); return; }
+    navigator.clipboard.writeText(historyReport(list(), version)).then(() => done(true), () => done(false));
+    audio.ui();
   }
 
   function open() {
@@ -131,5 +151,5 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     audio.ui();
   }
 
-  return { record, open, close, reset, clear, list };
+  return { record, open, close, reset, clear, copy, list };
 }

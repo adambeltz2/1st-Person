@@ -1,11 +1,17 @@
 // The soundtrack: industrial metal made on the fly, so there are no audio files. Drums
-// and a distorted guitar, in four moods.
+// and a distorted guitar, in five moods.
 //   calm    the title screen and prep room: a heavy half-time stomp
 //   explore a floor with nothing awake yet: palm-muted chugs and a steady beat
 //   fight   the full kit at speed with the riff
 //   boss    faster still, with double kick drum
+//   last    the Ash Clock is nearly out: everything at once, under a tolling bell
 
-const BPM = { calm: 140, explore: 160, fight: 180, boss: 196 };
+const BPM = { calm: 140, explore: 160, fight: 180, boss: 196, last: 210 };
+
+export const LAST_SECONDS = 15;
+// True when a running Ash Clock is nearly out.
+export const clockRunningOut = (clock, waveInProgress) => !!(waveInProgress && clock && clock.active && clock.limit && !clock.sealed
+  && clock.left > 0 && clock.left <= LAST_SECONDS);
 const E = 41.2; // the guitar's low string, tuned down
 // Riffs in semitones above E, a bar of sixteenths each. A number is a palm-muted chug,
 // [n, len] a chord left ringing for `len` sixteenths, null a rest.
@@ -145,7 +151,12 @@ export class Music {
     }
 
     // The riff. The guitar plays it in every mood but calm; boss fights start on the busiest one.
-    const riff = RIFFS[(mood === 'boss' ? phrase + 2 : phrase) % RIFFS.length];
+    const heavy = mood === 'boss' || mood === 'last';
+    const riff = RIFFS[(heavy ? phrase + 2 : phrase) % RIFFS.length];
+    if (mood === 'last' && s % 8 === 0) {
+      // The bell: a low toll with a clashing partial, above the band.
+      for (const [f, g] of [[220, 0.22], [523, 0.09]]) this.hit(t, sixteenth * 7, g, this.out, { type: 'sine', freq: f, room: true });
+    }
     const note = riff[s];
     if (Array.isArray(note)) this.chord(note[0], t, sixteenth * note[1] * 1.1, true);
     else if (note !== null) this.chord(note, t, sixteenth * 0.85, false);
@@ -158,7 +169,7 @@ export class Music {
     }
 
     const fill = bar === 3 && s >= 12;
-    if (mood === 'boss') {
+    if (heavy) {
       // Double kick under everything.
       if (s !== 4 && s !== 12) this.kick(t, s % 4 === 0 ? 1 : 0.7);
       if (s % 4 === 2 && !fill) this.snare(t, 0.55);
