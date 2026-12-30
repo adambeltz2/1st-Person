@@ -139,12 +139,14 @@ export default async function loot({ page, until, key, check, startRun }) {
   const benchBulkDone = await page(() => ({
     credits: window.__game.state.credits,
     bag: window.__game.player.bag.map((b) => b.id),
+    locked: window.__bulkLocked,
+    rare: window.__bulkRare,
     gun1: window.__game.player.weapons[1],
     gun2: !!window.__game.player.weapons[2],
     gun3: !!window.__game.player.weapons[3],
     disabled: !!document.querySelector('#bench-bulk button')?.disabled,
   }));
-  check('bulk salvage takes only unlocked common spares and pays the shown credits', benchBulkDone.credits === 190 && benchBulkDone.bag.length === 2 && benchBulkDone.bag.includes(window.__bulkLocked) && benchBulkDone.bag.includes(window.__bulkRare) && benchBulkDone.gun1 === null && benchBulkDone.gun2 && benchBulkDone.gun3 && benchBulkDone.disabled, JSON.stringify(benchBulkDone));
+  check('bulk salvage takes only unlocked common spares and pays the shown credits', benchBulkDone.credits === 190 && benchBulkDone.bag.length === 2 && benchBulkDone.bag.includes(benchBulkDone.locked) && benchBulkDone.bag.includes(benchBulkDone.rare) && benchBulkDone.gun1 === null && benchBulkDone.gun2 && benchBulkDone.gun3 && benchBulkDone.disabled, JSON.stringify(benchBulkDone));
   const benchLock = await page(() => {
     document.querySelector('#bench-items [data-lock="bag:1"]')?.click();
     let saved = false;
