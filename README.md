@@ -62,6 +62,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits. The bench beside it salvages spare gear and spare guns for credits (30% of value, 50% for legendary items). Lock any gun or gear card to keep it safe from salvage, and use SALVAGE ALL COMMON at the bench to clear common spares in one step.
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
 - **Install and play offline.** The live site is a web app: install it from your browser's address bar or menu, and it plays offline after the first load. The built game, fonts and Firebase files are cached under a versioned cache, and a new release replaces the old one. Cloud sign-in and sync need a connection and fail quietly offline; local records and settings still save.
+- **Move your progress.** EXPORT SAVE and IMPORT SAVE on the title screen turn your records and settings into one short text code. Copy or download it, then paste it on another browser and press Import code. Records keep the best of both copies. Your Daily Pit best and streak are not in the code.
 - **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large), a fullscreen button, and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can set the stick deadzone, right-stick aim speed and vibration on the same screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on the low-quality preset. It never turns it on without a click, and Not now is saved. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
 
 ### Controls
@@ -162,6 +163,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
+| `src/transfer.js` | Save transfer: the export and import text code for records and settings. |
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |

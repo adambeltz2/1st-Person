@@ -175,4 +175,62 @@ export default async function endings({ page, until, sleep, key, check, startRun
   const cleared = await page(() => { document.querySelector('#btn-history-clear').click(); return window.__game.history.list().length; });
   check('clearing the history takes two presses', armed.runs === 1 && armed.text === 'PRESS AGAIN TO CLEAR' && cleared === 0, JSON.stringify({ armed, cleared }));
   await page(() => document.querySelector('#btn-history-close').click());
+
+  // Save transfer: export a code, copy and download it, then import it into a fresh save.
+  await page(() => {
+    localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 4, totalKills: 120, legendaries: 2 }));
+    localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
+    localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true, volume: 0.2, sensitivity: 2, invertY: true }));
+  });
+  await reload();
+  await page(() => document.querySelector('#btn-export-save').click());
+  const exported = await page(() => ({ open: !document.querySelector('#transfer').classList.contains('hidden'), hidden: document.querySelector('#menu').classList.contains('hidden'), code: document.querySelector('#transfer-code').value, status: document.querySelector('#transfer-status').textContent }));
+  check('Export save opens a short save code on the title', exported.open && exported.hidden && exported.code.startsWith('DB1-') && exported.code.length < 800 && exported.status === 'Code ready. Copy or download it.', JSON.stringify(exported));
+  await page(() => {
+    window.__smokeClip = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__smokeClip = t; return Promise.resolve(); } } });
+    document.querySelector('#btn-transfer-copy').click();
+  });
+  await sleep(50);
+  const copiedCode = await page(() => ({ clip: window.__smokeClip, status: document.querySelector('#transfer-status').textContent }));
+  check('Copy code puts the save code on the clipboard', copiedCode.clip === exported.code && copiedCode.status === 'Save code copied.', JSON.stringify(copiedCode));
+  const downloadedCode = await page(() => {
+    let name = '', size = 0;
+    const create = URL.createObjectURL;
+    const origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => { size = blob.size; return create.call(URL, blob); };
+    HTMLAnchorElement.prototype.click = function () { name = this.download; };
+    document.querySelector('#btn-transfer-download').click();
+    HTMLAnchorElement.prototype.click = origClick;
+    URL.createObjectURL = create;
+    return { name, size, status: document.querySelector('#transfer-status').textContent };
+  });
+  check('Download code saves the code as a text file', downloadedCode.name === 'dust-and-bone-save.txt' && downloadedCode.size > 10 && downloadedCode.status === 'Downloaded dust-and-bone-save.txt.', JSON.stringify(downloadedCode));
+  await page(() => document.querySelector('#btn-transfer-close').click());
+  check('Closing Save Transfer returns to the title', await page(() => !window.__game.state.transferOpen && !document.querySelector('#menu').classList.contains('hidden') && document.querySelector('#transfer').classList.contains('hidden')));
+
+  await page(() => {
+    localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 1, totalKills: 10, legendaries: 0 }));
+    localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true }));
+    localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
+  });
+  await reload();
+  await page(() => document.querySelector('#btn-import-save').click());
+  const importOpen = await page(() => ({ open: !document.querySelector('#transfer').classList.contains('hidden'), empty: document.querySelector('#transfer-code').value === '', status: document.querySelector('#transfer-status').textContent }));
+  await page((code) => { document.querySelector('#transfer-code').value = code; document.querySelector('#btn-transfer-import').click(); }, exported.code);
+  const imported = await page(() => ({
+    record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}'),
+    settings: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}'),
+    daily: JSON.parse(localStorage.getItem('dust-and-bone-daily-v1') || 'null'),
+    title: { wave: document.querySelector('#menu-best-wave').textContent, kills: document.querySelector('#menu-best-kills').textContent, legs: document.querySelector('#menu-best-legs').textContent, sensitivity: document.querySelector('#set-sensitivity').value, invert: document.querySelector('#set-invert').textContent },
+    status: document.querySelector('#transfer-status').textContent,
+    error: document.querySelector('#transfer-status').classList.contains('error'),
+  }));
+  check('Import save opens an empty code box', importOpen.open && importOpen.empty && importOpen.status === 'Paste a save code, then press Import code.', JSON.stringify(importOpen));
+  check('Import restores records and settings but never the Daily Pit best', imported.record.bestWave === 4 && imported.record.totalKills === 120 && imported.record.legendaries === 2 && imported.settings.volume === 0.2 && imported.settings.sensitivity === 2 && imported.settings.invertY === true && imported.title.wave === '4' && imported.title.kills === '120' && imported.title.legs === '2' && imported.title.sensitivity === '200' && imported.title.invert === 'ON' && imported.daily?.date === '2099-01-02' && imported.daily?.depth === 7 && imported.daily?.kills === 77 && imported.status === 'Imported. Best depth 4, 120 kills, 2 legendaries. Settings restored.' && !imported.error, JSON.stringify(imported));
+  await page(() => { document.querySelector('#transfer-code').value = 'not a save'; document.querySelector('#btn-transfer-import').click(); });
+  const rejectedCode = await page(() => ({ status: document.querySelector('#transfer-status').textContent, error: document.querySelector('#transfer-status').classList.contains('error'), record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}') }));
+  check('a bad save code is rejected and changes nothing', rejectedCode.error && rejectedCode.status === 'That is not a DUST & BONE save code.' && rejectedCode.record.bestWave === 4 && rejectedCode.record.totalKills === 120, JSON.stringify(rejectedCode));
+  await key('Escape', 'Escape');
+  check('Esc closes Save Transfer back to the title', await page(() => window.__game.state.mode === 'menu' && !window.__game.state.transferOpen && !document.querySelector('#menu').classList.contains('hidden') && document.querySelector('#transfer').classList.contains('hidden')));
 }

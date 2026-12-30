@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The game can be installed from the browser and played offline after the first load. It has a web app manifest with icons and a service worker that keeps the built game shell, fonts and Firebase files in a versioned cache. Cloud sign-in and sync stay online and fail quietly; records and settings still save on the device (#161).
+- EXPORT SAVE and IMPORT SAVE on the title screen move your records and settings to another browser with one short text code. Copy or download the code, then paste it in and press Import code. Records keep the best of both copies, settings come from the code, and your Daily Pit best and streak are never included (#164).
 
 ## [1.30.0] - 2026-12-30
 
