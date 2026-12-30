@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-30
+
 ### Added
 
 - Each new glory rank pays a one-time credits reward (100, 250, 500 and 1000 credits) and shows a rank-up banner when a won mission ends. The paid ranks are saved in the champion profile, which syncs with cloud saves, so each rank pays once (#226). **Owner:** publish `firestore.rules` in the Firebase console; the champion profile has a new field.
