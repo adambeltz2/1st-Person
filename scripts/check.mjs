@@ -26,6 +26,7 @@ import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js'
 import { addRun, historyReport, historyTotals, normalizeHistory, runHTML, HISTORY_CAP } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
+import { CAPTIONS } from '../src/captions.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -589,6 +590,8 @@ const clock = { active: true, limit: 90, left: LAST_SECONDS, sealed: false };
 check('the music changes only when a running clock is nearly out', clockRunningOut(clock, true) && !clockRunningOut(clock, false) && !clockRunningOut({ ...clock, left: LAST_SECONDS + 1 }, true) && !clockRunningOut({ ...clock, active: false }, true) && !clockRunningOut({ ...clock, left: 0 }, true) && !clockRunningOut(null, true));
 const report = historyReport([{ id: 1, outcome: 'fell', depth: 4, kills: 9, seconds: 125, seed: 'abc', floors: [{ d: 1, s: 40, g: 'swift' }] }], '9.9.9');
 check('the run report lists each run with its floor times', report.startsWith('DUST & BONE v9.9.9') && report.includes('seed abc · fell at depth 4') && report.includes('floors 1:0:40 swift') && !historyReport([], '1').includes('floors'));
+const audioSource = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
+check('every caption has a sound that raises it', Object.keys(CAPTIONS).every((cue) => audioSource.includes(`'${cue}'`)) && Object.values(CAPTIONS).every((t) => t.startsWith('[') && t.length < 60));
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- Optional sound captions on the pause screen, for the Last Bell, the sealing gate, champion roars and lit fuses (#112).
 - The Daily Pit has one twist each day, such as Long Bell or Powder Floor, shown on the title screen and in the run summary (#117).
 - The music changes in the last 15 seconds of the Ash Clock: faster, with a tolling bell (#99).
 - COPY REPORT on the Run History screen copies every listed run as plain text (#257).
