@@ -32,6 +32,7 @@ import { ELEMENTS } from '../src/loot.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
+import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -636,6 +637,23 @@ check('a phone gets the keyboard notice', touchOnlyDevice(device(true, false, fa
 check('a desktop does not get the keyboard notice', !touchOnlyDevice(device(false, true, true)));
 check('a touch laptop with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, true)));
 check('a tablet with a mouse does not get the keyboard notice', !touchOnlyDevice(device(true, true, false)));
+const transferSettings = { ...normalizeSettings({}), volume: 0.2, sensitivity: 2, invertY: true, bindings: { ...normalizeSettings({}).bindings, forward: 'KeyI' } };
+const transferSave = { record: { bestWave: 4, totalKills: 120, legendaries: 2 }, settings: transferSettings, daily: { date: '2026-12-30', depth: 9, kills: 99 }, streak: { last: '2026-12-30', count: 5 } };
+const saveCode = encodeSave(transferSave);
+const decodedSave = decodeSave(saveCode);
+check('a save code starts with its prefix and stays short', saveCode.startsWith(TRANSFER_PREFIX) && saveCode.length < 800, `${saveCode.length} chars`);
+check('a save code carries records and settings', decodedSave.ok && decodedSave.record.bestWave === 4 && decodedSave.record.totalKills === 120 && decodedSave.record.legendaries === 2 && decodedSave.settings.volume === 0.2 && decodedSave.settings.sensitivity === 2 && decodedSave.settings.invertY === true && decodedSave.settings.bindings.forward === 'KeyI', JSON.stringify(decodedSave));
+check('a save code never carries the Daily Pit best or streak', encodeSave({ ...transferSave, daily: null, streak: null }) === saveCode && Object.keys(decodedSave).sort().join() === 'ok,record,settings', Object.keys(decodedSave).join());
+check('a save code with defaults is very short', encodeSave({ record: {}, settings: {} }).length < 60 && decodeSave(encodeSave({ record: {}, settings: {} })).ok);
+const fakeCode = (obj) => TRANSFER_PREFIX + Buffer.from(JSON.stringify(obj)).toString('base64url');
+check('empty and unknown save codes are rejected with a reason', !decodeSave('').ok && decodeSave('').error.includes('Paste') && !decodeSave('hello').ok && decodeSave('hello').error.includes('not a DUST') && !decodeSave('DB1-%%%%').ok && !decodeSave(TRANSFER_PREFIX + Buffer.from('not json').toString('base64url')).ok);
+check('a save code from a newer game version is rejected', !decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).ok && decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).error.includes('newer version'));
+check('a save code missing records or settings is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2], s: {} })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: null })).ok && !decodeSave(fakeCode({ v: 1, r: ['x', 1, 2], s: {} })).ok && decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {} })).ok);
+const mergedTransfer = mergeTransfer({ record: { bestWave: 7, totalKills: 10, legendaries: 5 }, settings: normalizeSettings({}) }, decodedSave);
+check('importing a code keeps the best records and takes the code settings', mergedTransfer.record.bestWave === 7 && mergedTransfer.record.totalKills === 120 && mergedTransfer.record.legendaries === 5 && mergedTransfer.settings.volume === 0.2 && mergedTransfer.settings.bindings.forward === 'KeyI' && !('daily' in mergedTransfer));
+check('junk records are clamped and never negative', normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).bestWave === 0 && normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).totalKills === 0 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).bestWave === 9999 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).legendaries === 1e9);
+check('the import report lists what was restored', transferReport(mergedTransfer.record) === 'Imported. Best depth 7, 120 kills, 5 legendaries. Settings restored.');
+console.log('save transfer: code round trip, merge and reject paths checked');
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);

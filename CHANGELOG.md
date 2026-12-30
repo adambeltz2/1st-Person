@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- EXPORT SAVE and IMPORT SAVE on the title screen move your records and settings to another browser with one short text code. Copy or download the code, then paste it in and press Import code. Records keep the best of both copies, settings come from the code, and your Daily Pit best and streak are never included (#164).
+
 ## [1.30.0] - 2026-12-30
 
 ### Added
