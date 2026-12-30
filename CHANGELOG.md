@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-30
+
 ### Added
 
 - **Run History** on the title screen lists your last 20 runs: how each ended, depth, kills, time, best gun and the clear time of every floor, with totals at the top. It stays on this device (#115).
