@@ -171,6 +171,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/palette.js` | Colorblind colours and rarity shapes. |
 | `src/damage.js` | Damage to enemies, elemental and legendary effects, damage over time. |
 | `src/options.js` | The pause screen's settings, key bindings and accessibility switches. |
+| `showroom.html`, `src/showroom/` | The graphics test room, on its own page (see docs/GRAPHICS.md). |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
 | `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
