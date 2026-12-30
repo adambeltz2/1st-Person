@@ -151,6 +151,18 @@ Four slots, one item each. Gear rolls the same rarity ladder as guns (common, un
 - Gear level comes from `lootLevel() = 1 + (depth − 1) × 1.1 + (level − 1) × 0.25`.
 - Value is `(14 + 8 × level) × rarity value multiplier` (displayed only).
 
+### Sigil powers
+
+A worn sigil gives one active power, used with `Q` or D-pad down by default (both can be rebound). No sigil means no power and no HUD prompt. The HUD shows the power name and cooldown; the cooldown stops while paused, in the Field Arsenal and in the Ash Market, and resets to ready when a floor starts and on a new run.
+
+| Sigil | Power | Effect | Cooldown |
+| --- | --- | --- | --- |
+| Any sigil except Hare's Heart (plain or Toll Keeper) | Hold the Bell | Stops the Ash Clock for 3 seconds | 45 s |
+| Hare's Heart | Hare's Leap | Adds 4 seconds to the Ash Clock (capped at the floor limit) and +20% move speed for 2 seconds | 60 s |
+
+- Numbers live in `src/relic.js` (`RELIC_*` constants and `SIGIL_POWERS`). They are first-pass values; tune them after a play test.
+- A power only works while the Ash Clock is running. The round resets when a new run starts.
+
 ### Legendary gear
 
 | Name | Slot | Effect | Stats at level 1 (flat stats scale +12% per level) |
@@ -158,7 +170,7 @@ Four slots, one item each. Gear rolls the same rarity ladder as guns (common, un
 | Warden's Oath | Plating | Shield starts full on every floor; +40% recharge | 59 shield, 15 health, +40% recharge |
 | Windstep | Boots | +10% move, +6% sprint; each kill gives +8% speed for 4 s, up to 3 stacks | as listed |
 | Quickdraw | Mask | +25% reload speed, +35% swap speed | as listed |
-| Hare's Heart | Sigil | +8 s on the Ash Clock; each kill adds 0.6 s (capped at the limit) | 8 s clock, +2 luck |
+| Hare's Heart | Sigil | +8 s on the Ash Clock; each kill adds 0.6 s (capped at the limit). Active: Hare's Leap (+4 s, +20% move speed for 2 s, 60 s cooldown) | 8 s clock, +2 luck |
 
 Legendary gear has red text. `effect` keys (`warden`, `windstep`, `hare`) are read from `player.gearMods.effects` in `src/main.js`.
 
@@ -214,6 +226,7 @@ Where to change numbers:
 | Upgrade prices and cap | `src/loot.js`: `upgradePrice`, `UPGRADE_RARITY_MULT`, `UPGRADE_CAP` |
 | Floor bounty goals and rewards | `src/bounties.js`: `BOUNTIES`, `BOUNTY_NO_DAMAGE_SECONDS`, `BOUNTY_CARRY_SECONDS` |
 | Legendary gear | `src/loot.js`: `GEAR_LEGENDARIES`; effects in `src/main.js` |
+| Sigil powers and cooldowns | `src/relic.js`: `SIGIL_POWERS`, `RELIC_*` constants; use in `src/main.js` |
 | Drop rates | `src/main.js`: `spawnDrops` |
 
 After any change:

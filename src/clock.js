@@ -1,6 +1,7 @@
 // The Ash Clock: the floor timer, its grades, rewards and HUD.
 import { CLOCK_CARRY_CAP, clockGrade, clockCarry } from './dungeon.js';
 import { generateGear } from './loot.js';
+import { resetRelicState } from './relic.js';
 import { clamp } from './render.js';
 
 export function createClock({
@@ -24,6 +25,7 @@ export function createClock({
 
   // Build the timer for a fresh floor: floor limit + carried time + sigil seconds.
   function startFloorClock(layout) {
+    resetRelicState(player.relic);
     const base = layout && layout.clockLimit ? layout.clockLimit : 0;
     const carryNext = state.clock ? (state.clock.carryNext || 0) : 0;
     const carry = Math.min(CLOCK_CARRY_CAP, carryNext);
@@ -65,6 +67,8 @@ export function createClock({
       }
     }
     if (!c.active || !state.waveInProgress) return;
+    // Hold the Bell freezes the clock while its timer runs.
+    if (player.relic && player.relic.clockStop > 0) return;
     if (c.grace > 0) { c.grace = Math.max(0, c.grace - dt); return; }
     const before = c.left;
     c.left = Math.max(0, c.left - dt);

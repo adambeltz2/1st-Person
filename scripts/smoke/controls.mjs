@@ -163,5 +163,20 @@ export default async function controls({ page, send, sessionId, until, gameSecon
     stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').padBindings,
   }));
   check('Reset controller restores the defaults', padReset.jump === 'A' && padReset.pause === 'START' && padReset.stored?.jump === 0 && padReset.stored?.pause === 9, JSON.stringify(padReset));
+  await press(1); // B resumes after the pause-screen test
+  await until(() => window.__game.state.mode === 'playing', 'resume before the sigil power check');
+  await page(() => {
+    const g = window.__game;
+    g.beginFloor(2, 3);
+    g.equipGear('sigil', g.generateGear({ slot: 'sigil', rarity: 'common', level: 1 }));
+  });
+  await frames();
+  await press(13); // D-pad down
+  const padRelic = await page(() => ({
+    cooldown: window.__game.player.relic.cooldown,
+    name: document.querySelector('#relic-name').textContent,
+    hidden: document.querySelector('#relic-status').classList.contains('hidden'),
+  }));
+  check('controller D-pad down uses the sigil power', padRelic.cooldown > 0 && padRelic.name === 'HOLD THE BELL' && !padRelic.hidden, JSON.stringify(padRelic));
   await page(() => { navigator.getGamepads = () => []; });
 }

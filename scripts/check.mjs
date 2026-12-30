@@ -31,6 +31,7 @@ import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
+import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_BELL_COOLDOWN, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, RELIC_HARE_COOLDOWN, powerForSigil, createRelicState, resetRelicState, tickRelicCooldown } from '../src/relic.js';
 import { shardAreas } from './smoke/shards.mjs';
 import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
@@ -277,7 +278,9 @@ const startBtn = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.START])], []);
 check('Start pauses', startBtn && startBtn.pause);
 const repeatA = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.A])], faceA.buttons);
 check('held button is not a new press', repeatA && !repeatA.jump && !repeatA.confirm);
-check('every remappable controller action has a label and a unique default button', PAD_ACTIONS.length === 8 && new Set(PAD_ACTIONS.map((a) => a.id)).size === PAD_ACTIONS.length && new Set(Object.values(DEFAULT_PAD_BINDINGS)).size === PAD_ACTIONS.length && PAD_ACTIONS.every((a) => !!a.label && isPadButton(DEFAULT_PAD_BINDINGS[a.id])));
+check('every remappable controller action has a label and a unique default button', PAD_ACTIONS.length === 9 && new Set(PAD_ACTIONS.map((a) => a.id)).size === PAD_ACTIONS.length && new Set(Object.values(DEFAULT_PAD_BINDINGS)).size === PAD_ACTIONS.length && PAD_ACTIONS.every((a) => !!a.label && isPadButton(DEFAULT_PAD_BINDINGS[a.id])));
+const relicPad = readPad([mockPad([0, 0, 0, 0], [PAD_BUTTONS.DOWN])], []);
+check('D-pad down uses the sigil power by default', relicPad && relicPad.relic);
 check('controller buttons have short player labels', padButtonLabel(PAD_BUTTONS.A) === 'A' && padButtonLabel(PAD_BUTTONS.B) === 'B' && padButtonLabel(PAD_BUTTONS.LB) === 'LB' && padButtonLabel(PAD_BUTTONS.BACK) === 'VIEW' && padButtonLabel(PAD_BUTTONS.START) === 'START' && padButtonLabel(PAD_BUTTONS.R3) === 'R3' && padButtonLabel(99) === '?' && PAD_CANCEL_BUTTON === PAD_BUTTONS.B);
 const padSwap = setPadBinding(DEFAULT_PAD_BINDINGS, 'jump', PAD_BUTTONS.RB);
 check('giving a used controller button swaps the two actions', padSwap.jump === PAD_BUTTONS.RB && padSwap.bomb === PAD_BUTTONS.A && new Set(Object.values(padSwap)).size === PAD_ACTIONS.length);
@@ -347,7 +350,8 @@ check('the hint is offered only when low quality is off and unanswered', shouldS
 check('the hint starts unanswered and keeps a saved answer', freshSettings.lowQualitySuggested === false && normalizeSettings({ lowQualitySuggested: true }).lowQualitySuggested === true);
 
 // --- Key bindings ------------------------------------------------------------
-check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 13 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
+check('every action has a label and a unique default key', BINDABLE_ACTIONS.length === 14 && new Set(BINDABLE_ACTIONS.map((a) => a.id)).size === BINDABLE_ACTIONS.length && new Set(Object.values(DEFAULT_BINDINGS)).size === BINDABLE_ACTIONS.length && BINDABLE_ACTIONS.every((a) => !!a.label && isBindableCode(DEFAULT_BINDINGS[a.id])));
+check('the sigil power starts on Q', DEFAULT_BINDINGS.relic === 'KeyQ' && actionForCode(DEFAULT_BINDINGS, 'KeyQ') === 'relic' && actionKeyLabel(DEFAULT_BINDINGS, 'relic') === 'Q');
 check('key labels use short player text', keyLabel('KeyW') === 'W' && keyLabel('ShiftRight') === 'SHIFT' && keyLabel('Space') === 'SPACE' && keyLabel('ArrowUp') === 'UP' && keyLabel('Digit5') === '5');
 check('old saves gain the default keys', JSON.stringify(freshSettings.bindings) === JSON.stringify(DEFAULT_BINDINGS));
 const savedKeys = normalizeSettings({ bindings: { forward: 'KeyI', sprint: 'ShiftRight', jump: 'Escape', interact: 'Digit1', melee: 'not-a-key' } }).bindings;
@@ -360,6 +364,18 @@ check('duplicate saved keys still leave one key per action', new Set(Object.valu
 check('key codes map back to actions', actionForCode(DEFAULT_BINDINGS, 'KeyW') === 'forward' && actionForCode(DEFAULT_BINDINGS, 'ShiftRight') === 'sprint' && actionForCode(DEFAULT_BINDINGS, 'Escape') === null && actionForCode(swapKeys, 'KeyS') === 'forward' && actionForCode(swapKeys, 'KeyW') === 'back');
 check('held keys follow the chosen keys', isActionDown({ ShiftRight: true }, DEFAULT_BINDINGS, 'sprint') && !isActionDown({ ArrowUp: true }, DEFAULT_BINDINGS, 'forward') && isActionDown({ KeyS: true }, swapKeys, 'forward'));
 check('hints show the chosen keys', bindingHint(DEFAULT_BINDINGS, 'move') === 'W A S D' && bindingHint(DEFAULT_BINDINGS, 'pause') === 'P / ESC' && bindingHint(DEFAULT_BINDINGS, 'pause-key') === 'P' && bindingHint({ ...DEFAULT_BINDINGS, interact: 'KeyF' }, 'interact') === 'F' && actionKeyLabel(swapKeys, 'back') === 'W');
+// --- Sigil active powers -----------------------------------------------------
+const plainSigil = generateGear({ slot: 'sigil', rarity: 'common', level: 1 });
+const hareSigil = generateGear({ slot: 'sigil', key: 'hare', forceLegendary: true, level: 1 });
+const tollSigil = generateGear({ slot: 'sigil', key: 'toll', forceLegendary: true, level: 1 });
+check('a worn sigil picks its active power', powerForSigil(null) === null && powerForSigil(generateGear({ slot: 'boots' })) === null && powerForSigil(plainSigil).id === 'bell' && powerForSigil(tollSigil).id === 'bell' && powerForSigil(hareSigil).id === 'hare');
+check('sigil power numbers stay modest', SIGIL_POWERS.bell.cooldown === 45 && SIGIL_POWERS.hare.cooldown === 60 && RELIC_CLOCK_STOP === 3 && RELIC_BELL_COOLDOWN === 45 && RELIC_HARE_CLOCK === 4 && RELIC_HARE_SPEED === 0.2 && RELIC_HARE_SPEED_TIME === 2 && RELIC_HARE_COOLDOWN === 60);
+check('the cooldown helper counts down and stops at zero', tickRelicCooldown(45, 10) === 35 && tickRelicCooldown(0.5, 1) === 0 && tickRelicCooldown(10, -3) === 10 && tickRelicCooldown(-5, 1) === 0);
+const relicState = createRelicState();
+relicState.cooldown = 45; relicState.clockStop = 3; relicState.speedTimer = 2;
+resetRelicState(relicState);
+check('reset readies the sigil power and clears its effects', relicState.cooldown === 0 && relicState.clockStop === 0 && relicState.speedTimer === 0 && createRelicState().cooldown === 0);
+
 const cloudKeys = { ...save(1, 0.8, 5), settings: { ...save(1, 0.8, 5).settings, bindings: swapKeys } };
 check('cloud merges keep saved key bindings', mergeSave(save(1, 0.3, 1), cloudKeys).settings.bindings.forward === 'KeyS');
 check('old saves gain the default controller buttons', JSON.stringify(freshSettings.padBindings) === JSON.stringify(DEFAULT_PAD_BINDINGS));
@@ -416,6 +432,9 @@ check('cloud rules allow every champion profile key', championRuleKeys.join() ==
 check('cloud rules keep the champion field optional and checked', !!validSaveBlock && validSaveBlock[1].includes("('champion' in d) || validChampion(d.champion)"));
 const docChampionRow = cloudDoc.split('\n').find((line) => line.startsWith('| `champion` |')) || '';
 check('cloud docs describe the champion profile fields', championKeys.every((k) => docChampionRow.includes('`' + k + '`')), docChampionRow);
+const manualHTML = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const manualBlock = manualHTML.slice(manualHTML.indexOf('id="manual"'), manualHTML.indexOf('id="loading"'));
+check('the Field Manual lists the sigil power control and powers', manualBlock.includes('data-key="relic"') && manualBlock.includes('data-pad="relic"') && manualBlock.includes('Use sigil power') && manualBlock.includes('Hold the Bell') && manualBlock.includes("Hare's Leap"));
 
 // Every enemy that can be met has a codex page; props do not.
 check('every enemy has one codex page', BESTIARY.map((b) => b.kind).sort().join() === Object.keys(ENEMY_INFO).filter((k) => !ENEMY_INFO[k].prop).sort().join());
@@ -800,6 +819,7 @@ check('the title-screen note takes plain lines from the current changelog versio
 check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
 console.log('save transfer: code round trip, merge and reject paths checked');
 console.log('whats-new: note lines and once-per-version rules checked');
+console.log('sigil powers: power by sigil, cooldown helper and Field Manual control checked');
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
