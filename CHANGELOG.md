@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-30
+
 ### Added
 
 - GRAPHICS TEST on the title screen opens a separate test room that shows how far the graphics could go, with a frame-rate counter and three quality levels. It is not part of the game.
