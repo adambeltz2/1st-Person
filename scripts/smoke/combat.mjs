@@ -1,5 +1,5 @@
 // Melee, bombs, the Fuse Pilgrim and the safe prep room.
-export default async function combat({ page, until, gameSeconds, key, check, startRun, sleep }) {
+export default async function combat({ page, send, sessionId, until, gameSeconds, key, check, startRun, sleep }) {
   await startRun();
   // Melee: hits what is in front, not what is behind.
   await page(() => {
@@ -239,6 +239,55 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   const dashDone = await page(() => ({ timer: window.__game.player.dash.timer, cooldown: window.__game.player.dash.cooldown }));
   check('Spur Dash ends quickly and its cooldown keeps counting down', dashDone.timer === 0 && dashDone.cooldown < 9.8, JSON.stringify(dashDone));
   await page(() => window.__game.useRelic());
+
+  // Exit line: once the floor is clear, a gold line leads to the gate and walking on it is faster.
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(2, 3, 'arena');
+    window.__quiet();
+    g.endFloor();
+  });
+  const line = await page(() => {
+    const g = window.__game, L = g.state.layout, path = g.exitLine.path;
+    return {
+      cleared: g.state.floorCleared && g.state.gateOpen,
+      active: g.exitLine.active,
+      visible: g.exitLine.mesh.visible,
+      points: path.length,
+      length: +g.exitLine.length.toFixed(2),
+      onFloor: path.length >= 2 && path.every((p) => L.floorAt(...L.cellOf(p.x, p.z))),
+      atPlayer: path.length >= 2 && Math.hypot(path[0].x - g.player.pos.x, path[0].z - g.player.pos.z) < 0.01,
+      atGate: path.length >= 2 && Math.hypot(path.at(-1).x - L.portal.x, path.at(-1).z - L.portal.z) < 0.01,
+      nearStart: g.exitLine.near(g.player.pos.x, g.player.pos.z),
+      nearFar: g.exitLine.near(L.entry.x + 100, L.entry.z + 100),
+    };
+  });
+  check('a cleared floor draws a gold line on the ground to the gate', line.cleared && line.active && line.visible && line.points >= 2 && line.points <= 30 && line.length > 2 && line.onFloor && line.atPlayer && line.atGate && line.nearStart && !line.nearFar, JSON.stringify(line));
+
+  // Walk the line with no sprint and no boots: the line itself is the boost.
+  await page(() => {
+    const g = window.__game, path = g.exitLine.path;
+    const a = path[0], b = path[1];
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+    g.player.yaw = Math.atan2(-dx / l, -dz / l);
+    g.player.sprinting = false;
+    g.player.relic.speedTimer = 0;
+    g.player.windstep.timer = 0;
+    g.equipGear('boots', null);
+  });
+  const hold = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);
+  await hold('keyDown', 'KeyW', 'w');
+  await gameSeconds(0.35);
+  const onLine = await page(() => ({
+    speed: Math.hypot(window.__game.player.vel.x, window.__game.player.vel.z),
+    near: window.__game.exitLine.near(window.__game.player.pos.x, window.__game.player.pos.z),
+  }));
+  await hold('keyUp', 'KeyW', 'w');
+  check('walking on the exit line moves you faster', onLine.near && onLine.speed > 6.2 && onLine.speed < 8, JSON.stringify(onLine));
+  await page(() => { const g = window.__game; g.state.prep = false; g.beginFloor(2, 3, 'arena'); });
+  check('a new floor removes the exit line', await page(() => !window.__game.exitLine.active && !window.__game.exitLine.mesh.visible));
+
   await page(() => window.__game.resetRun());
   const runReset = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,

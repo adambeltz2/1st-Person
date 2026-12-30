@@ -33,6 +33,7 @@ import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_BELL_COOLDOWN, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, RELIC_HARE_COOLDOWN, powerForSigil, sigilPowerText, createRelicState, resetRelicState, tickRelicCooldown } from '../src/relic.js';
 import { BOOT_DASH_TIME, BOOT_DASH_DISTANCE, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from '../src/dash.js';
+import { buildExitPath, exitLineNear, EXIT_LINE_SPEED, EXIT_LINE_REACH } from '../src/exitline.js';
 import { shardAreas } from './smoke/shards.mjs';
 import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
@@ -890,6 +891,38 @@ const sampleNews = `# Changelog\n\n## [Unreleased]\n\n- Not released yet (#1).\n
 const parsedNews = releaseNotes('9.9.9', sampleNews);
 check('the title-screen note takes plain lines from the current changelog version', parsedNews.length === 4 && parsedNews[0] === 'A bold line with code.' && parsedNews[1] === 'A second line.' && parsedNews[2] === 'Three.' && !parsedNews.join(' ').includes('#2') && releaseNotes('1.0.0', sampleNews).length === 0);
 check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
+// Exit line: once a floor is clear, the line runs from the player to the gate on the floor.
+let exitLineLayouts = 0;
+for (let depth = 1; depth <= 12; depth++) {
+  for (let seed = 1; seed <= 8; seed++) {
+    const layout = generateLayout({ depth, seed });
+    const from = layout.entry;
+    const path = buildExitPath(layout, from.x, from.z);
+    const where = `depth ${depth} seed ${seed} (${layout.kind})`;
+    const last = path[path.length - 1];
+    const onFloor = path.every((p) => layout.floorAt(...layout.cellOf(p.x, p.z)));
+    let segmentsClear = path.length >= 2;
+    for (let i = 1; i < path.length && segmentsClear; i++) {
+      const a = path[i - 1], b = path[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.4));
+      for (let k = 1; k < steps; k++) {
+        const x = a.x + (b.x - a.x) * (k / steps), z = a.z + (b.z - a.z) * (k / steps);
+        if (!layout.floorAt(...layout.cellOf(x, z)) || layout.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.2)) { segmentsClear = false; break; }
+      }
+    }
+    const mid = path.length >= 2 ? { x: (path[0].x + path[1].x) / 2, z: (path[0].z + path[1].z) / 2 } : from;
+    check('the exit line runs from the player to the gate on open floor',
+      path.length >= 2 && path.length <= layout.grid * layout.grid
+      && Math.hypot(path[0].x - from.x, path[0].z - from.z) < 1e-6
+      && !!last && Math.hypot(last.x - layout.portal.x, last.z - layout.portal.z) < 1e-6
+      && onFloor && segmentsClear
+      && exitLineNear(path, mid.x, mid.z) && !exitLineNear(path, layout.portal.x + 50, layout.portal.z + 50),
+      `${where}: ${path.length} points`);
+    if (path.length >= 2 && onFloor && segmentsClear) exitLineLayouts++;
+  }
+}
+check('every floor kind gets an exit line and it speeds you up', exitLineLayouts === 12 * 8 && EXIT_LINE_SPEED > 1 && EXIT_LINE_REACH > 0 && EXIT_LINE_REACH < 2, `${exitLineLayouts} layouts`);
+console.log('exit line: path follows open floor to the gate, clear of props, and the on-line reach checked');
 console.log('save transfer: code round trip, merge and reject paths checked');
 console.log('whats-new: note lines and once-per-version rules checked');
 console.log('sigil powers: power by sigil, cooldown helper and Field Manual control checked');

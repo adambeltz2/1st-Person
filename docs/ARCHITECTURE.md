@@ -29,6 +29,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/weapons.js` | The guns in your hands: firing, reloading, swapping and picking up. |
 | `src/inventory.js` | The Arsenal screen and the bench: salvage, upgrades, locks and bulk salvage. |
 | `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
+| `src/exitline.js` | The exit line shown once a floor is clear: the path on the floor grid from the player to the gate, the gold line mesh and the speed boost while you walk on it. The path helper is checked by `npm run check`. |
 | `src/practice.js` | Boss practice. `state.practice` marks a fight that must write no record, save, echo or title. |
 | `src/glory.js` | How much glory a won mission pays, and the ranks. |
 | `src/slowframes.js` | Watches frame times in play and decides when to offer the low-quality preset once. |
@@ -142,7 +143,7 @@ With the keyboard, menus use Tab and Shift+Tab to cycle the focusable controls o
   - Cleared floors: walking within 1.5 m of the portal calls `enterPrep()`; in the prep room the same check calls `descendFloor()`.
 - Prep room (`state.prep`, `generateLayout({ prep: true })`): no clock or spawns. Holds dummy enemies (`e.dummy`: no AI, no health loss, and they never lock the gear bag), the floor's uncollected loot, the market stall and an arsenal bench pickup (`kind: 'bench'`) that salvages spare gear and guns for credits. `lendAmmo()` fills guns for practice and `clearFloorEntities()` gives the real ammo back.
 - `maybeEndFloor()` is called from `killEnemy` and checks the floor kind: boss floors end when no champion stands, arenas need no pending enemies/waves, dungeons need no asleep spawns and no living enemies.
-- `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, shows the gate note and banner. Depth 10 schedules the victory screen.
+- `endFloor()`: settles the clock (`settleClockOnClear`), pays credits/XP with the grade multiplier, spawns the time cache, tribute pickups (arenas), updates records/cloud, shows the gate note and banner, and draws the exit line from the player to the gate. Depth 10 schedules the victory screen.
 - `sealFloor()`: ends the run when the clock reaches zero; mode `sealed`, records saved, sealed overlay shown.
 - `descendFloor()` → `clearFloorEntities()` → `beginFloor(depth + 1)`. The clock's `carryNext` from the previous floor is consumed by the new floor's `startFloorClock()`.
 

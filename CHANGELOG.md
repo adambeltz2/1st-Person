@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- When a floor is clear, a gold line on the ground leads to the gate. Walking on the line moves you 35% faster (#334).
+
 ## [1.48.0] - 2026-12-30
 
 ### Added

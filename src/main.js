@@ -30,6 +30,7 @@ import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
 import { BOOT_DASH_TIME, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from './dash.js';
+import { createExitLine, EXIT_LINE_SPEED } from './exitline.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
@@ -138,6 +139,7 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const world = createWorld(scene, renderer);
+const exitLine = createExitLine(scene);
 
 // Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
 // Only the scene pass needs multisampling: the scene draws into a 4x target with a depth
@@ -1043,6 +1045,7 @@ function updatePlayer(dt, t) {
   let speed = player.sprinting ? 8.4 * (1 + ((gm.move || 0) + (gm.sprint || 0)) / 100) : 5.3 * (1 + (gm.move || 0) / 100);
   if (player.windstep.timer > 0) speed *= 1 + 0.08 * player.windstep.stacks;
   if (player.relic.speedTimer > 0) speed *= 1 + RELIC_HARE_SPEED;
+  if (exitLine.near(player.pos.x, player.pos.z)) speed *= EXIT_LINE_SPEED;
   const cantorSlow = cantorSlowFactor(enemies, player.pos.x, player.pos.z);
   if (cantorSlow < 1) speed *= cantorSlow;
   speed *= 1 - 0.3 * player.aim;
@@ -2034,6 +2037,7 @@ function updatePlaying(dt, t) {
 
 // Title-screen backdrop: one fixed dungeon, slowly orbited from the entry room.
 function loadMenuFloor() {
+  exitLine.hide();
   const layout = generateLayout({ depth: 3, seed: MENU_SEED, menu: true });
   state.layout = layout;
   layout.updateFlow(layout.entry.x, layout.entry.z);
@@ -2120,6 +2124,7 @@ const animate = guardLoop((now) => {
   audio.setMusicDuck(state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
+  exitLine.update(dt, sceneTime);
   sparks.update(dt);
   dust.update(dt);
   updateTracers(dt);
@@ -2525,6 +2530,7 @@ const {
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
+  exitLine,
   bounty: {
     start: startBounty, clear: clearBounty, event: (...args) => bountyEvent(...args), tick: bountyTick,
     finish: finishBounty,
@@ -2533,7 +2539,7 @@ const {
 
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
+  audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
