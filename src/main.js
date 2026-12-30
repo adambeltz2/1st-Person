@@ -19,6 +19,7 @@ import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { RULES, twistFor } from './rules.js';
+import { createCaptions } from './captions.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
@@ -232,6 +233,12 @@ const record = Object.assign({ bestWave: 0, totalKills: 0, legendaries: 0 }, rea
 const savedSettings = readStorage(SETTINGS_KEY, {});
 const settings = normalizeSettings(savedSettings);
 const audio = new AudioEngine();
+
+// Kept apart from the synced settings: captions are about this player on this screen.
+const ACCESS_KEY = 'dust-and-bone-access-v1';
+let access = null; // read once storage helpers exist
+const captions = createCaptions({ el: document.getElementById('caption'), enabled: () => !!access?.captions });
+audio.onCue = (cue) => captions.show(cue);
 audio.volume = settings.volume;
 audio.muted = settings.muted;
 audio.setLevels(settings.ambience, settings.effects);
@@ -1352,6 +1359,17 @@ function registerSettingControls() {
       syncSettingsUI(false);
     });
   }
+  access = { captions: false, ...readStorage(ACCESS_KEY, null) };
+  const captionButton = document.getElementById('set-captions');
+  const showCaptionSetting = () => { captionButton.textContent = access.captions ? 'ON' : 'OFF'; };
+  showCaptionSetting();
+  captionButton.addEventListener('click', () => {
+    access.captions = !access.captions;
+    if (!access.captions) captions.hide();
+    writeStorage(ACCESS_KEY, access);
+    showCaptionSetting();
+    audio.ui();
+  });
   for (const [id, key] of SETTING_TOGGLES) {
     document.getElementById(id).addEventListener('click', () => {
       settings[key] = !settings[key];

@@ -359,6 +359,7 @@ export class AudioEngine {
 
   // The beep of a lit keg.
   fuse() {
+    this.onCue?.('fuse');
     this.tone({ freq: 1900, endFreq: 1500, type: 'square', dur: 0.06, gain: 0.07 });
   }
 
@@ -484,6 +485,7 @@ export class AudioEngine {
   }
 
   bossRoar() {
+    this.onCue?.('roar');
     this.tone({ freq: 62, endFreq: 38, type: 'sawtooth', dur: 1.4, gain: 0.32, attack: 0.08 });
     this.tone({ freq: 93, endFreq: 54, type: 'square', dur: 1.2, gain: 0.13, attack: 0.12 });
     this.tone({ freq: 137, endFreq: 70, type: 'sawtooth', dur: 1.0, gain: 0.08, attack: 0.12 });
@@ -518,6 +520,7 @@ export class AudioEngine {
 
   // Ash Clock cues. All go through the master gain, so volume and mute apply.
   clockTick(urgent = false) {
+    this.onCue?.(urgent ? 'lastFive' : 'lastBell');
     this.tone({ freq: urgent ? 1560 : 1040, endFreq: urgent ? 1400 : 940, type: 'square', dur: 0.045, gain: urgent ? 0.09 : 0.065 });
   }
 
@@ -529,6 +532,7 @@ export class AudioEngine {
 
   // Stone grinding shut, then a deep bell.
   gateSealed() {
+    this.onCue?.('gateSealed');
     this.noise({ dur: 1.1, gain: 0.4, type: 'lowpass', freq: 600, endFreq: 70, q: 1.2, attack: 0.05 });
     [98, 147, 233].forEach((f, i) => this.tone({ freq: f, type: 'triangle', dur: 1.8, gain: 0.2 - i * 0.05, delay: 0.55, attack: 0.01 }));
   }

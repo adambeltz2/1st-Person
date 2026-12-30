@@ -82,4 +82,18 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
   await until(() => window.__game.audio.mood === 'last', 'the last-seconds music');
   check('the music changes when the Ash Clock is nearly out', true);
   await page(() => window.__game.resetRun());
+
+  // Captions are off until asked for, then name a warning sound.
+  const caption = await page(() => {
+    const g = window.__game;
+    const line = document.querySelector('#caption');
+    g.audio.clockTick(true);
+    const off = line.textContent;
+    document.querySelector('#set-captions').click();
+    g.audio.gateSealed();
+    const on = line.textContent;
+    document.querySelector('#set-captions').click();
+    return { off, on, after: line.textContent };
+  });
+  check('captions show warning sounds only when turned on', caption.off === '' && caption.on.includes('gate seals') && caption.after === '', JSON.stringify(caption));
 }

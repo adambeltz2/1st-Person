@@ -161,6 +161,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
+| `src/captions.js` | Optional captions for warning sounds. |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
 | `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
