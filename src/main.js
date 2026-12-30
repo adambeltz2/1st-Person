@@ -82,7 +82,7 @@ const els = {
   seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), dailyStreak: $('daily-streak'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
-  bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
+  bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchUpgrades: $('bench-upgrades'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
@@ -281,6 +281,7 @@ const state = {
   inventoryReturn: 'playing',
   pendingDrop: null,
   salvageConfirm: null,
+  upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
   selectedSlot: 0,
   boss: null,
   nearestPickup: null,
@@ -1496,6 +1497,7 @@ function resetRun() {
   state.inventoryReturn = 'playing';
   state.pendingDrop = null;
   state.salvageConfirm = null;
+  state.upgradesFloor = 0;
   state.selectedSlot = 0;
   state.victoryShown = false;
   state.victoryPending = false;
@@ -1967,6 +1969,7 @@ function registerEvents() {
     if (btn.dataset.lock !== undefined) { toggleItemLock(btn.dataset.lock); ensurePadFocus(); return; }
     if (btn.dataset.wear !== undefined) wearFromBag(Number(btn.dataset.wear));
     else if (btn.dataset.drop !== undefined) dropFromBag(Number(btn.dataset.drop));
+    else     if (btn.dataset.upgrade !== undefined) { upgradeBagGear(Number(btn.dataset.upgrade)); ensurePadFocus(); return; }
     else if (btn.dataset.salvage !== undefined) { salvageBagGear(Number(btn.dataset.salvage)); return; }
     else if (btn.dataset.salvageCancel !== undefined) { cancelSalvage(); return; }
     ensurePadFocus();
@@ -2016,6 +2019,12 @@ function registerEvents() {
     if (!btn || btn.disabled) return;
     if (btn.dataset.lock !== undefined) { toggleItemLock(btn.dataset.lock); ensurePadFocus(); return; }
     if (btn.dataset.benchCancel !== undefined) { cancelSalvage(); return; }
+    if (btn.dataset.benchUpgrade) {
+      const [source, index] = btn.dataset.benchUpgrade.split(':');
+      if (source === 'gear') upgradeBagGear(Number(index));
+      else if (source === 'gun') upgradeGun(Number(index));
+      return;
+    }
     const raw = btn.dataset.benchSalvage;
     if (!raw) return;
     const [source, index] = raw.split(':');
@@ -2221,7 +2230,7 @@ const {
 
 const {
   openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
-  salvageGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
+  salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
 } = createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
@@ -2252,7 +2261,7 @@ if (import.meta.env.DEV) window.__game = {
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
-  restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, renderBench,
+  restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, upgradeBagGear, upgradeGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.
   reloadMotion(type, calm = false) {
     const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });

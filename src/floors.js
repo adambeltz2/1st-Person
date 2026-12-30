@@ -195,6 +195,7 @@ export function createFloors({
     clearFloorEntities();
     if (!state.war && !state.practice) echoes.commit();
     state.prep = true;
+    state.upgradesFloor = 0;
     const layout = generateLayout({ depth: state.wave, seed: floorSeed(state.seed.seed, state.wave), prep: true });
     layout.theme = themeFor(state.wave, state.seed.seed);
     state.layout = layout;

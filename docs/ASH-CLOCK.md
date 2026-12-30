@@ -6,6 +6,17 @@ Design reference for the 1.1.0 mechanic. Numbers here match the code at the time
 
 A stall waits in the prep room after every cleared floor. Each item sells once per floor. Prices are `base + per × depth` in `src/market.js`; Toll Keeper takes 30% off. Bottled Ash adds 15 seconds to the next floor only, outside the carry cap. The game is frozen while the market is open. These prices are first-pass numbers and need playtesting.
 
+## Bench upgrades
+
+At the prep room bench (or in the Field Arsenal while in a prep room), an UPGRADE action sits beside salvage for spare gear and spare guns. It raises the item one level for credits and keeps its rarity, set, affixes, name and legendary effect. Stats, DPS and value are recalculated from the item's level with the normal formulas in `src/loot.js` (`gearAtLevel`, `weaponAtLevel`).
+
+- Price is `round((20 + 15 × level) × rarity mult)`, using the item's current level, with rarity multipliers common 1, uncommon 1.4, rare 1.9 and epic 2.5. At level 1 that is $35, $49, $67 and $88. At level 5 it is $95, $133, $181 and $238.
+- Cap is `UPGRADE_CAP = 2` upgrades per prep-room visit (per floor). The count resets in `enterPrep()` and is saved with a resumed run (`upgrades` in the run save).
+- Worn gear, the held gun and legendary items cannot be upgraded. Legendary gear and guns are hand-tuned, so they stay fixed.
+- Upgrade buttons show a reason in their tooltip when disabled: no upgrades left this floor or not enough credits. The bench header shows how many upgrades are left.
+- Every upgrade is paid once and there is no undo. Lock does not block an upgrade; it only protects the item from salvage.
+- Balance is first-pass and needs a play pass.
+
 ## Gear sets and the gear bag
 
 Uncommon to epic gear belongs to a set (`GEAR_SETS` in `src/loot.js`). Two worn pieces of one set give the bonus once: Ash +3s clock, Bone +20 health, Choir +10% reload, Gale +10% sprint and +3% move speed, Lodestone +50% pickup reach, Toll +25% credits and +1 luck. The Aegis set needs all four pieces worn and gives +25 health, +25 shield, +4s clock and +10% reload. A set bonus is never counted twice, even with three or four pieces of a two-piece set. Legendary and common gear have no set. Every slot can roll any set. The bag holds four spares, and spares can be worn only when no enemy is awake; practice targets in the prep room do not count.
@@ -183,6 +194,7 @@ Where to change numbers:
 | Carry amount | `src/dungeon.js`: `clockCarry` |
 | Grade thresholds shown to players | `index.html` Field Manual, `README.md`, this file |
 | Gear main stats and affix values | `src/loot.js`: `generateGear`, `GEAR_AFFIX_POOLS` |
+| Upgrade prices and cap | `src/loot.js`: `upgradePrice`, `UPGRADE_RARITY_MULT`, `UPGRADE_CAP` |
 | Legendary gear | `src/loot.js`: `GEAR_LEGENDARIES`; effects in `src/main.js` |
 | Drop rates | `src/main.js`: `spawnDrops` |
 
