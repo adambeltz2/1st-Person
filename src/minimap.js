@@ -1,4 +1,5 @@
 // The corner map: explored rooms, the gate, seen loot and stations, practice targets, awake enemies and you.
+import { RULES } from './rules.js';
 import { GRID, ORIGIN, CELL } from './dungeon.js';
 import { RARITIES } from './loot.js';
 
@@ -38,8 +39,11 @@ export function createMinimap({
     const mx = (wx) => ox + ((wx - ORIGIN) / CELL) * s;
     const mz = (wz) => oz + ((wz - ORIGIN) / CELL) * s;
 
+    // A blacked-out floor shows the gate and you, nothing else.
+    const dark = !!RULES[layout.rule]?.blackout;
+
     // Explored rooms and corridors.
-    for (let z = 0; z < GRID; z++) {
+    for (let z = 0; z < GRID && !dark; z++) {
       for (let x = 0; x < GRID; x++) {
         const key = layout.index(x, z);
         if (!state.discovered.has(key)) continue;
@@ -49,7 +53,7 @@ export function createMinimap({
     }
     // Room outlines for explored rooms.
     ctx.lineWidth = 1;
-    for (const r of layout.rooms) {
+    for (const r of dark ? [] : layout.rooms) {
       let seen = false, total = 0;
       for (let z = r.z; z < r.z + r.h; z++) {
         for (let x = r.x; x < r.x + r.w; x++) { total++; if (state.discovered.has(layout.index(x, z))) seen = true; }
@@ -121,7 +125,7 @@ export function createMinimap({
       }
     };
     // The Field Manual text in index.html names these marks and colours: keep the two in step.
-    for (const p of pickups) {
+    for (const p of dark ? [] : pickups) {
       if (!seenAt(p.x, p.z)) continue;
       if (p.kind === 'chest') {
         if (!p.opened) mark(p.x, p.z, '#c04bff', 'square');
@@ -141,7 +145,7 @@ export function createMinimap({
     }
 
     // Practice targets: a pale bullseye at the dummy's spot, apart from enemy marks.
-    for (const e of enemies) {
+    for (const e of dark ? [] : enemies) {
       if (e.dead || !e.dummy) continue;
       mark(e.x, e.z, '#dfe9f5', 'bullseye', 3.2);
     }
@@ -157,7 +161,7 @@ export function createMinimap({
     }
 
     // Awake enemies.
-    for (const e of enemies) {
+    for (const e of dark ? [] : enemies) {
       if (e.dead || e.dummy || e.info.prop) continue;
       ctx.fillStyle = e.info.boss ? '#ff3417' : '#ff7a5a';
       ctx.beginPath();

@@ -48,4 +48,26 @@ export default async function floors({ page, gameSeconds, check, errors, draw, s
     await draw();
     check(`the ${kind} enemy draws and acts`, there && errors.length === before, errors[before] || 'it did not spawn');
   }
+
+  // Endless floor rules: none on the story floors, one past depth 10, felt in play.
+  await startRun();
+  const rules = await page(() => {
+    const g = window.__game;
+    g.player.hp = g.player.maxHp = 100000;
+    g.beginFloor(3, 1, 'arena');
+    const early = g.state.layout.rule;
+    const seen = {};
+    for (let n = 11; n < 90 && Object.keys(seen).length < 6; n++) {
+      if (n % 5 === 0) continue;
+      g.beginFloor(n, 1, 'arena');
+      const rule = g.state.layout.rule;
+      if (!rule || seen[rule]) continue;
+      g.spawnEnemy('choirman', g.player.pos.x + 3, g.player.pos.z);
+      const e = g.enemies.at(-1);
+      g.updateHudDynamic?.(0);
+      seen[rule] = { banner: document.body.textContent.includes('FLOOR RULE'), enemy: !!e };
+    }
+    return { early, names: Object.keys(seen).sort(), banners: Object.values(seen).every((v) => v.banner && v.enemy) };
+  });
+  check('story floors have no floor rule and endless floors announce one of six', rules.early === null && rules.names.length === 6 && rules.banners, JSON.stringify(rules));
 }

@@ -33,6 +33,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/glory.js` | How much glory a won mission pays, and the ranks. |
 | `src/slowframes.js` | Watches frame times in play and decides when to offer the low-quality preset once. |
 | `src/stores.js` | The supply pile model for the Raid mission. |
+| `src/rules.js` | Endless floor rules: one per floor from depth 11, picked from the seed. |
 | `src/saltflats.js` | The warland look: salt ground, crags and the night sky and light. A floor layout with `land: 'salt'` gets it. |
 | `src/warrig.js` | The Iron Mother and her war engine. Parts marked `weak` take full damage, `preacher` parts are the wheels, the rest is plating. |
 | `src/rigmoves.js` | How the war engine fights: circle, rev, ram, and stuck on rock. |

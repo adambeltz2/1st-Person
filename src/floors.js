@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { generateLayout, CHAMPIONS, bossFor } from './dungeon.js';
 import { MISSIONS, mothersFlats } from './war.js';
 import { themeFor } from './themes.js';
+import { RULES, ruleFor, applyRule } from './rules.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
 import { toonMaterial, boxMesh } from './render.js';
@@ -119,6 +120,7 @@ export function createFloors({
     const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n), kind });
     war.prepare(layout);
     layout.theme = themeFor(n, state.seed.seed);
+    if (!state.war && !state.practice && layout.kind !== 'boss') applyRule(layout, ruleFor(n, state.seed.seed));
     if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
     els.waveChip.classList.remove('hidden');
     state.layout = layout;
@@ -163,6 +165,8 @@ export function createFloors({
     } else {
       showBanner(`DEPTH ${n}`, FLOOR_TITLES[n - 1] || 'DEEPER STILL', n === 1 ? 'Gear up. Beat the Ash Clock. Go down.' : 'New ground. Same hunger.', 2500, false);
     }
+    const rule = RULES[layout.rule];
+    if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · FLOOR RULE`, rule.name, rule.text, 4000, true);
     // Arm the Ash Clock and fire floor-start gear effects.
     startFloorClock(layout);
     if (player.gearMods.effects.warden) player.shield = player.maxShield;
@@ -453,7 +457,8 @@ export function createFloors({
     world.setPortalOpen(true);
     audio.waveClear();
     player.shield = player.maxShield;
-    player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.15));
+    const rule = RULES[layout?.rule];
+    player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * (rule?.fullHeal ? 1 : 0.15)));
 
     // Settle the Ash Clock first: the grade scales the pay and banks spare time.
     const res = settleClockOnClear();
@@ -469,8 +474,8 @@ export function createFloors({
       xpPay += 20 + cleared * 6;
     }
     const gradeMult = res ? GRADE_CREDIT_MULT[res.grade] : 1;
-    addCredits(Math.round(creditPay * gradeMult));
-    addXp(xpPay);
+    addCredits(Math.round(creditPay * gradeMult * (rule?.credits || 1)));
+    addXp(Math.round(xpPay * (rule?.xp || 1)));
     if (res) {
       audio.clockChime(res.grade);
       spawnTimeCache(res, layout);
