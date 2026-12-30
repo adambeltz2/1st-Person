@@ -11,7 +11,7 @@ import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { CODEX_PAGES, codexPages } from '../src/codex.js';
-import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds } from '../src/bestiary.js';
+import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages } from '../src/bestiary.js';
 import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -440,6 +440,9 @@ check('the Field Manual lists the sigil power control and powers', manualBlock.i
 check('every enemy has one codex page', BESTIARY.map((b) => b.kind).sort().join() === Object.keys(ENEMY_INFO).filter((k) => !ENEMY_INFO[k].prop).sort().join());
 const foePages = bestiaryPages(metKinds(['husk', 'nonsense']));
 check('enemy pages hide the name until met', foePages.filter((p) => p.unlocked).map((p) => p.kind).join() === 'husk' && foePages.every((p) => bestiaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked) && metKinds('broken').size === 0);
+
+const lootPages = legendaryPages(foundNames(['Leech', 'Windstep', 'nonsense']));
+check('every legendary has a codex page that hides its name until found', lootPages.length === 17 && lootPages.filter((p) => p.unlocked).map((p) => p.name).join() === 'Leech,Windstep' && lootPages.every((p) => p.desc && p.quote && p.kind && legendaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked));
 
 // --- Field codex: Warlands story pages unlock as their people are met ---------
 const codexLocked = codexPages({});
