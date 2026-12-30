@@ -9,7 +9,7 @@
 import { launch } from './smoke/harness.mjs';
 import { shardAreas } from './smoke/shards.mjs';
 
-const AREAS = ['start', 'combat', 'floors', 'controls', 'keyboard', 'hint', 'loot', 'endings', 'reload', 'bosses', 'war', 'practice', 'resume', 'crash', 'build'];
+const AREAS = ['start', 'combat', 'floors', 'controls', 'keyboard', 'hint', 'loot', 'endings', 'reload', 'bosses', 'war', 'practice', 'resume', 'budget', 'crash', 'build'];
 
 const args = process.argv.slice(2);
 const shard = args.find((a) => a.startsWith('--shard='));
