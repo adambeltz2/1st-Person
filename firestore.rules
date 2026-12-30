@@ -61,12 +61,25 @@ service cloud.firestore {
           && keyCode(b.get('arsenal', '')) && keyCode(b.get('mute', ''))
           && keyCode(b.get('pause', ''));
       }
+      function padButton(v) {
+        return v is int && v >= 0 && v <= 15;
+      }
+      function validPadBindings(b) {
+        return b is map
+          && b.keys().hasOnly([
+            'jump', 'reload', 'interact', 'melee', 'bomb', 'aim', 'arsenal', 'pause'
+          ])
+          && padButton(b.get('jump', 99)) && padButton(b.get('reload', 99))
+          && padButton(b.get('interact', 99)) && padButton(b.get('melee', 99))
+          && padButton(b.get('bomb', 99)) && padButton(b.get('aim', 99))
+          && padButton(b.get('arsenal', 99)) && padButton(b.get('pause', 99));
+      }
       function validSettings(s) {
         return s is map
           && s.keys().hasOnly([
             'volume', 'music', 'ambience', 'effects', 'sensitivity', 'fov',
             'muted', 'invertY', 'reduceShake', 'reduceFlash', 'grain', 'lowQuality',
-            'deadzone', 'controllerAim', 'vibration', 'toggleAim', 'toggleSprint', 'textSize', 'tutorialDone', 'lowQualitySuggested', 'bindings'
+            'deadzone', 'controllerAim', 'vibration', 'toggleAim', 'toggleSprint', 'textSize', 'tutorialDone', 'lowQualitySuggested', 'bindings', 'padBindings'
           ])
           && amount(s.volume, 0, 1)
           && amount(s.music, 0, 1)
@@ -83,7 +96,8 @@ service cloud.firestore {
           && s.toggleAim is bool && s.toggleSprint is bool
           && wholeNumber(s.textSize, 0, 2)
           && s.tutorialDone is bool
-          && validBindings(s.bindings);
+          && validBindings(s.bindings)
+          && validPadBindings(s.padBindings);
       }
       function validSave(d) {
         return d.keys().hasOnly(['record', 'daily', 'champion', 'settings', 'updatedAt'])

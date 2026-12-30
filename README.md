@@ -63,7 +63,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
 - **Install and play offline.** The live site is a web app: install it from your browser's address bar or menu, and it plays offline after the first load. The built game, fonts and Firebase files are cached under a versioned cache, and a new release replaces the old one. Cloud sign-in and sync need a connection and fail quietly offline; local records and settings still save.
 - **Move your progress.** EXPORT SAVE and IMPORT SAVE on the title screen turn your records and settings into one short text code. Copy or download it, then paste it on another browser and press Import code. Records keep the best of both copies. Your Daily Pit best and streak are not in the code.
-- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large), a fullscreen button, and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can set the stick deadzone, right-stick aim speed and vibration on the same screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on the low-quality preset. It never turns it on without a click, and Not now is saved. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
+- **Make it comfortable.** The pause screen has aim speed, invert Y, view width, less shake, less hurt flash, grain and hatching on or off, a low-quality preset for slower computers, and music, effects and ambience volume. It also has a text size choice (small, normal or large), a fullscreen button, and options to toggle sights and sprint instead of holding them. You can also change the keyboard keys and reset them to defaults. The HUD hints and Field Manual show your keys. Controller players can change the buttons for jump, reload, take loot, melee, the bomb, sights, the Field Arsenal and pause, and reset them to defaults. The pause screen and Field Manual show your buttons. Controller players can also set the stick deadzone, right-stick aim speed and vibration on the same screen. If frames stay slow for a few seconds in play, a one-time hint offers to turn on the low-quality preset. It never turns it on without a click, and Not now is saved. New players see short tips for each main action; skip them on the pause screen and they stay off. The game also follows the system "reduce motion" setting.
 
 ### Controls
 
@@ -90,23 +90,25 @@ These are the default keyboard keys. Change them on the pause screen; the HUD hi
 
 Plug in a standard-mapping controller (Xbox, PlayStation, 8BitDo or similar) and press any button. The game switches to the controller and works in every menu. Move the mouse or press a key to switch back.
 
+These are the default controller buttons. Change jump, reload, take loot, melee, the bomb, sights, the Field Arsenal and pause on the pause screen. Reset them to defaults there too. The pause screen and Field Manual show your buttons. `A` and `B` stay as pick and go back in menus. The sticks, triggers, D-pad and `Y` stay fixed.
+
 | Input | Action |
 | --- | --- |
 | Left stick | Move |
 | Right stick | Aim |
 | `RT` | Shoot |
-| `R3` (click right stick) | Sights on or off |
+| `R3` (click right stick) | Sights on or off (change on pause) |
 | `LT` / `L3` | Sprint |
-| `A` | Jump; pick in menus |
-| `B` | Take a gun or wear gear; go back |
-| `X` | Reload |
+| `A` | Jump (change on pause); pick in menus |
+| `B` | Take a gun or wear gear (change on pause); go back |
+| `X` | Reload (change on pause) |
 | `Y` | Next gun |
-| `LB` | Melee strike |
-| `RB` | Throw a bomb |
+| `LB` | Melee strike (change on pause) |
+| `RB` | Throw a bomb (change on pause) |
 | D-pad left | Previous gun |
 | D-pad right | Next gun |
-| `VIEW` (Back) | Field arsenal |
-| `START` | Pause and resume |
+| `VIEW` (Back) | Field arsenal (change on pause) |
+| `START` | Pause and resume (change on pause) |
 | D-pad / left stick | Move in menus; left and right adjust volume |
 
 ## Cloud saves (optional)
@@ -171,7 +173,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
 | `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
-| `src/gamepad.js` | Gamepad helper: deadzones, triggers, buttons and touch-only detection. |
+| `src/gamepad.js` | Gamepad helper: deadzones, triggers, buttons, controller button bindings and touch-only detection. |
 | `src/world.js` | Floor meshes, lights, collision helpers. |
 | `src/viewmodel.js` | First-person weapon models. |
 | `src/render.js` | Shared toon materials and mesh helpers. |
