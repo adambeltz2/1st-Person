@@ -2,7 +2,7 @@
 // by side. The seconds are rough timings from CI; an area without one still runs.
 const SECONDS = {
   floors: 37, war: 34, practice: 30, endings: 25, resume: 15, build: 13, keyboard: 12, hint: 11, bosses: 11,
-  combat: 10, start: 9, loot: 7, controls: 7, crash: 6, reload: 4,
+  combat: 10, start: 9, loot: 7, budget: 8, controls: 7, crash: 6, reload: 4,
 };
 const DEFAULT_SECONDS = 20;
 

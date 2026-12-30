@@ -37,6 +37,18 @@ The game should also pick a starting choice itself, without bothering the player
 - Never replace a choice the player made. Nothing is sent anywhere.
 - Set the thresholds from test room results on real computers.
 
+### Where the game is today
+
+Measured by `npm run smoke -- budget`, one frame with every pass. These are counts, not frame rates.
+
+| Floor | Draw calls | Triangles |
+|---|---|---|
+| Depth 2 halls, 4 enemies | 849 | 0.75 million |
+| Depth 4 arena, 8 enemies | 1,687 | 1.6 million |
+| Depth 10 champion, 3 enemies | 1,997 | 2.1 million |
+
+Fights are already about twice over the draw call target, mostly because of the enemies. That gets fixed (#282) before rollout step 3 adds more to the floors.
+
 ## How to get there
 
 - Materials that react to light (colour, bumps and roughness), not flat colour.
