@@ -16,7 +16,7 @@ export function createFloors({
   championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
-  formatDuration, spawnPickup, saveRecord, record, saveDailyResult, refreshRecordUI, showVictory,
+  formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
 }) {
   // ---------------------------------------------------------------------------
   // Floors: random dungeons, room ambushes and the rune gate
@@ -504,6 +504,7 @@ export function createFloors({
     }
     record.bestWave = Math.max(record.bestWave, cleared);
     saveDailyResult();
+    saveDailyStreak();
     saveRecord();
     refreshRecordUI();
 

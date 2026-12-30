@@ -32,7 +32,7 @@ import { AudioEngine } from './audio.js';
 import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { BINDABLE_ACTIONS, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
-import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink } from './run.js';
+import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
 import { refreshDot } from './status.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
@@ -80,7 +80,7 @@ const els = {
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'), rangeReadout: $('range-readout'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
-  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), seedLinkNote: $('seed-link-note'),
+  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), dailyStreak: $('daily-streak'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
@@ -213,6 +213,7 @@ const tmpV2 = new THREE.Vector3();
 const RECORD_KEY = 'dust-and-bone-record-v1';
 const SETTINGS_KEY = 'dust-and-bone-settings-v1';
 const DAILY_KEY = 'dust-and-bone-daily-v1';
+const STREAK_KEY = 'dust-and-bone-streak-v1';
 
 function readStorage(key, fallback) {
   try {
@@ -1301,12 +1302,21 @@ function saveDailyResult() {
   const result = { date: s.date, depth: state.wave, kills: state.run.kills };
   writeStorage(DAILY_KEY, betterDaily(readStorage(DAILY_KEY, null), result));
 }
+// A cleared Daily Pit floor counts once for the player's local day. Device only.
+function saveDailyStreak() {
+  const s = state.seed;
+  if (s.kind !== 'daily' || !state.run.startedAt) return;
+  writeStorage(STREAK_KEY, updateStreak(readStorage(STREAK_KEY, null), localDay()));
+}
 function refreshDailyUI() {
   const best = readStorage(DAILY_KEY, null);
   const today = dailySeed().date;
   const played = best && best.date === today ? `TODAY'S BEST: DEPTH ${best.depth} · ${best.kills} KILLS` : 'NOT PLAYED TODAY';
   els.dailyBest.textContent = `TWIST: ${RULES[twistFor(today)].name} · ${played}`;
   els.dailyBest.title = RULES[twistFor(today)].text;
+  const streak = currentStreak(readStorage(STREAK_KEY, null), localDay());
+  els.dailyStreak.textContent = streakText(streak);
+  els.dailyStreak.classList.toggle('hidden', !streak);
 }
 
 function commitRunRecord(final = true) {
@@ -2517,7 +2527,7 @@ const {
   championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
-  formatDuration, spawnPickup, saveRecord, record, saveDailyResult, refreshRecordUI, showVictory,
+  formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
 });
 
 // ---------------------------------------------------------------------------
