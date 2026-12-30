@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.31.1] - 2026-12-30
+
+### Changed
+
+- No player-facing changes; internal code cleanup only (#258).
+
 ## [1.31.0] - 2026-12-30
 
 ### Added
