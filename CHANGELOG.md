@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-30
+
 ### Added
 
 - Sigil cards in the Field Arsenal, spare sigil rows at the bench and sigil loot prompts now show the sigil's active power and its cooldown (#307).
