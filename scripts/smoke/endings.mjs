@@ -1,5 +1,5 @@
 // The death screen, the music, the champion story and echoes.
-export default async function endings({ page, until, sleep, key, check, startRun }) {
+export default async function endings({ page, until, sleep, key, check, startRun, reload }) {
   await startRun();
   await page(() => window.__game.die());
   check('dying shows the run stats', await page(() => window.__game.state.mode === 'dead' && document.querySelector('#death-stats').children.length >= 8));
@@ -38,8 +38,59 @@ export default async function endings({ page, until, sleep, key, check, startRun
   });
   check('Replay seed is hidden for the Daily Pit', dailyReplay.kind === 'daily' && dailyReplay.hidden, JSON.stringify(dailyReplay));
 
+  // Daily streak: one count per local day that clears a Daily Pit floor, kept on this device.
+  await page(() => { localStorage.removeItem('dust-and-bone-streak-v1'); window.__game.quitToTitle(); });
+  const noStreak = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent }));
+  check('the title hides the Daily streak before one is earned', noStreak.hidden && noStreak.text === '', JSON.stringify(noStreak));
+  const startDaily = async () => {
+    await page(() => document.querySelector('#btn-daily').click());
+    await until(() => window.__game.state.mode === 'playing' && window.__game.state.seed.kind === 'daily', 'a Daily Pit run');
+  };
+  const localDayInPage = () => page(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  const today = await localDayInPage();
+  await startDaily();
+  await page(() => window.__game.nextFloor());
+  const firstStored = await page(() => JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null'));
+  check('clearing a Daily Pit floor starts the streak', !!firstStored && firstStored.last === today && firstStored.count === 1, JSON.stringify(firstStored));
+  await page(() => window.__game.nextFloor());
+  await page(() => window.__game.quitToTitle());
+  const shown = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null') }));
+  check('the title shows the streak and a second floor the same day counts once', !shown.hidden && shown.text === 'Daily streak: 1 day' && shown.stored.count === 1 && shown.stored.last === today, JSON.stringify(shown));
+
+  const yesterday = await page(() => {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await page((key) => localStorage.setItem('dust-and-bone-streak-v1', JSON.stringify({ last: key, count: 2 })), yesterday);
+  await reload();
+  const carried = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent }));
+  check('a streak from yesterday still shows on the title', !carried.hidden && carried.text === 'Daily streak: 2 days', JSON.stringify(carried));
+  await startDaily();
+  await page(() => window.__game.nextFloor());
+  await page(() => window.__game.quitToTitle());
+  const raised = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null') }));
+  check('clearing a floor today raises yesterday streak by one', !raised.hidden && raised.text === 'Daily streak: 3 days' && raised.stored.last === today && raised.stored.count === 3, JSON.stringify(raised));
+
+  const twoDaysAgo = await page(() => {
+    const d = new Date(); d.setDate(d.getDate() - 2);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
+  await page((key) => localStorage.setItem('dust-and-bone-streak-v1', JSON.stringify({ last: key, count: 5 })), twoDaysAgo);
+  await reload();
+  const missed = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent }));
+  check('a missed day hides the old streak on the title', missed.hidden && missed.text === '', JSON.stringify(missed));
+  await startDaily();
+  await page(() => window.__game.nextFloor());
+  await page(() => window.__game.quitToTitle());
+  const reset = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null') }));
+  check('clearing a floor after a missed day resets the streak to one', !reset.hidden && reset.text === 'Daily streak: 1 day' && reset.stored.last === today && reset.stored.count === 1, JSON.stringify(reset));
+
   // The music calms down on a results screen and drops in volume while paused.
-  await page(() => { const g = window.__game; g.restartRun(); g.spawnAt('stalker', 12); });
+  await startRun();
+  await page(() => { window.__game.spawnAt('stalker', 12); });
   await until(() => window.__game.audio.mood === 'fight', 'the fight track');
   await page(() => window.__game.openPause());
   await until(() => window.__game.audio.musicDuck < 1, 'the music to turn down');

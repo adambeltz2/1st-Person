@@ -3762,6 +3762,7 @@ body.no-grain .fx-grain {
   user-select: text;
 }
 .daily-best { font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
+.daily-streak { font-size: calc(10.5px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.14em; color: var(--gold); }
 .champion-note { margin: 0 0 8px; font-size: calc(11px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.16em; color: var(--gold); }
 /* The story takes the place of the results until it has been told. */
 .story-wrap { display: none; text-align: center; }

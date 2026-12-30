@@ -10,7 +10,7 @@ import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { CODEX_PAGES, codexPages } from '../src/codex.js';
-import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink } from '../src/run.js';
+import { parseSeed, dailySeed, floorSeed, betterDaily, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
@@ -385,6 +385,15 @@ check('a page without a seed link is left alone', readSeedLink('') === null && r
 check('empty and very long seed links are rejected', readSeedLink('?seed=').ok === false && readSeedLink(`?seed=${'A'.repeat(33)}`).ok === false);
 const a1 = { date: 'd', depth: 4, kills: 9 };
 check('daily best keeps the deeper run', betterDaily(a1, { date: 'd', depth: 3, kills: 50 }) === a1 && betterDaily(a1, { date: 'e', depth: 1, kills: 0 }).date === 'e');
+check('the streak day uses the player local date', localDay(new Date(2026, 11, 30, 23, 30)) === '2026-12-30');
+check('the first Daily Pit floor starts a streak at one', JSON.stringify(updateStreak(null, '2026-12-30')) === JSON.stringify({ last: '2026-12-30', count: 1 }));
+const sameDayStreak = updateStreak({ last: '2026-12-30', count: 3 }, '2026-12-30');
+check('clearing again on the same day keeps the streak', sameDayStreak.count === 3 && sameDayStreak.last === '2026-12-30');
+check('clearing on the next day raises the streak by one', updateStreak({ last: '2026-12-29', count: 2 }, '2026-12-30').count === 3);
+check('a missed day resets the streak to one', updateStreak({ last: '2026-12-28', count: 9 }, '2026-12-30').count === 1);
+check('a streak carries across the new year', updateStreak({ last: '2026-12-31', count: 4 }, '2027-01-01').count === 5);
+check('the title shows a streak from today or yesterday only', currentStreak({ last: '2026-12-30', count: 3 }, '2026-12-30') === 3 && currentStreak({ last: '2026-12-29', count: 3 }, '2026-12-30') === 3 && currentStreak({ last: '2026-12-28', count: 3 }, '2026-12-30') === 0);
+check('junk streaks are ignored and one day reads as one day', normalizeStreak({ last: 'yesterday', count: 4 }) === null && normalizeStreak({ last: '2026-12-30', count: 0 }) === null && streakText(1) === 'Daily streak: 1 day' && streakText(3) === 'Daily streak: 3 days' && streakText(0) === '');
 
 const champions = new Set();
 for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));

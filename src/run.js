@@ -60,6 +60,50 @@ export function betterDaily(best, result) {
   return result.kills > best.kills ? result : best;
 }
 
+// Daily Pit streak: one count per local day with at least one cleared floor.
+const DAY_MS = 86400000;
+function dayNumber(key) {
+  if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const [y, m, d] = key.split('-').map(Number);
+  const t = Date.UTC(y, m - 1, d);
+  const check = new Date(t);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
+  return Math.floor(t / DAY_MS);
+}
+export function localDay(now = new Date()) {
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${m}-${d}`;
+}
+export function normalizeStreak(value) {
+  if (!value || typeof value !== 'object' || dayNumber(value.last) === null) return null;
+  const count = Number(value.count);
+  if (!Number.isFinite(count) || count < 1) return null;
+  return { last: value.last, count: Math.min(1000000, Math.floor(count)) };
+}
+export function updateStreak(prev, today = localDay()) {
+  const todayNum = dayNumber(today);
+  const s = normalizeStreak(prev);
+  if (todayNum === null) return s;
+  if (!s) return { last: today, count: 1 };
+  const diff = todayNum - dayNumber(s.last);
+  if (diff === 0) return s;
+  if (diff === 1) return { last: today, count: s.count + 1 };
+  return { last: today, count: 1 };
+}
+export function currentStreak(streak, today = localDay()) {
+  const todayNum = dayNumber(today);
+  const s = normalizeStreak(streak);
+  if (!s || todayNum === null) return 0;
+  const diff = todayNum - dayNumber(s.last);
+  return diff === 0 || diff === 1 ? s.count : 0;
+}
+export function streakText(count) {
+  const n = Number.isFinite(count) ? Math.floor(count) : 0;
+  if (n < 1) return '';
+  return `Daily streak: ${n} ${n === 1 ? 'day' : 'days'}`;
+}
+
 // Plain text a player can paste anywhere. It holds nothing about the player.
 export function runSummary({ outcome, depth, kills, seed, dailyDate, twist, gun, seconds, grades }) {
   const g = grades || {};
