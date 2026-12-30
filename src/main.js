@@ -38,7 +38,7 @@ import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
-import { BOUNTIES, chooseBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
+import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
@@ -803,9 +803,11 @@ function refreshBountyHud() {
   if (el.textContent !== text) el.textContent = text;
 }
 function startBounty(layout, depth) {
-  const picked = chooseBounty({
-    seed: state.seed.seed, depth, kind: layout?.kind, hasChest: !!layout?.chest, clockLimit: layout?.clockLimit || 0,
-  });
+  const warMission = !!(state.war && state.war.mission);
+  const input = { depth, kind: layout?.kind, hasChest: !!layout?.chest, clockLimit: layout?.clockLimit || 0 };
+  const picked = warMission
+    ? chooseWarBounty({ ...input, seed: state.war.missionSeed >>> 0 })
+    : chooseBounty({ ...input, seed: state.seed.seed });
   state.bounty = picked ? { ...picked, done: false, failed: false, paid: false, kills: 0, timer: 0, healed: false } : null;
   refreshBountyHud();
 }
@@ -815,7 +817,7 @@ function clearBounty() {
 }
 function bountyEvent(event) {
   const b = state.bounty;
-  if (!b || b.done || b.failed || b.paid || !state.waveInProgress || state.mode !== 'playing' || state.prep || state.war || state.practice) return;
+  if (!b || b.done || b.failed || b.paid || !state.waveInProgress || state.mode !== 'playing' || state.prep || state.practice) return;
   applyBountyEvent(b, event);
   if (b.done) showToast(`BOUNTY DONE · ${b.title}`, 1900);
   else if (b.failed) showToast(`BOUNTY FAILED · ${b.title}`, 1900);
@@ -829,11 +831,16 @@ function finishBounty(res) {
   if (!b || b.paid) return null;
   resolveBountyAtClear(b, res ? { left: res.left, limit: res.limit } : null);
   if (b.done) {
-    const reward = (BOUNTIES[b.id] && BOUNTIES[b.id].reward) || {};
-    if (reward.credits) addCredits(reward.credits);
-    if (reward.carry) {
-      state.clock.carryNext = (state.clock.carryNext || 0) + reward.carry;
-      updateClockHud();
+    const reward = (b.reward || (BOUNTIES[b.id] && BOUNTIES[b.id].reward)) || {};
+    if (state.war && state.war.mission) {
+      // War bounties pay glory through war.complete when the mission clears.
+      b.glory = reward.glory || 0;
+    } else {
+      if (reward.credits) addCredits(reward.credits);
+      if (reward.carry) {
+        state.clock.carryNext = (state.clock.carryNext || 0) + reward.carry;
+        updateClockHud();
+      }
     }
     b.paid = true;
     showToast(`BOUNTY COMPLETE · ${bountyRewardText(b)}`, 2600);
@@ -1824,7 +1831,7 @@ function startGame(opts = {}) {
   els.loading.classList.add('hidden');
   els.hud.classList.remove('hidden');
   els.warmap.classList.add('hidden');
-  state.war = opts.war ? { mission: null, cleared: false, failed: '' } : null;
+  state.war = opts.war ? { mission: null, cleared: false, failed: '', missionSeed: 0, missionDepth: 0 } : null;
   state.practice = opts.practice || null;
   state.slowHint = false;
   els.lowqHint.classList.add('hidden');

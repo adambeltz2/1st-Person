@@ -121,6 +121,8 @@ export function createWar({
     state.war.mission = null;
     state.war.cleared = false;
     state.war.failed = '';
+    state.war.missionSeed = 0;
+    state.war.missionDepth = 0;
     state.prep = false;
     state.wave = CAMP_DEPTH;
     state.mode = 'playing';
@@ -219,7 +221,11 @@ export function createWar({
     save();
     state.war.mission = id;
     state.prep = false;
-    beginFloor(depth(), (Math.random() * 0xffffffff) >>> 0, MISSIONS[id].kind);
+    // One seed drives both the mission floor and its optional bounty.
+    const missionSeed = (Math.random() * 0xffffffff) >>> 0;
+    state.war.missionSeed = missionSeed;
+    state.war.missionDepth = depth();
+    beginFloor(state.war.missionDepth, missionSeed, MISSIONS[id].kind);
     state.fireGuardUntil = state.time + 0.35;
     clearKeys();
     requestLock();
@@ -266,10 +272,10 @@ export function createWar({
   // The mission is won: bank the glory. A new rank pays its credit reward once, and
   // the paid ranks are kept in the champion profile (see src/glory.js). The gate now
   // leads back to camp.
-  function complete(grade) {
+  function complete(grade, bountyGlory = 0) {
     const tally = { ...won() };
     tally[state.war.mission] = (tally[state.war.mission] || 0) + 1;
-    const earned = gloryFor(state.war.mission, state.run.kills - killsAtLaunch, grade);
+    const earned = gloryFor(state.war.mission, state.run.kills - killsAtLaunch, grade) + Math.max(0, Number(bountyGlory) || 0);
     const before = glory(), total = before + earned;
     const paid = champion.rankRewards();
     const reward = rankReward(paid, total);

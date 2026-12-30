@@ -65,8 +65,23 @@ export default async function war({ page, until, key, check, gameSeconds, reload
     await page((m) => document.querySelector(`#warmap-missions [data-mission="${m}"]`).click(), id);
   };
 
-  // Hunt: only the captain matters.
+  // Hunt: only the captain matters. The mission also carries one optional bounty.
+  const gloryBeforeHunt = await page(() => window.__game.war.glory());
   await launch('hunt');
+  const warBounty = await page(() => {
+    const g = window.__game;
+    const b = g.state.bounty;
+    if (!b) return null;
+    const text = document.querySelector('#hud-bounty').textContent;
+    const hidden = document.querySelector('#hud-bounty').classList.contains('hidden');
+    const seed = g.state.war.missionSeed;
+    if (b.id === 'hunter') { g.bounty.event({ type: 'kill' }); g.bounty.event({ type: 'kill' }); g.bounty.event({ type: 'kill' }); }
+    else if (b.id === 'brawler') g.bounty.event({ type: 'kill', melee: true });
+    else if (b.id === 'chest') g.bounty.event({ type: 'chest' });
+    else if (b.id === 'untouched') g.bounty.tick(20);
+    return { id: b.id, text, hidden, seed, reward: b.reward };
+  });
+  check('a war mission shows one bounty with a small glory reward from its seed', !!warBounty && !warBounty.hidden && warBounty.text.includes('BOUNTY ·') && warBounty.text.includes('+20 glory') && !warBounty.text.includes('+$') && typeof warBounty.seed === 'number' && warBounty.reward && warBounty.reward.glory === 20 && !warBounty.reward.credits, JSON.stringify(warBounty));
   const hunt = await page(() => {
     const g = window.__game;
     g.player.hp = g.player.maxHp = 100000;
@@ -80,6 +95,11 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await gameSeconds(1);
   await page(() => window.__game.killEnemy(window.__game.enemies.find((e) => e.captain)));
   check('killing the captain completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
+  const bountyPaid = await page((beforeGlory) => {
+    const g = window.__game;
+    return { paid: g.state.bounty?.paid === true, done: g.state.bounty?.done === true, bonus: g.state.bounty?.glory, gained: g.war.glory() - beforeGlory, saved: JSON.parse(localStorage.getItem('dust-and-bone-war-v1')).glory, gate: document.querySelector('#gate-sub').textContent };
+  }, gloryBeforeHunt);
+  check('meeting the war bounty pays its small glory reward with the mission', bountyPaid.paid && bountyPaid.done && bountyPaid.bonus === 20 && bountyPaid.gained >= 100 + 20 + 3 && bountyPaid.saved === gloryBeforeHunt + bountyPaid.gained && bountyPaid.gate.includes('glory'), JSON.stringify(bountyPaid));
   const through = () => page(() => { const g = window.__game, p = g.state.layout.portal; g.player.pos.set(p.x, 0, p.z); });
   await through();
   await until(() => window.__game.state.prep, 'the ride back to camp');

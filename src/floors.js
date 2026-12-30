@@ -128,7 +128,7 @@ export function createFloors({
     state.layout = layout;
     state.wave = n;
     if (bounty) {
-      if (state.war || state.practice) bounty.clear();
+      if (state.practice || (state.war && !state.war.mission)) bounty.clear();
       else bounty.start(layout, n);
     }
     state.waveInProgress = true;
@@ -471,7 +471,7 @@ export function createFloors({
 
     // Settle the Ash Clock first: the grade scales the pay and banks spare time.
     const res = settleClockOnClear();
-    if (bounty) bounty.finish(res);
+    const bountyResult = bounty ? bounty.finish(res) : null;
     let creditPay = 30 + cleared * 12;
     let xpPay = 25 + cleared * 8;
     // Arena floors pay a tribute: bonus credits, extra XP and a supply drop in the centre.
@@ -499,7 +499,8 @@ export function createFloors({
     updateVitalsHud();
     updateClockHud();
     if (state.war) {
-      const spoils = war.complete(res?.grade);
+      const bountyGlory = bountyResult && bountyResult.paid ? (Number(bountyResult.glory) || 0) : 0;
+      const spoils = war.complete(res?.grade, bountyGlory);
       saveRecord();
       const slain = state.war.mission === 'mother';
       const paid = spoils.reward > 0 ? ` +${spoils.reward} credits.` : '';
