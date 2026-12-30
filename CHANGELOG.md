@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The Pit changes as you go down. Depths 1 to 5 are the ash crypts, 6 to 10 the ember works and 11 to 15 the bone choir halls, each with its own stone, light, fog and wall decoration. Deeper blocks are picked by the run's seed. Only the look changes (#114).
 - The Field Arsenal now shows a small `+` or `−` beside each stat, compared with the item you would replace. A spare gear piece that would start or break a set bonus says so on its card (#233).
 - Lock a gun or gear piece in the Field Arsenal or at the bench to keep it safe from salvage. The bench has a SALVAGE ALL COMMON button: it takes only common spares that are not locked, shows the credits it will pay and asks you to confirm. The lock is saved with your run (#228).
 
