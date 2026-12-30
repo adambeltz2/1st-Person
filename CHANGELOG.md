@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.47.0] - 2026-12-30
+
 ### Added
 
 - Worn boots now give a second active ability, Spur Dash: press `F` or D-pad up to dash 4.5 metres in 0.2 seconds along your movement, or along your view when standing still. It has a 10 second cooldown and shows on the HUD like the sigil power (#305).
