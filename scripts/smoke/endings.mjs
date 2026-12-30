@@ -104,7 +104,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await page(() => { localStorage.removeItem('dust-and-bone-history-v1'); window.__game.quitToTitle(); });
   await page(() => localStorage.removeItem('dust-and-bone-history-v1'));
   await startRun();
-  await page(() => { const g = window.__game; g.state.run.kills = 3; g.state.run.floors = [{ d: 1, s: 42, g: 'swift' }]; g.die(); });
+  await page(() => { const g = window.__game; g.resumeGame(); g.state.run.kills = 3; g.state.run.floors = [{ d: 1, s: 42, g: 'swift' }]; g.die(); }); // a paused run cannot die
   await page(() => window.__game.quitToTitle());
   await page(() => document.querySelector('#btn-history').click());
   const history = await page(() => ({ open: !document.querySelector('#history').classList.contains('hidden'), runs: document.querySelectorAll('.history-run').length, text: document.querySelector('.history-run')?.textContent || '', floors: document.querySelectorAll('.history-floors li').length }));
