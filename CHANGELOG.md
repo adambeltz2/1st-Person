@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-30
+
 ### Added
 
 - While Hold the Bell stops the Ash Clock, the HUD label shows `ASH CLOCK · STOPPED` and the clock turns pale blue. The label clears when the stop ends (#308).
