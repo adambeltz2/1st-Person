@@ -159,5 +159,5 @@ export function createEndings({
     requestLock();
   }
 
-  return { die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady };
+  return { findBestWeapon, die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady };
 }

@@ -196,6 +196,7 @@
             <div class="record-cell"><span>TOTAL KILLS</span><b id="menu-best-kills">0</b></div>
             <div class="record-cell"><span>LEGENDARIES FOUND</span><b id="menu-best-legs">0</b></div>
           </div>
+          <button id="btn-history" class="chip-btn history-btn" type="button">RUN HISTORY</button>
           <div id="account-bar" class="account-bar hidden">
             <span id="account-dot" class="account-dot"></span>
             <span id="account-text" class="account-text">PLAYING AS A GUEST</span>
@@ -479,6 +480,21 @@
       </section>
 
       <!-- Field codex -->
+      <section id="history" class="screen overlay hidden">
+        <div class="codex-wrap">
+          <div class="codex-head">
+            <h2 class="overlay-title">RUN HISTORY</h2>
+            <div class="history-actions">
+              <button id="btn-history-clear" class="btn btn-ghost" type="button">CLEAR HISTORY</button>
+              <button id="btn-history-close" class="btn btn-ghost" type="button">CLOSE [ESC]</button>
+            </div>
+          </div>
+          <p class="codex-sub">Your last 20 runs in the Pit, saved on this device only. Under each run: depth and clear time of every floor.</p>
+          <div id="history-totals" class="menu-record history-totals"></div>
+          <div id="history-runs" class="codex-grid"></div>
+        </div>
+      </section>
+
       <section id="codex" class="screen overlay hidden">
         <div class="codex-wrap">
           <header class="codex-head">
@@ -510,6 +526,7 @@
               <h3>CHAMPION</h3>
               <p>Kill The Pulpit on depth 10 to become Champion of the Pit and hear what waits above it. The title screen remembers.</p>
               <h3>BOSS PRACTICE</h3>
+              <p><b>Run history</b> on the title screen lists your last 20 runs: how each ended, its depth, kills, time, best gun and the clear time of every floor. It stays on this device. War missions and boss practice are not listed.</p>
               <p><b>Boss practice</b> on the title screen starts a fight with a champion at once, with fitting gear. A timer runs during the fight, and the result shows your time and damage taken. Your best time for each champion is kept on this device. Nothing counts toward records.</p>
               <h3>FIELD CODEX</h3>
               <p>The <b>Field Codex</b> sits on the title screen and the pause screen. It holds pages on Marshal Vey and the warlords of the Warlands. A page unlocks when you meet the person in it. Become champion of the Pit to meet Marshal Vey, then win both missions at the war camp to draw out the Iron Mother. The other two warlords wait behind closed roads.</p>
