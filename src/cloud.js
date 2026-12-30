@@ -220,6 +220,12 @@ function syncNow(phase = 'saving') {
     pending = true;
     return inFlight;
   }
+  // Offline: keep the save pending and stay quiet. The online event syncs it later.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    pending = true;
+    setPhase('offline');
+    return Promise.resolve();
+  }
   clearTimeout(saveTimer);
   pending = false;
   const { uid } = status.user;
@@ -237,7 +243,10 @@ function syncNow(phase = 'saving') {
       }
     } catch (err) {
       pending = true;
-      if (status.user?.uid === uid) setPhase('error', syncErrorMessage(err));
+      if (status.user?.uid === uid) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) setPhase('offline');
+        else setPhase('error', syncErrorMessage(err));
+      }
     }
     inFlight = null;
     if (pending && status.user && (ok || status.user.uid !== uid)) scheduleSync();
@@ -249,6 +258,10 @@ function syncNow(phase = 'saving') {
 export function pushCloudSave() {
   if (!fb || !status.user) return;
   pending = true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    setPhase('offline');
+    return;
+  }
   setPhase('saving');
   scheduleSync();
 }
@@ -295,7 +308,8 @@ export function initCloud(callbacks = {}) {
       });
       // Catch errors that come back from the redirect sign-in flow.
       authMod.getRedirectResult(auth).catch(handleAuthError);
-      window.addEventListener('online', () => { if (pending) syncNow(); });
+      window.addEventListener('online', () => { if (status.user) syncNow('syncing'); });
+      window.addEventListener('offline', () => { if (status.user) setPhase('offline'); });
       return true;
     } catch (err) {
       fb = null;

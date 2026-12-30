@@ -1,0 +1,15 @@
+{
+  "name": "DUST & BONE",
+  "short_name": "DUST & BONE",
+  "description": "A single-player, cel-shaded wasteland looter-shooter with random dungeon floors, an Ash Clock floor timer, gear loadouts, randomized loot, legendary guns and bosses.",
+  "start_url": "/1st-Person/",
+  "scope": "/1st-Person/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b070c",
+  "theme_color": "#0b070c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

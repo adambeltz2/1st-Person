@@ -36,4 +36,32 @@ export default async function build({ page, send, sessionId, until, sleep, key, 
   await key('KeyP', 'p');
   await until(() => !document.querySelector('#pause').classList.contains('hidden'), 'the pause screen', 20);
   check('the built game walks, shoots and pauses', errors.length === 0 && await page(() => !document.querySelector('#crash:not(.hidden)')), errors[0]);
+
+  // Installable app: manifest, service worker and a cold start with the network off.
+  const manifestLink = await page(() => {
+    const link = document.querySelector('link[rel="manifest"]');
+    return { href: link ? link.getAttribute('href') : '', touch: !!document.querySelector('link[rel="apple-touch-icon"]') };
+  });
+  const manifest = await page(async () => {
+    const res = await fetch(document.querySelector('link[rel="manifest"]').href);
+    const data = await res.json();
+    return { ok: res.ok, name: data.name, display: data.display, start: data.start_url, icons: (data.icons || []).map((i) => i.sizes) };
+  });
+  check('the built game links a web app manifest with icons', manifestLink.href.includes('manifest.webmanifest') && manifestLink.touch && manifest.ok && manifest.name === 'DUST & BONE' && manifest.display === 'standalone' && manifest.start === '/1st-Person/' && manifest.icons.includes('192x192') && manifest.icons.includes('512x512'), JSON.stringify({ manifestLink, manifest }));
+  const swReady = await page(async () => {
+    if (!('serviceWorker' in navigator)) return { ok: false, why: 'no service worker' };
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((resolve) => setTimeout(() => resolve(null), 20000))]);
+    return { ok: !!reg && !!reg.active, scope: reg ? reg.scope : '' };
+  });
+  check('the built game registers a service worker', swReady.ok && swReady.scope.endsWith('/1st-Person/'), JSON.stringify(swReady));
+  await until(() => !!navigator.serviceWorker.controller, 'the service worker to control the page', 20);
+  await send('Network.enable', {}, sessionId);
+  await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }, sessionId);
+  await send('Page.reload', {}, sessionId);
+  await sleep(500);
+  await until(() => !!document.querySelector('#btn-start') && document.querySelector('#loading')?.classList.contains('hidden') !== false, 'the offline title screen', 30);
+  await page(() => document.querySelector('#btn-start').click());
+  await until(() => document.querySelector('#menu').classList.contains('hidden'), 'a run to start offline', 20);
+  check('the cached game loads offline and starts a run', await page(() => !document.querySelector('#crash:not(.hidden)')));
+  await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId);
 }
