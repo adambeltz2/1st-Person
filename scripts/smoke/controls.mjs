@@ -1,5 +1,5 @@
 // Keyboard, changing keys, mouse aim and a stand-in controller.
-export default async function controls({ page, send, sessionId, until, gameSeconds, key, check, startRun }) {
+export default async function controls({ page, send, sessionId, until, gameSeconds, key, check, startRun, reload }) {
   await startRun();
   // Keyboard, mouse and controller.
   await page(() => { window.__game.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60); window.__from = window.__game.player.pos.clone(); });
@@ -94,5 +94,74 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   await press(11); // R3
   await gameSeconds(0.4);
   check('controller R3 aims', await page(() => window.__game.player.aim > 0.5));
+
+  // Controller button remapping on the pause screen.
+  await press(9); // START pauses
+  await until(() => window.__game.state.mode === 'paused', 'pause for controller remap');
+  await page(() => document.querySelector('#padbind-grid button[data-pad-action="melee"]').click());
+  const padCapturing = await page(() => document.querySelector('#padbind-grid button[data-pad-action="melee"]').textContent);
+  await press(1); // B cancels
+  const padCancel = await page(() => ({ mode: window.__game.state.mode, label: document.querySelector('#padbind-grid button[data-pad-action="melee"]').textContent }));
+  check('B cancels a controller button change and keeps the pause screen', padCapturing === 'PRESS A BUTTON' && padCancel.mode === 'paused' && padCancel.label === 'LB', JSON.stringify({ padCapturing, padCancel }));
+  await page(() => document.querySelector('#padbind-grid button[data-pad-action="jump"]').click());
+  await press(2); // X takes jump; A becomes reload
+  const padRebound = await page(() => ({
+    mode: window.__game.state.mode,
+    button: document.querySelector('#padbind-grid button[data-pad-action="jump"]').textContent,
+    pauseHint: document.querySelector('#pause [data-pad="jump"]').textContent,
+    manual: document.querySelector('#manual [data-pad="jump"]').textContent,
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').padBindings?.jump,
+    cloud: window.__game.localSaveData().settings.padBindings.jump,
+  }));
+  check('a controller button can be changed and the hints follow it', padRebound.mode === 'paused' && padRebound.button === 'X' && padRebound.pauseHint === 'X' && padRebound.manual === 'X' && padRebound.stored === 2 && padRebound.cloud === 2, JSON.stringify(padRebound));
+  await press(1); // B resumes
+  await until(() => window.__game.state.mode === 'playing', 'the game to resume after a controller change');
+  await press(0); // old jump button (A) now reloads
+  await gameSeconds(0.1);
+  check('the old controller jump button stops jumping', await page(() => window.__game.player.grounded && window.__game.player.pos.y === 0));
+  await press(2); // new jump button (X)
+  await until(() => window.__game.player.pos.y > 0.02 || !window.__game.player.grounded, 'a jump with the new controller button', 20);
+  check('the new controller button works in play', true);
+
+  // Move pause to LB, then use it in play and in the pause menu.
+  await press(9);
+  await until(() => window.__game.state.mode === 'paused', 'pause before moving the pause button');
+  await page(() => document.querySelector('#padbind-grid button[data-pad-action="pause"]').click());
+  await press(4); // LB takes pause; START becomes melee
+  await press(1); // B resumes, not the old pause button
+  await until(() => window.__game.state.mode === 'playing', 'resume with B after moving pause');
+  await press(9); // old START no longer pauses
+  await until(() => window.__game.state.mode === 'playing', 'a frame after the old pause button');
+  await gameSeconds(0.1);
+  check('the old controller pause button no longer pauses', await page(() => window.__game.state.mode === 'playing'));
+  await press(4); // LB pauses from play
+  await until(() => window.__game.state.mode === 'paused', 'pause with the new controller button');
+  check('the new controller pause button works in play', true);
+  await press(4); // LB resumes from the pause screen
+  await until(() => window.__game.state.mode === 'playing', 'resume with the new controller pause button');
+  check('the new controller pause button works in the pause menu', true);
+
+  // The choice is saved across a page reload.
+  await reload();
+  const afterReload = await page(() => ({
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').padBindings,
+    cloud: window.__game.localSaveData().settings.padBindings,
+  }));
+  check('controller buttons stay changed after a reload', afterReload.stored?.jump === 2 && afterReload.stored?.pause === 4 && afterReload.cloud?.jump === 2 && afterReload.cloud?.pause === 4, JSON.stringify(afterReload));
+  await page(() => {
+    window.__pad = { id: 'Test pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.__pad];
+  });
+  await startRun();
+  await press(4); // LB pauses with the saved layout
+  await until(() => window.__game.state.mode === 'paused', 'pause with the saved controller button after reload');
+  check('the saved controller button still works after a reload', true);
+  await page(() => document.querySelector('#btn-pad-reset').click());
+  const padReset = await page(() => ({
+    jump: document.querySelector('#padbind-grid button[data-pad-action="jump"]').textContent,
+    pause: document.querySelector('#padbind-grid button[data-pad-action="pause"]').textContent,
+    stored: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}').padBindings,
+  }));
+  check('Reset controller restores the defaults', padReset.jump === 'A' && padReset.pause === 'START' && padReset.stored?.jump === 0 && padReset.stored?.pause === 9, JSON.stringify(padReset));
   await page(() => { navigator.getGamepads = () => []; });
 }

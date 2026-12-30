@@ -8,6 +8,64 @@ export const PAD_BUTTONS = {
   UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
 };
 
+// Actions whose controller buttons can be changed on the pause screen. A and B stay
+// as pick and go back in menus; the sticks, triggers, D-pad and Y stay fixed.
+export const PAD_ACTIONS = [
+  { id: 'jump', label: 'Jump', def: PAD_BUTTONS.A },
+  { id: 'reload', label: 'Reload', def: PAD_BUTTONS.X },
+  { id: 'interact', label: 'Take loot / use', def: PAD_BUTTONS.B },
+  { id: 'melee', label: 'Melee strike', def: PAD_BUTTONS.LB },
+  { id: 'bomb', label: 'Throw a bomb', def: PAD_BUTTONS.RB },
+  { id: 'aim', label: 'Sights on or off', def: PAD_BUTTONS.R3 },
+  { id: 'arsenal', label: 'Field Arsenal', def: PAD_BUTTONS.BACK },
+  { id: 'pause', label: 'Pause', def: PAD_BUTTONS.START },
+];
+export const DEFAULT_PAD_BINDINGS = Object.freeze(Object.fromEntries(PAD_ACTIONS.map((a) => [a.id, a.def])));
+// B is the button that goes back and cancels a button change.
+export const PAD_CANCEL_BUTTON = PAD_BUTTONS.B;
+const PAD_BUTTON_LABELS = {
+  0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT',
+  8: 'VIEW', 9: 'START', 10: 'L3', 11: 'R3', 12: 'UP', 13: 'DOWN', 14: 'LEFT', 15: 'RIGHT',
+};
+
+export function isPadButton(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 15;
+}
+
+export function padButtonLabel(index) {
+  return PAD_BUTTON_LABELS[index] || '?';
+}
+
+// Turn any stored buttons into a complete set with one button per action.
+export function normalizePadBindings(raw) {
+  const out = { ...DEFAULT_PAD_BINDINGS };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const { id } of PAD_ACTIONS) {
+    const button = raw[id];
+    if (!isPadButton(button) || out[id] === button) continue;
+    const other = PAD_ACTIONS.find((a) => a.id !== id && out[a.id] === button);
+    if (other) out[other.id] = out[id];
+    out[id] = button;
+  }
+  return out;
+}
+
+// Give one action a new controller button. If another action holds that button, the two swap.
+export function setPadBinding(bindings, action, button) {
+  const next = normalizePadBindings(bindings);
+  if (!Object.prototype.hasOwnProperty.call(DEFAULT_PAD_BINDINGS, action)) return next;
+  if (!isPadButton(button) || next[action] === button) return next;
+  const other = PAD_ACTIONS.find((a) => a.id !== action && next[a.id] === button);
+  if (other) next[other.id] = next[action];
+  next[action] = button;
+  return next;
+}
+
+function padBinding(bindings, action) {
+  const button = bindings && typeof bindings === 'object' ? bindings[action] : undefined;
+  return isPadButton(button) ? button : DEFAULT_PAD_BINDINGS[action];
+}
+
 // Phones and tablets: a coarse touch pointer and no mouse, trackpad or hover anywhere.
 // `match` mirrors window.matchMedia, so checks can pass a stand-in.
 export function touchOnlyDevice(match) {
@@ -78,6 +136,7 @@ export function readPad(pads, prevButtons = [], options = {}) {
   const val = (i) => Math.max(0, Math.min(1, buttonValue(btn, i)));
   const prevDown = (i) => !!prevButtons[i];
   const just = (i) => down(i) && !prevDown(i);
+  const bound = (action) => just(padBinding(options.padBindings, action));
 
   const deadzone = Number.isFinite(options.deadzone) ? options.deadzone : 0.18;
   const lx = applyDeadzone(ax[0] ?? 0, deadzone);
@@ -109,16 +168,16 @@ export function readPad(pads, prevButtons = [], options = {}) {
     fire,
     fireJust: fire && !prevDown(PAD_BUTTONS.RT),
     sprint,
-    jump: just(PAD_BUTTONS.A),
-    reload: just(PAD_BUTTONS.X),
-    interact: just(PAD_BUTTONS.B),
+    jump: bound('jump'),
+    reload: bound('reload'),
+    interact: bound('interact'),
     prev: just(PAD_BUTTONS.LEFT),
-    melee: just(PAD_BUTTONS.LB),
+    melee: bound('melee'),
     next: just(PAD_BUTTONS.RIGHT) || just(PAD_BUTTONS.Y),
-    bomb: just(PAD_BUTTONS.RB),
-    aim: just(PAD_BUTTONS.R3),
-    arsenal: just(PAD_BUTTONS.BACK),
-    pause: just(PAD_BUTTONS.START),
+    bomb: bound('bomb'),
+    aim: bound('aim'),
+    arsenal: bound('arsenal'),
+    pause: bound('pause'),
     confirm: just(PAD_BUTTONS.A),
     back: just(PAD_BUTTONS.B),
     navX,

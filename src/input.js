@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -355,7 +355,7 @@ export function createInput({
     syncScreenFocus();
     let pads = null;
     try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (err) { pads = null; }
-    const pad = readPad(pads, input.padButtons, { deadzone: settings.deadzone });
+    const pad = readPad(pads, input.padButtons, { deadzone: settings.deadzone, padBindings: settings.padBindings });
     if (!pad) {
       if (input.pad) { if (!input.mouseFireHeld) input.fireHeld = false; }
       input.pad = null;
@@ -363,7 +363,19 @@ export function createInput({
       return;
     }
     if (pad.any) padModeOn();
+    let captured = false;
+    if (onPadCapturePress) {
+      for (let i = 0; i < pad.buttons.length; i++) {
+        if (!pad.buttons[i] || input.padButtons[i]) continue;
+        captured = onPadCapturePress(i);
+        break;
+      }
+    }
     input.padButtons = pad.buttons;
+    if (captured) {
+      input.pad = null;
+      return;
+    }
     if (input.mode === 'gamepad') {
       input.pad = pad;
       handlePadInput(dt, pad);

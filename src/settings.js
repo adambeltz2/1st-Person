@@ -1,5 +1,6 @@
 // Player settings: defaults and limits. Shared by the game and the cloud save.
 import { normalizeBindings } from './keys.js';
+import { normalizePadBindings } from './gamepad.js';
 
 export const SETTING_RANGES = {
   volume: { def: 0.7, min: 0, max: 1 },
@@ -27,5 +28,6 @@ export function normalizeSettings(raw) {
   for (const key of SETTING_FLAGS) out[key] = s[key] === undefined ? !!SETTING_FLAG_DEFAULTS[key] : !!s[key];
   out.textSize = Math.round(out.textSize);
   out.bindings = normalizeBindings(s.bindings);
+  out.padBindings = normalizePadBindings(s.padBindings);
   return out;
 }
