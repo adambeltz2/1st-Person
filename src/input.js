@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -23,6 +23,7 @@ export function createInput({
 
   // A full-screen page over the title or pause screen: codex, run history or save transfer.
   function openPage() {
+    if (state.whatsNewOpen) return { root: els.whatsNew, close: closeWhatsNew };
     if (state.codexOpen) return { root: els.codex, scroll: els.codexScroll, close: closeCodex };
     if (state.historyOpen) return { root: els.history, scroll: els.historyScroll, close: closeHistory };
     if (state.transferOpen) return { root: els.transfer, scroll: els.transferScroll, close: closeTransfer };

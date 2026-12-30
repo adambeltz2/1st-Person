@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The title screen shows a short WHAT'S NEW note after an update, with the lines from the changelog and a CLOSE button. Returning players see it once per version, and new players do not see it (#260).
+
 ## [1.35.1] - 2026-12-30
 
 ### Fixed

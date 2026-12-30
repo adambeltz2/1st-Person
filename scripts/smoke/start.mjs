@@ -1,7 +1,13 @@
 // The title screen, starting a run and the first-run tips.
-export default async function start({ page, until, key, check, reload }) {
+export default async function start({ page, until, key, check, reload, sleep }) {
   const linked = await page(() => ({ seed: document.querySelector('#seed-input').value, active: document.activeElement?.id }));
   check('a seed link fills the seed field and focuses Start', linked.seed === 'SMOKE LINK' && linked.active === 'btn-start', JSON.stringify(linked));
+  const firstVisit = await page(() => ({
+    hidden: document.querySelector('#whats-new').classList.contains('hidden'),
+    marker: JSON.parse(localStorage.getItem('dust-and-bone-whats-new-v1') || 'null'),
+    version: document.querySelector('#menu-version').textContent.replace(/^v/, ''),
+  }));
+  check('a first-time player sees no what-is-new note', firstVisit.hidden && firstVisit.marker === firstVisit.version, JSON.stringify(firstVisit));
   await page(() => document.querySelector('#btn-start').click());
   await until(() => window.__game.state.mode === 'playing', 'a run to start');
   check('a run starts', true);
@@ -34,4 +40,22 @@ export default async function start({ page, until, key, check, reload }) {
     done: window.__game.localSaveData().settings.tutorialDone,
   }));
   check('skipped tutorial tips stay off after a reload', tipsAfterReload.hidden && tipsAfterReload.skipHidden && tipsAfterReload.done === true, JSON.stringify(tipsAfterReload));
+
+  // What's New: a returning player sees the note once per version, with focus on Close.
+  await page(() => localStorage.setItem('dust-and-bone-whats-new-v1', JSON.stringify('0.0.0')));
+  await reload();
+  const news = await page(() => ({
+    open: window.__game.state.whatsNewOpen && !document.querySelector('#whats-new').classList.contains('hidden'),
+    version: document.querySelector('#whats-new-version').textContent,
+    lines: [...document.querySelectorAll('#whats-new-list li')].map((li) => li.textContent),
+    focus: document.activeElement?.id,
+    marker: JSON.parse(localStorage.getItem('dust-and-bone-whats-new-v1') || 'null'),
+    gameVersion: document.querySelector('#menu-version').textContent.replace(/^v/, ''),
+  }));
+  check('a returning player sees what is new for this version', news.open && news.version === `v${news.gameVersion}` && news.lines.length > 0 && news.focus === 'btn-whats-new-close' && news.marker === news.gameVersion, JSON.stringify(news));
+  await key('Escape', 'Escape');
+  await sleep(200);
+  check('Escape closes the what-is-new note', await page(() => !window.__game.state.whatsNewOpen && document.querySelector('#whats-new').classList.contains('hidden')));
+  await reload();
+  check('the what-is-new note does not show again for the same version', await page(() => !window.__game.state.whatsNewOpen && document.querySelector('#whats-new').classList.contains('hidden')));
 }

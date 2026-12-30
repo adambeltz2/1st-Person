@@ -37,6 +37,7 @@ import { createEnemyModel } from '../src/enemies.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
+import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
 let failures = 0;
@@ -787,7 +788,12 @@ const mergedTransfer = mergeTransfer({ record: { bestWave: 7, totalKills: 10, le
 check('importing a code keeps the best records and takes the code settings', mergedTransfer.record.bestWave === 7 && mergedTransfer.record.totalKills === 120 && mergedTransfer.record.legendaries === 5 && mergedTransfer.settings.volume === 0.2 && mergedTransfer.settings.bindings.forward === 'KeyI' && mergedTransfer.settings.padBindings.jump === PAD_BUTTONS.RB && !('daily' in mergedTransfer));
 check('junk records are clamped and never negative', normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).bestWave === 0 && normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).totalKills === 0 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).bestWave === 9999 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).legendaries === 1e9);
 check('the import report lists what was restored', transferReport(mergedTransfer.record) === 'Imported. Best depth 7, 120 kills, 5 legendaries. Settings restored.');
+const sampleNews = `# Changelog\n\n## [Unreleased]\n\n- Not released yet (#1).\n\n## [9.9.9] - 2026-12-30\n\n### Added\n\n- A **bold** line with \`code\` (#2).\n- A second line (#3, #4).\n- Three.\n- Four.\n- Five.\n`;
+const parsedNews = releaseNotes('9.9.9', sampleNews);
+check('the title-screen note takes plain lines from the current changelog version', parsedNews.length === 4 && parsedNews[0] === 'A bold line with code.' && parsedNews[1] === 'A second line.' && parsedNews[2] === 'Three.' && !parsedNews.join(' ').includes('#2') && releaseNotes('1.0.0', sampleNews).length === 0);
+check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
 console.log('save transfer: code round trip, merge and reject paths checked');
+console.log('whats-new: note lines and once-per-version rules checked');
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
   console.error(`check failed: ${failures} problem(s)`);
