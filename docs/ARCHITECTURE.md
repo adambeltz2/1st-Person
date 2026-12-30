@@ -66,6 +66,8 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
+| `src/damage.js` | Damage to enemies, elemental and legendary effects, damage over time. |
+| `src/options.js` | The pause screen's settings, key bindings and accessibility switches. |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step triggers and finish rules, the HUD card and the saved skip/done flag. Step rules are checked by `npm run check`. |
 | `src/run.js` | Run seeds, per-floor seeds, seed share links, the Daily Pit best and the daily streak. Layouts, enemies and champions follow the seed; loot does not. |
