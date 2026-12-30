@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-30
+
 ### Added
 
 - Optional sound captions on the pause screen, for the Last Bell, the sealing gate, champion roars and lit fuses (#112).
