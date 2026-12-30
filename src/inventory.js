@@ -1,5 +1,5 @@
 // The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
-import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates } from './loot.js';
+import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, upgradePrice, upgradeItem, UPGRADE_CAP } from './loot.js';
 import { actionKeyLabel } from './keys.js';
 import { lootCardHTML, emptyCardHTML, incomingCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { PRESET_COUNT } from './presets.js';
@@ -84,7 +84,7 @@ export function createInventory({
     els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
     els.invSub.textContent = isSwap
       ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-      : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.`;
+      : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.${state.prep ? ' Spare guns and bag gear can be upgraded for credits here.' : ''}`;
     els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
     if (els.invGear) {
       els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true, lockKey: `worn:${slot}` }) : emptyGearCardHTML(slot))).join('');
@@ -100,7 +100,8 @@ export function createInventory({
         : confirming
           ? `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">CONFIRM SALVAGE $${refund}</button><button class="chip-btn" type="button" data-salvage-cancel="1" data-pad-key="bag-salvage-${i}">CANCEL</button>`
           : `<button class="chip-btn" type="button" data-salvage="${i}" data-pad-key="bag-salvage-${i}">SALVAGE $${refund}</button>`;
-      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot], worn: player.gear, lockKey: `bag:${i}` })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${salvageBtns}</div></div>`;
+      const upgradeBtn = state.prep ? upgradeButtonHTML(g, `data-upgrade="${i}" data-pad-key="bag-upgrade-${i}"`, 'chip-btn') : '';
+      return `<div class="bag-item">${gearCardHTML(g, { compare: player.gear[g.slot], worn: player.gear, lockKey: `bag:${i}` })}<div class="bag-actions"><button class="chip-btn" type="button" data-wear="${i}" data-pad-key="bag-wear-${i}"${locked ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-drop="${i}" data-pad-key="bag-drop-${i}">DROP</button>${upgradeBtn}${salvageBtns}</div></div>`;
     }).join('');
     els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
     if (els.invPresets) {
@@ -137,7 +138,8 @@ export function createInventory({
         : confirming
           ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
           : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
-      els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
+      const upgradeBtn = state.prep && selW && !isActive ? upgradeButtonHTML(selW, 'id="inv-upgrade"', 'btn btn-ghost') : '';
+      els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
     }
   }
 
@@ -195,6 +197,7 @@ export function createInventory({
       }
     } else if (id === 'inv-drop') dropSelectedFromInventory();
     else if (id === 'inv-swap') doSwap();
+    else if (id === 'inv-upgrade') upgradeGun(state.selectedSlot);
     else if (id === 'inv-salvage') salvageGun(state.selectedSlot);
     else if (id === 'inv-salvage-cancel') cancelSalvage();
   }
@@ -202,6 +205,46 @@ export function createInventory({
   // Salvage spare gear and spare guns for credits. Worn gear and the held gun are never offered.
   function salvageKey(item) {
     return `${item.kind === 'gear' ? 'gear' : 'weapon'}:${item.id}`;
+  }
+  function upgradesLeft() {
+    return Math.max(0, UPGRADE_CAP - (Number(state.upgradesFloor) || 0));
+  }
+  function upgradeButtonHTML(item, attrs, cls) {
+    const price = upgradePrice(item);
+    const left = upgradesLeft();
+    const reason = !price ? 'Legendary items cannot be upgraded.' : left <= 0 ? 'No upgrades left this floor.' : state.credits < price ? 'Not enough credits.' : '';
+    const label = price ? `UPGRADE $${price}` : 'NO UPGRADE';
+    return `<button class="${cls}" type="button" ${attrs}${reason ? ` disabled title="${reason}"` : ''}>${label}</button>`;
+  }
+  function payForUpgrade(item) {
+    const price = upgradePrice(item);
+    if (!price) { showToast('Legendary items cannot be upgraded.', 1700); audio.ui(); return false; }
+    if (upgradesLeft() <= 0) { showToast(`No upgrades left this floor (${UPGRADE_CAP} per floor).`, 1900); audio.ui(); return false; }
+    if (state.credits < price) { showToast(`You need $${price} to upgrade ${item.name}.`, 1800); audio.ui(); return false; }
+    if (!upgradeItem(item)) return false;
+    state.credits -= price;
+    state.upgradesFloor = (Number(state.upgradesFloor) || 0) + 1;
+    state.salvageConfirm = null;
+    if (saveRun) saveRun();
+    updateCreditsHud();
+    audio.coin();
+    showToast(`Upgraded ${item.name} to level ${item.level} for $${price}.`, 2000);
+    return true;
+  }
+  function upgradeBagGear(i) {
+    if (!state.prep) return;
+    const g = player.bag[i];
+    if (!g) return;
+    payForUpgrade(g);
+    refreshSalvageScreens();
+  }
+  function upgradeGun(slot) {
+    if (!state.prep || slot === player.slot) return;
+    if (state.mode === 'inventory' && state.inventoryMode === 'swap') return;
+    const w = player.weapons[slot];
+    if (!w) return;
+    if (payForUpgrade(w)) updateHudWeapons();
+    refreshSalvageScreens();
   }
   function refreshSalvageScreens() {
     if (state.mode === 'inventory') renderInventory();
@@ -303,12 +346,13 @@ export function createInventory({
     const lockKey = `${source === 'gear' ? 'bag' : 'gun'}:${index}`;
     const confirming = state.salvageConfirm === salvageKey(item);
     const lockBtn = `<button class="chip-btn" type="button" data-lock="${lockKey}" data-pad-key="${key}-lock" aria-pressed="${!!item.locked}">${item.locked ? 'UNLOCK' : 'LOCK'}</button>`;
+    const upgradeBtn = upgradeButtonHTML(item, `data-bench-upgrade="${source}:${index}" data-pad-key="${key}-upgrade"`, 'btn btn-ghost');
     const buttons = item.locked
       ? `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}" disabled>SALVAGE $${refund}</button>`
       : confirming
         ? `<button class="btn btn-ghost danger" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">CONFIRM SALVAGE $${refund}</button><button class="btn btn-ghost" type="button" data-bench-cancel="1" data-pad-key="${key}">CANCEL</button>`
         : `<button class="btn btn-ghost" type="button" data-bench-salvage="${source}:${index}" data-pad-key="${key}">SALVAGE $${refund}</button>`;
-    return `<div class="bench-row${item.locked ? ' locked' : ''}" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${lockBtn}${buttons}</div></div>`;
+    return `<div class="bench-row${item.locked ? ' locked' : ''}" style="--rc:${rc.color}"><div class="bench-info"><span class="bench-name">${item.name}</span><span class="bench-meta">${rc.label} ${kind} · LV ${item.level}</span></div><div class="bench-actions">${lockBtn}${upgradeBtn}${buttons}</div></div>`;
   }
   function bulkSalvageInfo() {
     const list = bulkSalvageCandidates(player.bag, player.weapons, player.slot);
@@ -342,12 +386,13 @@ export function createInventory({
   function renderBench() {
     if (!els.bench) return;
     updateCreditsHud();
+    if (els.benchUpgrades) els.benchUpgrades.textContent = String(upgradesLeft());
     const rows = [];
     player.bag.forEach((g, i) => rows.push(benchSalvageHTML('gear', i, g)));
     player.weapons.forEach((w, i) => { if (w && i !== player.slot) rows.push(benchSalvageHTML('gun', i, w)); });
     els.benchItems.innerHTML = rows.length
       ? rows.join('')
-      : '<p class="bench-empty">No spare gear or guns to salvage. Swap a worn piece or carry an extra gun and it will show here.</p>';
+      : '<p class="bench-empty">No spare gear or guns to upgrade or salvage. Swap a worn piece or carry an extra gun and it will show here.</p>';
     if (els.benchBulk) {
       const { list, total } = bulkSalvageInfo();
       els.benchBulk.innerHTML = !list.length
@@ -360,6 +405,6 @@ export function createInventory({
 
   return {
     openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
-    salvageGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
+    salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
   };
 }

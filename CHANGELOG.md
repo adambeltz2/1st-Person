@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Upgrade spare guns and spare bag gear for credits at the prep room bench, or in the Field Arsenal while in a prep room. Each UPGRADE raises an item one level and keeps its rarity, set, affixes and effect; stats and value go up with it. The price rises with level and rarity, and you get 2 upgrades per floor. Legendary items, worn gear and the held gun cannot be upgraded (#175).
+
 ## [1.32.0] - 2026-12-30
 
 ### Added

@@ -157,6 +157,99 @@ export default async function loot({ page, until, key, check, startRun }) {
   await key('Escape', 'Escape');
   check('Esc closes the bench after bulk salvage', await page(() => window.__game.state.mode === 'playing'));
 
+  // Bench upgrades: spare gear and spare guns rise one level, cost more, stop at 2 per floor.
+  const upgradeStart = await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.state.credits = 500;
+    g.player.bag.length = 0;
+    g.player.slot = 0;
+    const spareGear = g.generateGear({ slot: 'mask', rarity: 'common', level: 1 });
+    const legendGear = g.generateGear({ slot: 'mask', rarity: 'legendary', level: 1 });
+    const spareGun = JSON.parse(JSON.stringify(g.player.weapons[0]));
+    spareGun.id = 9101; spareGun.name = 'Spare test gun'; spareGun.rarity = 'common'; spareGun.level = 1;
+    g.player.weapons[1] = spareGun;
+    g.player.weapons[2] = g.player.weapons[3] = null;
+    g.player.bag.push(spareGear, legendGear);
+    window.__upGear = spareGear; window.__upGun = spareGun; window.__upLegend = legendGear;
+    window.__heldGun = g.player.weapons[0];
+    window.__heldBefore = { level: g.player.weapons[0].level, damage: g.player.weapons[0].stats.damage };
+    g.openBench();
+    return {
+      mode: g.state.mode,
+      gearBtn: document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.textContent || '',
+      gunBtn: document.querySelector('#bench-items [data-bench-upgrade="gun:1"]')?.textContent || '',
+      legend: { text: document.querySelector('#bench-items [data-bench-upgrade="gear:1"]')?.textContent || '', disabled: !!document.querySelector('#bench-items [data-bench-upgrade="gear:1"]')?.disabled },
+      left: document.getElementById('bench-upgrades').textContent,
+      rows: document.querySelectorAll('#bench-items .bench-row').length,
+    };
+  });
+  check('the bench offers upgrades for spare gear and spare guns, but not legendary items', upgradeStart.mode === 'bench' && upgradeStart.rows === 3 && upgradeStart.gearBtn === 'UPGRADE $35' && upgradeStart.gunBtn === 'UPGRADE $35' && upgradeStart.legend.text === 'NO UPGRADE' && upgradeStart.legend.disabled && upgradeStart.left === '2', JSON.stringify(upgradeStart));
+  await page(() => document.querySelector('#bench-items [data-bench-upgrade="gear:0"]').click());
+  const upGearDone = await page(() => ({
+    credits: window.__game.state.credits,
+    used: window.__game.state.upgradesFloor,
+    level: window.__upGear.level,
+    reload: window.__upGear.stats.reload,
+    value: window.__upGear.value,
+    nextBtn: document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.textContent || '',
+    meta: document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.closest('.bench-row')?.querySelector('.bench-meta')?.textContent || '',
+    left: document.getElementById('bench-upgrades').textContent,
+  }));
+  check('upgrading spare gear raises its level, stats and value for the shown price', upGearDone.credits === 465 && upGearDone.used === 1 && upGearDone.level === 2 && upGearDone.reload === 7.2 && upGearDone.value === 30 && upGearDone.nextBtn === 'UPGRADE $50' && upGearDone.meta.includes('LV 2') && upGearDone.left === '1', JSON.stringify(upGearDone));
+  await page(() => document.querySelector('#bench-items [data-bench-upgrade="gun:1"]').click());
+  const upGunDone = await page(() => ({
+    credits: window.__game.state.credits,
+    used: window.__game.state.upgradesFloor,
+    level: window.__upGun.level,
+    dps: window.__upGun.dps,
+    value: window.__upGun.value,
+    heldSame: window.__heldGun.level === window.__heldBefore.level && window.__heldGun.stats.damage === window.__heldBefore.damage,
+    disabledGear: !!document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.disabled,
+    disabledGun: !!document.querySelector('#bench-items [data-bench-upgrade="gun:1"]')?.disabled,
+    gunBtn: document.querySelector('#bench-items [data-bench-upgrade="gun:1"]')?.textContent || '',
+    left: document.getElementById('bench-upgrades').textContent,
+  }));
+  check('upgrading a spare gun updates it, leaves the held gun alone, and the floor cap disables more upgrades', upGunDone.credits === 430 && upGunDone.used === 2 && upGunDone.level === 2 && upGunDone.dps > 0 && upGunDone.value > 0 && upGunDone.heldSame && upGunDone.disabledGear && upGunDone.disabledGun && upGunDone.gunBtn === 'UPGRADE $50' && upGunDone.left === '0', JSON.stringify(upGunDone));
+  const resetPrep = await page(() => {
+    const g = window.__game;
+    g.closeBench();
+    g.state.prep = false;
+    g.beginFloor(2, 1);
+    g.enterPrep();
+    g.state.credits = 500;
+    g.openBench();
+    return {
+      used: g.state.upgradesFloor,
+      left: document.getElementById('bench-upgrades').textContent,
+      gearBtn: document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.textContent || '',
+      disabled: !!document.querySelector('#bench-items [data-bench-upgrade="gear:0"]')?.disabled,
+      level: window.__upGear.level,
+    };
+  });
+  check('a new floor resets the upgrade cap and keeps upgraded items', resetPrep.used === 0 && resetPrep.left === '2' && resetPrep.gearBtn === 'UPGRADE $50' && !resetPrep.disabled && resetPrep.level === 2, JSON.stringify(resetPrep));
+  await page(() => window.__game.closeBench());
+  await page(() => window.__game.openInventory('manage'));
+  const invUpStart = await page(() => ({ mode: window.__game.state.mode, bagBtn: document.querySelector('#inv-bag [data-upgrade="0"]')?.textContent || '', heldUpgrade: !!document.querySelector('#inv-upgrade') }));
+  check('the Field Arsenal offers bag upgrades in a prep room but not for the held gun', invUpStart.mode === 'inventory' && invUpStart.bagBtn === 'UPGRADE $50' && !invUpStart.heldUpgrade, JSON.stringify(invUpStart));
+  await page(() => document.querySelector('#inv-bag [data-upgrade="0"]').click());
+  await page(() => { const g = window.__game; g.state.selectedSlot = 1; g.renderInventory(); });
+  const invUpGunBtn = await page(() => document.querySelector('#inv-upgrade')?.textContent || '');
+  await page(() => document.querySelector('#inv-upgrade').click());
+  const invUpDone = await page(() => ({
+    gearLevel: window.__upGear.level,
+    gunLevel: window.__upGun.level,
+    credits: window.__game.state.credits,
+    used: window.__game.state.upgradesFloor,
+    disabledGun: !!document.querySelector('#inv-upgrade')?.disabled,
+    disabledBag: !!document.querySelector('#inv-bag [data-upgrade="0"]')?.disabled,
+  }));
+  check('Field Arsenal upgrades raise spare gear and spare guns and share the floor cap', invUpGunBtn === 'UPGRADE $50' && invUpDone.gearLevel === 3 && invUpDone.gunLevel === 3 && invUpDone.credits === 400 && invUpDone.used === 2 && invUpDone.disabledGun && invUpDone.disabledBag, JSON.stringify({ invUpGunBtn, invUpDone }));
+  await key('Escape', 'Escape');
+  check('Esc closes the Field Arsenal after upgrades', await page(() => window.__game.state.mode === 'playing'));
+
   // The Field Arsenal shows + and − changes beside each stat and names set changes on spare gear.
   const compare = await page(() => {
     const g = window.__game;

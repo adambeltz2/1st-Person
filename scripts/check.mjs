@@ -2,7 +2,7 @@
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
-import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE } from '../src/loot.js';
+import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
 import { diffText } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -127,6 +127,24 @@ const bulkBag = [{ id: 'g1', rarity: 'common' }, { id: 'g2', rarity: 'common', l
 const bulkGuns = [{ id: 1, rarity: 'common' }, { id: 2, rarity: 'common' }, { id: 3, rarity: 'common', locked: true }, { id: 4, rarity: 'rare' }, null];
 const bulkPicked = bulkSalvageCandidates(bulkBag, bulkGuns, 1);
 check('bulk salvage takes only unlocked common spares and skips the held gun', bulkPicked.map((c) => `${c.source}:${c.index}`).join() === 'gear:0,gun:0' && bulkSalvageCandidates([], [null], 0).length === 0);
+
+// Bench upgrades: price from level and rarity, cap, and identity kept.
+check('the bench upgrade cap is 2 per floor', UPGRADE_CAP === 2);
+check('upgrade prices follow level and rarity', upgradePrice({ rarity: 'common', level: 1 }) === 35 && upgradePrice({ rarity: 'uncommon', level: 1 }) === 49 && upgradePrice({ rarity: 'rare', level: 1 }) === 67 && upgradePrice({ rarity: 'epic', level: 1 }) === 88 && upgradePrice({ rarity: 'common', level: 5 }) === 95 && upgradePrice({ rarity: 'rare', level: 5 }) === 181 && upgradePrice({ rarity: 'epic', level: 5 }) === 238, ['common', 'uncommon', 'rare', 'epic'].map((r) => `${r} ${upgradePrice({ rarity: r, level: 1 })}`).join());
+check('legendary and junk items cannot be upgraded', upgradePrice({ rarity: 'legendary', level: 5 }) === 0 && !canUpgrade({ rarity: 'legendary', level: 5 }) && upgradePrice(null) === 0 && upgradePrice({ rarity: 'junk', level: 2 }) === 0 && canUpgrade({ rarity: 'rare', level: 1 }));
+const upGear = generateGear({ slot: 'mask', rarity: 'rare', level: 2 });
+const upGearBefore = { id: upGear.id, name: upGear.name, rarity: upGear.rarity, set: upGear.set, affixKeys: upGear.affixes.map((a) => a.key).join(), reload: upGear.stats.reload, value: upGear.value };
+const upGearOut = upgradeItem(upGear);
+check('a gear upgrade raises one level and keeps its identity', upGearOut === upGear && upGear.level === 3 && upGear.id === upGearBefore.id && upGear.name === upGearBefore.name && upGear.rarity === upGearBefore.rarity && upGear.set === upGearBefore.set && upGear.affixes.map((a) => a.key).join() === upGearBefore.affixKeys, JSON.stringify({ level: upGear.level, before: upGearBefore }));
+check('a gear upgrade recalculates stats and value', upGear.stats.reload > upGearBefore.reload && upGear.value === Math.round((14 + 8 * 3) * RARITIES.rare.value) && upGear.value > upGearBefore.value && upGear.affixes.every((a) => a.text.length > 0 && !/NaN|undefined/.test(a.text)), JSON.stringify({ reload: upGear.stats.reload, value: upGear.value }));
+const upGun = generateWeapon({ rarity: 'rare', level: 2 });
+const upGunBefore = { id: upGun.id, name: upGun.name, rarity: upGun.rarity, element: upGun.element, type: upGun.type, mfr: upGun.manufacturerKey, affixKeys: upGun.affixes.map((a) => a.key).join(), damage: upGun.stats.damage, dps: upGun.dps, value: upGun.value };
+const upGunOut = upgradeItem(upGun);
+check('a gun upgrade raises one level and keeps its identity', upGunOut === upGun && upGun.level === 3 && upGun.id === upGunBefore.id && upGun.name === upGunBefore.name && upGun.rarity === upGunBefore.rarity && upGun.element === upGunBefore.element && upGun.type === upGunBefore.type && upGun.manufacturerKey === upGunBefore.mfr && upGun.affixes.map((a) => a.key).join() === upGunBefore.affixKeys, JSON.stringify({ level: upGun.level, before: upGunBefore }));
+check('a gun upgrade recalculates damage, DPS and value', upGun.stats.damage > upGunBefore.damage && upGun.dps > upGunBefore.dps && upGun.dps === Math.round(upGun.stats.damage * upGun.stats.pellets * upGun.stats.fireRate * (upGun.stats.pellets > 1 ? 0.82 : 1)) && upGun.value === Math.round((12 + 7 * 3) * RARITIES.rare.value * (upGun.element !== 'none' ? 1.25 : 1)) && upGun.value > upGunBefore.value && upGun.reserveMax >= Math.ceil(upGun.stats.mag * 5 + 10 + 3 * 2), JSON.stringify({ damage: upGun.stats.damage, dps: upGun.dps, value: upGun.value }));
+const legGear = generateGear({ forceLegendary: true, level: 2 });
+const legGun = generateWeapon({ forceLegendary: true, level: 2 });
+check('legendary gear and guns stay fixed', upgradeItem(legGear) === null && legGear.level === 2 && upgradeItem(legGun) === null && legGun.level === 2);
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({

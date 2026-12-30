@@ -59,7 +59,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `np
 - **Cursed chests.** Trade a harder fight for rare loot, if you can spare the time.
 - **Explosive barrels.** Shoot a red barrel to blow up what is near it, you included.
 - **Loot.** Enemies drop guns and gear. You carry four guns; walking over a gun takes it while you have a free slot, and `E` swaps one when you are full. Things you drop yourself wait for `E`. Health kits and ammo crates are picked up by walking over them, and stay on the floor if you are full.
-- **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits. The bench beside it salvages spare gear and spare guns for credits (30% of value, 50% for legendary items). Lock any gun or gear card to keep it safe from salvage, and use SALVAGE ALL COMMON at the bench to clear common spares in one step.
+- **Trade.** A stall in the prep room sells healing, a gun, gear or extra clock time for credits. The bench beside it upgrades spare gear and spare guns for credits: each upgrade raises an item one level, keeps its rarity, set, affixes and legendary effect, and recalculates its stats and value. The price rises with level and rarity, and you get 2 upgrades per floor. Legendary items, worn gear and the held gun cannot be upgraded. The bench also salvages spares for credits (30% of value, 50% for legendary items). Lock any gun or gear card to keep it safe from salvage, and use SALVAGE ALL COMMON at the bench to clear common spares in one step.
 - **Compete.** Type a seed to replay a run's floors, or play the Daily Pit.
 - **Install and play offline.** The live site is a web app: install it from your browser's address bar or menu, and it plays offline after the first load. The built game, fonts and Firebase files are cached under a versioned cache, and a new release replaces the old one. Cloud sign-in and sync need a connection and fail quietly offline; local records and settings still save.
 - **Move your progress.** EXPORT SAVE and IMPORT SAVE on the title screen turn your records and settings into one short text code. Copy or download it, then paste it on another browser and press Import code. Records keep the best of both copies. Your Daily Pit best and streak are not in the code.
@@ -145,7 +145,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/rigmoves.js` | How the Iron Mother’s war engine drives and rams. |
 | `src/warrig.js` | The war engine and the Iron Mother models. |
 | `src/weapons.js` | The guns in your hands: firing, reloading, swapping and picking up. |
-| `src/inventory.js` | The Arsenal screen and the bench. |
+| `src/inventory.js` | The Arsenal screen and the bench: salvage, upgrades, locks and bulk salvage. |
 | `src/floors.js` | The life of a floor: loading, prep room, waves, clearing and the gate. |
 | `src/practice.js` | Boss practice from the title screen. |
 | `src/glory.js` | Glory for won missions, and the ranks it buys. |
@@ -161,7 +161,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/endings.js` | Death and victory screens, run stats and run summary. |
 | `src/input.js` | Keyboard, mouse, gamepad and pointer lock. |
 | `src/dungeon.js` | Random floor generation (dungeons, arenas, boss floors), props, clock limits and grades. |
-| `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
+| `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, salvage and bench upgrade helpers, icons. |
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
