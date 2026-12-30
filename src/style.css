@@ -1981,6 +1981,13 @@ body.no-grain .fx-grain {
   text-shadow: 0 1px 0 #000;
 }
 
+/* A phone or tablet: the title screen scrolls as one column, without the keyboard hints. */
+.menu-screen.touch-only { overflow-y: auto; touch-action: pan-y; pointer-events: auto; }
+.menu-screen.touch-only .menu-main { position: relative; top: auto; left: auto; width: auto; padding: 72px 20px 40px; transform: none; }
+.menu-screen.touch-only .menu-actions { flex-wrap: wrap; }
+.menu-screen.touch-only .menu-footer, .menu-screen.touch-only .menu-featured { display: none; }
+.touch-only .touch-note { margin: 0 0 16px; font-size: calc(13px * var(--text-scale, 1)); }
+
 .account-btn:disabled {
   opacity: 0.55;
   cursor: default;

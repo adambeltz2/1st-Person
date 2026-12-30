@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Change controller buttons on the pause screen and reset them to defaults. Jump, reload, take loot, melee, the bomb, sights, the Field Arsenal and pause can each move to another button. Hints follow your buttons, and the choice saves and syncs with your settings. A and B stay as pick and go back in menus (#165).
 
+### Fixed
+
+- On phones and tablets the title screen scrolls, and the keyboard-or-gamepad notice sits at the top. Before, the keyboard hints covered it on phones (#49).
+
 ## [1.31.1] - 2026-12-30
 
 ### Changed
