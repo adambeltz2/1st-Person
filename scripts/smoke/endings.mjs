@@ -90,7 +90,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
 
   // The music calms down on a results screen and drops in volume while paused.
   await startRun();
-  await page(() => window.__game.spawnAt('stalker', 12));
+  await page(() => { window.__game.spawnAt('stalker', 12); });
   await until(() => window.__game.audio.mood === 'fight', 'the fight track');
   await page(() => window.__game.openPause());
   await until(() => window.__game.audio.musicDuck < 1, 'the music to turn down');
