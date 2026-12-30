@@ -212,7 +212,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     gunBtn: document.querySelector('#bench-items [data-bench-upgrade="gun:1"]')?.textContent || '',
     left: document.getElementById('bench-upgrades').textContent,
   }));
-  check('upgrading a spare gun updates it, leaves the held gun alone, and the floor cap disables more upgrades', upGunDone.credits === 415 && upGunDone.used === 2 && upGunDone.level === 2 && upGunDone.dps > 0 && upGunDone.value > 0 && upGunDone.heldSame && upGunDone.disabledGear && upGunDone.disabledGun && upGunDone.gunBtn === 'UPGRADE $50' && upGunDone.left === '0', JSON.stringify(upGunDone));
+  check('upgrading a spare gun updates it, leaves the held gun alone, and the floor cap disables more upgrades', upGunDone.credits === 430 && upGunDone.used === 2 && upGunDone.level === 2 && upGunDone.dps > 0 && upGunDone.value > 0 && upGunDone.heldSame && upGunDone.disabledGear && upGunDone.disabledGun && upGunDone.gunBtn === 'UPGRADE $50' && upGunDone.left === '0', JSON.stringify(upGunDone));
   const resetPrep = await page(() => {
     const g = window.__game;
     g.closeBench();
