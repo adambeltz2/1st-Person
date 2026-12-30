@@ -85,6 +85,10 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   const hunt = await page(() => {
     const g = window.__game;
     g.player.hp = g.player.maxHp = 100000;
+    // A dungeon mission's clock starts when you leave the entry room, so it is
+    // running by the time the captain is found. Start it here for a clock bounty.
+    g.state.clock.started = true;
+    g.state.clock.active = true;
     const marked = g.state.floorSpawns.find((s) => s.captain);
     if (!marked) return { marked: false };
     g.wakeRoom(marked.room);

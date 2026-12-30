@@ -17,7 +17,7 @@ export function createFloors({
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
-  bounty = null,
+  exitLine, bounty = null,
 }) {
   // ---------------------------------------------------------------------------
   // Floors: random dungeons, room ambushes and the rune gate
@@ -80,6 +80,7 @@ export function createFloors({
   function clearFloorEntities() {
     returnAmmo();
     state.prep = false;
+    exitLine.hide();
     if (bounty) bounty.clear();
     for (const e of enemies) {
       scene.remove(e.group);
@@ -134,6 +135,7 @@ export function createFloors({
     state.waveInProgress = true;
     state.floorCleared = false;
     state.gateOpen = false;
+    exitLine.hide();
     state.discovered = new Set();
     state.flowTimer = 0;
     state.pit = { waves: 0, waveIndex: -1, queue: [], nextWaveTimer: 0 };
@@ -464,6 +466,7 @@ export function createFloors({
     state.floorCleared = true;
     state.gateOpen = true;
     world.setPortalOpen(true);
+    exitLine.show(layout, player.pos.x, player.pos.z);
     audio.waveClear();
     player.shield = player.maxShield;
     const rule = RULES[layout?.rule];
@@ -530,10 +533,10 @@ export function createFloors({
       sub = `Cleared in ${formatDuration(res.used)} — ${GRADE_LABEL[res.grade]}.`;
       if (res.carry > 0) sub += ` +${res.carry}s carried to the next floor.`;
       if (res.cache) sub += ' A time cache waits by the gate.';
-    } else if (flat) sub = 'The rune gate is open. Grab the tribute, then walk into the gold gate to go down.';
-    else sub = 'The rune gate is open. Take the loot, then walk into the gold gate to go down.';
+    } else if (flat) sub = 'The rune gate is open. Follow the gold line, grab the tribute, then walk into the gold gate to go down.';
+    else sub = 'The rune gate is open. Follow the gold line, take the loot, then walk into the gold gate to go down.';
     setGateNote(true, flat ? 'PIT CLEARED' : 'DEPTH CLEARED', sub);
-    showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Walk into the gold gate to go down.', 2300, false);
+    showBanner('DEPTH CLEARED', res ? `${GRADE_LABEL[res.grade]} · THE GATE IS OPEN` : 'THE GATE IS OPEN', 'Follow the gold line, then walk into the gold gate.', 2300, false);
   }
 
   // Breaking the boss ends the floor. Any enemy still awake falls with it, without
