@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-30
+
 ### Added
 
 - The game can be installed from the browser and played offline after the first load. It has a web app manifest with icons and a service worker that keeps the built game shell, fonts and Firebase files in a versioned cache. Cloud sign-in and sync stay online and fail quietly; records and settings still save on the device (#161).
