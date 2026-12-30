@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 import { normalizeSettings } from './settings.js';
 import { betterDaily } from './run.js';
+import { RANKS } from './glory.js';
 
 const env = import.meta.env || {};
 
@@ -31,24 +32,28 @@ export function normalizeDaily(d) {
   return { date, depth: Math.floor(num(d.depth, 0, 0, 9999)), kills: Math.floor(num(d.kills, 0, 0, 1e9)) };
 }
 
-// The champion profile: when the player first beat The Pulpit, and how.
-// `since` is an ISO timestamp, `gun` is the best gun's name or null, `seed` is the run seed text.
+// The champion profile: when the player first beat The Pulpit, and how, plus how many
+// rank-up rewards were paid. `since` is an ISO timestamp, `gun` is the best gun's name
+// or null, `seed` is the run seed text, `kills` is the run's kills and `rankRewards`
+// counts the ranks whose credit reward was paid (Pit-Born pays none).
 export function normalizeChampion(c) {
   if (!c || typeof c !== 'object') return null;
   const since = typeof c.since === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(c.since) ? c.since : '';
   if (!since) return null;
   const gun = typeof c.gun === 'string' && c.gun.length > 0 ? c.gun.slice(0, 80) : null;
   const seed = typeof c.seed === 'string' ? c.seed.slice(0, 40) : '';
-  return { since, gun, seed, kills: Math.floor(num(c.kills, 0, 0, 1e9)) };
+  return { since, gun, seed, kills: Math.floor(num(c.kills, 0, 0, 1e9)), rankRewards: Math.floor(num(c.rankRewards, 0, 0, RANKS.length - 1)) };
 }
 
-// Merge two champion profiles: the earliest first win wins, so it is never lost.
+// Merge two champion profiles: the earliest first win wins, so it is never lost, and
+// the higher paid reward count is kept so a rank never pays twice.
 export function mergeChampion(localChampion, cloudChampion) {
   const l = normalizeChampion(localChampion);
   const c = normalizeChampion(cloudChampion);
   if (!l) return c;
   if (!c) return l;
-  return l.since <= c.since ? l : c;
+  const base = l.since <= c.since ? l : c;
+  return { ...base, rankRewards: Math.max(l.rankRewards, c.rankRewards) };
 }
 
 // Make any save object safe to store and use: plain numbers, known keys, sane limits.

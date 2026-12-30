@@ -14,7 +14,7 @@ One Firestore document per player: `players/{uid}`.
 | `settings` | Volume and comfort settings: `volume`, `music`, `ambience`, `effects`, `sensitivity`, `fov`, `muted`, `invertY`, `reduceShake`, `reduceFlash`, `grain`, `lowQuality`, `deadzone`, `controllerAim`, `vibration`, `toggleAim`, `toggleSprint`, `textSize`, `tutorialDone`, `lowQualitySuggested` and `bindings`. `textSize` is 0, 1 or 2 (small, normal, large). `lowQualitySuggested` is true once the slow-frames hint was answered, so it is not shown again. |
 | `settings.bindings` | Saved keys: the 13 action names, each mapped to a key code such as `KeyW`. |
 | `daily` | Daily Pit best: `{ date: 'YYYY-MM-DD', depth, kills }`, or `null`. |
-| `champion` | Champion profile: `{ since, gun, seed, kills }`, or `null`. `since` is the ISO time of the first win, `gun` is the best gun's name or `null`, `seed` is the run seed text, and `kills` is the run's kills. |
+| `champion` | Champion profile: `{ since, gun, seed, kills, rankRewards }`, or `null`. `since` is the ISO time of the first win, `gun` is the best gun's name or `null`, `seed` is the run seed text, `kills` is the run's kills, and `rankRewards` is how many rank-up credit rewards were already paid (0–4), so each glory rank pays once on every device. |
 | `updatedAt` | When the settings last changed (ms). Records do not need it. |
 
 The account email is **not** stored in the save document. The account bar reads it from Firebase Auth while signed in.
@@ -31,7 +31,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 - Records keep the **maximum** of both copies. Signing in on a new device can add progress; it can never erase it.
 - Records, the Daily Pit best and the champion profile belong to the Google account that earned them. A fresh guest browser (no owner key yet) brings its guest records into the first account that signs in. If a different account signs in later on the same browser, its own cloud records replace the local ones; the first account's records are not handed over. `localRecordForAccount()` in `src/cloud.js` makes this decision.
 - Daily Pit bests merge with `mergeDaily()` in `src/cloud.js`: the later day wins, and for the same day `betterDaily()` picks the deeper run, then more kills.
-- Champion profiles merge with `mergeChampion()` in `src/cloud.js`: if both copies have one, the earliest `since` wins, so the first win is never lost. A missing or junk profile becomes `null`.
+- Champion profiles merge with `mergeChampion()` in `src/cloud.js`: if both copies have one, the earliest `since` wins, so the first win is never lost, and the higher `rankRewards` count is kept so a rank never pays twice. A missing or junk profile becomes `null`.
 - Settings come from whichever copy has the newer `updatedAt`.
 - `updatedAt` becomes the larger of the two.
 - The merged save is written to local storage and pushed back to Firestore.
@@ -112,7 +112,7 @@ With real values saved, verify in a browser:
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
 - Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
-- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-29 (the `lowQualitySuggested` setting). Publishing and retesting sign-in is still open (issue #52).
+- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-30 (the champion profile `rankRewards` field, #226). Publishing and retesting sign-in is still open (issue #52).
 
 ## Local emulators (dev server only)
 

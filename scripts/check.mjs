@@ -21,7 +21,7 @@ import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, touchOnlyDevice } from
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { readFileSync } from 'node:fs';
-import { RANKS, rankFor, rankLine, gloryFor } from '../src/glory.js';
+import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 
 let failures = 0;
@@ -333,13 +333,14 @@ const syncedDaily = await mergeIntoCloud(fakeStore, {}, withDaily(daily('2026-12
 check('a sync writes the merged daily best and never lowers it', stored.daily.depth === 9 && syncedDaily.daily.depth === 9 && syncedDaily.daily.kills === 30);
 
 // The champion profile syncs with the cloud save and belongs to the same account as records.
-const champion = (since, gun = 'Pistol', seed = '42', kills = 3) => ({ since, gun, seed, kills });
+const champion = (since, gun = 'Pistol', seed = '42', kills = 3, rankRewards = 0) => ({ since, gun, seed, kills, rankRewards });
 const withChampion = (p, best = 5, updatedAt = 1) => ({ ...save(best, 0.5, updatedAt), champion: p });
 check('champion profile keeps the earliest first win', mergeChampion(champion('2026-12-29T10:00:00.000Z'), champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9)).since === '2026-12-28T09:00:00.000Z' && mergeSave(withChampion(champion('2026-12-29T10:00:00.000Z')), withChampion(champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9))).champion.gun === 'SMG');
 check('champion profile takes the cloud copy when the device has none', mergeSave(save(1, 0.3, 1), withChampion(champion('2026-12-28T09:00:00.000Z'))).champion.gun === 'Pistol');
 check('champion profile stays local when the cloud has none', mergeSave(withChampion(champion('2026-12-28T09:00:00.000Z')), save(1, 0.3, 1)).champion.kills === 3);
 check('a junk champion profile is dropped', mergeSave(withChampion({ since: 'yesterday', kills: 3 }), null).champion === null && mergeSave({ ...save(1, 0.2, 1), champion: 'yes' }, null).champion === null);
-check('champion profile keeps only known safe fields', JSON.stringify(normalizeSave({ champion: { since: '2026-12-28T09:00:00.000Z', gun: 7, seed: 'x'.repeat(60), kills: -4, owner: 'me' } }).champion) === JSON.stringify({ since: '2026-12-28T09:00:00.000Z', gun: null, seed: 'x'.repeat(40), kills: 0 }));
+check('champion profile keeps only known safe fields', JSON.stringify(normalizeSave({ champion: { since: '2026-12-28T09:00:00.000Z', gun: 7, seed: 'x'.repeat(60), kills: -4, rankRewards: 99, owner: 'me' } }).champion) === JSON.stringify({ since: '2026-12-28T09:00:00.000Z', gun: null, seed: 'x'.repeat(40), kills: 0, rankRewards: 4 }));
+check('champion profile keeps the higher paid reward count and the earliest first win', mergeChampion(champion('2026-12-29T10:00:00.000Z', 'Pistol', '42', 3, 2), champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9, 1)).rankRewards === 2 && mergeChampion(champion('2026-12-29T10:00:00.000Z', 'Pistol', '42', 3, 2), champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9, 1)).since === '2026-12-28T09:00:00.000Z' && mergeSave(withChampion(champion('2026-12-29T10:00:00.000Z', 'Pistol', '42', 3, 1)), withChampion(champion('2026-12-28T09:00:00.000Z', 'SMG', '7', 9, 3))).champion.rankRewards === 3);
 check('champion profiles from another account stay behind', localRecordForAccount(withChampion(champion('2026-12-28T09:00:00.000Z')), 'acct-a', 'acct-b').champion === null && localRecordForAccount(withChampion(champion('2026-12-28T09:00:00.000Z')), '', 'acct-a').champion.since === '2026-12-28T09:00:00.000Z');
 stored = withChampion(champion('2026-12-28T09:00:00.000Z', 'Shotgun', '7', 9), 12, 50);
 const syncedChampion = await mergeIntoCloud(fakeStore, {}, withChampion(champion('2026-12-29T10:00:00.000Z'), 4, 10));
@@ -536,6 +537,8 @@ check('ranks start at Pit-Born and rise with glory', rankFor(0).name === 'PIT-BO
 check('ranks are listed from lowest to highest', RANKS.every((r, i) => !i || r.at > RANKS[i - 1].at));
 check('the rank line says how far the next rank is', rankLine(100) === 'PIT-BORN · 100 GLORY · 200 TO BLADE');
 check('glory pays for the mission, kills and speed', gloryFor('hunt', 10, 'swift') === 190 && gloryFor('mother', 0, 'scraped') === 400 && gloryFor('hold', -3, undefined) === 100);
+check('each new rank pays its credit reward once', rankReward(0, 200).credits === 0 && rankReward(0, 300).credits === 100 && rankReward(0, 300).paid === 1 && rankReward(1, 1000).credits === 250 && rankReward(1, 1000).paid === 2 && rankReward(2, 3200).credits === 1500 && rankReward(2, 3200).paid === 4);
+check('a paid rank pays nothing again and crossing two ranks pays both', rankReward(4, 5000).credits === 0 && rankReward(4, 5000).paid === 4 && rankReward(0, 1700).credits === 850 && rankReward(0, 1700).paid === 3 && rankReward(1, 799).credits === 0 && rankReward(1, 800).credits === 250);
 const ram = generateWeapon({ relic: 'Mother’s Ram', level: 9 });
 check('asking for a relic gives that gun', ram.name === 'Mother’s Ram' && ram.effect === 'ram' && ram.rarity === 'legendary' && ram.type === 'shotgun');
 const relicNames = new Set(LEGENDARIES.filter((l) => l.relic).map((l) => l.name));
