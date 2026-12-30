@@ -116,8 +116,9 @@ export default async function loot({ page, until, key, check, startRun }) {
     spare.stats.swap = (g.player.gear.mask.stats.swap || 0) + 12;
     g.player.bag.push(spare);
     g.player.slot = 0;
-    g.player.weapons[0] = g.generateWeapon({ level: 1, rarity: 'common', type: 'pistol' });
-    g.player.weapons[1] = g.generateWeapon({ level: 1, rarity: 'rare', type: 'sniper' });
+    const base = g.player.weapons[0];
+    const spareGun = { ...base, id: -1, name: 'Test gun', durability: 0, stats: { ...base.stats, damage: base.stats.damage + 20, fireRate: base.stats.fireRate + 1 }, dps: base.dps + 50 };
+    g.player.weapons[1] = spareGun;
     g.player.weapons[2] = g.player.weapons[3] = null;
     g.openInventory('manage');
     const setNote = document.querySelector('#inv-bag .lc-set-change');
