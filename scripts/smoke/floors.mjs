@@ -124,6 +124,25 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
   });
   check('a level-up heals without failing the no-healing bounty', clean.healed && !clean.failed, JSON.stringify(clean));
 
+  // Bounty progress updates on the HUD as kills and seconds come in.
+  const live = await page(() => {
+    const g = window.__game;
+    g.resumeGame();
+    g.beginFloor(2, 1, 'dungeon');
+    g.state.prep = false; g.state.waveInProgress = true; g.state.clock.active = true; g.state.clock.started = true;
+    g.state.bounty = { id: 'hunter', title: 'KILL 3 ENEMIES', goal: 3, reward: { credits: 25 }, done: false, failed: false, paid: false, kills: 0, timer: 0, healed: false };
+    g.bounty.event({ type: 'kill' });
+    const killText = document.querySelector('#hud-bounty').textContent;
+    g.state.bounty = { id: 'untouched', title: 'NO DAMAGE FOR 20s', reward: { carry: 5 }, done: false, failed: false, paid: false, kills: 0, timer: 0, healed: false };
+    g.bounty.tick(5.2);
+    const timerText = document.querySelector('#hud-bounty').textContent;
+    g.bounty.event({ type: 'damage' });
+    const resetText = document.querySelector('#hud-bounty').textContent;
+    return { killText, timerText, resetText };
+  });
+  check('the bounty HUD shows live kill progress and seconds left', live.killText.includes('KILL 3 ENEMIES') && live.killText.includes('1/3') && live.timerText.includes('NO DAMAGE FOR 20s') && live.timerText.includes('15s left') && live.resetText.includes('20s left'), JSON.stringify(live));
+  await page(() => window.__game.resetRun());
+
   // Meeting an enemy unlocks its codex page, and it stays unlocked after a reload.
   const unlocked = () => page(() => {
     window.__game.spawnEnemy('husk', window.__game.player.pos.x + 4, window.__game.player.pos.z);

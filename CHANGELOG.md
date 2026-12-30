@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The bounty line on the HUD now shows live progress: kills so far for the three-kill bounty (for example `1/3`) and the seconds left for the no-damage bounty. The line wraps on small screens (#301).
+
 ## [1.38.0] - 2026-12-30
 
 ### Added

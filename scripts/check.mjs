@@ -3,7 +3,7 @@
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
-import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, chooseBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText } from '../src/bounties.js';
+import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, chooseBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
 import { diffText } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -212,6 +212,20 @@ const rewards = BOUNTY_IDS.map((id) => BOUNTIES[id].reward);
 const smallCredits = rewards.every((r) => !r.credits || (r.credits >= 10 && r.credits <= 30));
 const smallCarry = rewards.every((r) => !r.carry || (r.carry >= 1 && r.carry <= 5));
 check('bounty rewards are small credits or a few carry seconds, never both large', smallCredits && smallCarry && rewards.some((r) => r.credits) && rewards.some((r) => r.carry) && bountyRewardText('hunter') === '+$25' && bountyRewardText('untouched') === '+5s next floor', JSON.stringify(rewards));
+const hunterHud = { ...BOUNTIES.hunter, done: false, failed: false, kills: 0 };
+const hunterStart = bountyProgressText(hunterHud);
+applyBountyEvent(hunterHud, { type: 'kill' });
+const hunterOne = bountyProgressText(hunterHud);
+applyBountyEvent(hunterHud, { type: 'kill' });
+applyBountyEvent(hunterHud, { type: 'kill' });
+const untouchedHud = { ...BOUNTIES.untouched, done: false, failed: false, timer: 0 };
+const untouchedStart = bountyProgressText(untouchedHud);
+applyBountyEvent(untouchedHud, { type: 'tick', dt: 5.2 });
+const untouchedFive = bountyProgressText(untouchedHud);
+applyBountyEvent(untouchedHud, { type: 'damage' });
+const untouchedReset = bountyProgressText(untouchedHud);
+applyBountyEvent(untouchedHud, { type: 'tick', dt: BOUNTY_NO_DAMAGE_SECONDS });
+check('bounty progress shows kills so far and seconds left, and clears when done', hunterStart === '0/3' && hunterOne === '1/3' && bountyProgressText(hunterHud) === '' && bountyProgressText({ ...BOUNTIES.clean, done: false, failed: false }) === '' && untouchedStart === '20s left' && untouchedFive === '15s left' && untouchedReset === '20s left' && bountyProgressText(untouchedHud) === '', JSON.stringify({ hunterStart, hunterOne, untouchedStart, untouchedFive, untouchedReset }));
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({
