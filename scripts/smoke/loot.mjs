@@ -134,7 +134,6 @@ export default async function loot({ page, until, key, check, startRun }) {
   await until(() => (document.querySelector('#interact-prompt .ip-power')?.textContent || '').includes("Hare's Leap"), 'the sigil loot prompt');
   const sigilPrompt = await page(() => document.querySelector('#interact-prompt .ip-power')?.textContent || '');
   check('the sigil loot prompt names the power and cooldown', sigilPrompt === "POWER: Hare's Leap · 60s cooldown", sigilPrompt);
-  await page(() => { const g = window.__game; const p = g.pickups.find((x) => x.gear === window.__sigilHare); if (p) g.removePickupAt(p); });
 
   // Lock and bulk salvage at the bench: locked, rare and held items stay; common spare pay is shown first.
   const benchBulkStart = await page(() => {
