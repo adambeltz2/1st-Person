@@ -344,6 +344,31 @@ body.no-grain .fx-grain {
   text-transform: uppercase;
 }
 
+.hud-bounty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 3px;
+  background: rgba(10, 7, 12, 0.84);
+  border: 2px solid #d9a43c;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ffd07b;
+  text-transform: uppercase;
+}
+
+.hud-bounty.done {
+  border-color: #62e36b;
+  color: #9bf2a1;
+}
+
+.hud-bounty.failed {
+  border-color: #a2545a;
+  color: #c98a8e;
+}
+
 .boss-bar {
   width: min(62vw, 760px);
   margin-top: 8px;

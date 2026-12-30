@@ -3,6 +3,7 @@
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
+import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, chooseBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText } from '../src/bounties.js';
 import { diffText } from '../src/ui.js';
 import { mergeSave, mergeIntoCloud, localRecordForAccount, mergeDaily, mergeChampion, normalizeSave, syncErrorMessage } from '../src/cloud.js';
 import { normalizeSettings } from '../src/settings.js';
@@ -146,6 +147,66 @@ check('a gun upgrade recalculates damage, DPS and value', upGun.stats.damage > u
 const legGear = generateGear({ forceLegendary: true, level: 2 });
 const legGun = generateWeapon({ forceLegendary: true, level: 2 });
 check('legendary gear and guns stay fixed', upgradeItem(legGear) === null && legGear.level === 2 && upgradeItem(legGun) === null && legGun.level === 2);
+
+// Floor bounties: deterministic choice, floor fit, progress, reward sizes.
+const bountyInput = { seed: 123456, depth: 4, kind: 'dungeon', hasChest: true, clockLimit: 120 };
+const bountyA = chooseBounty(bountyInput);
+const bountyB = chooseBounty(bountyInput);
+check('a floor bounty is the same for the same seed and depth', !!bountyA && bountyA.id === bountyB.id && BOUNTY_IDS.includes(bountyA.id) && chooseBounty({ ...bountyInput, kind: 'arena' }).id === chooseBounty({ ...bountyInput, kind: 'arena' }).id, JSON.stringify({ a: bountyA && bountyA.id, b: bountyB && bountyB.id }));
+const bountySeen = new Set();
+let chestSeen = false, noChestBlocked = true, noClockBlocked = true, bossNoHunter = true;
+for (let seed = 1; seed <= 400; seed++) {
+  for (let depth = 1; depth <= 12; depth++) {
+    const full = chooseBounty({ seed, depth, kind: 'dungeon', hasChest: true, clockLimit: 90 });
+    if (full) { bountySeen.add(full.id); if (full.id === 'chest') chestSeen = true; }
+    const dry = chooseBounty({ seed, depth, kind: 'dungeon', hasChest: false, clockLimit: 0 });
+    if (dry && (dry.id === 'chest' || dry.id === 'untouched' || dry.id === 'clock')) noChestBlocked = false;
+    if (dry) noChestBlocked = noChestBlocked && dry.id !== 'chest';
+    if (dry) noClockBlocked = noClockBlocked && dry.id !== 'untouched' && dry.id !== 'clock';
+    const boss = chooseBounty({ seed, depth: 5, kind: 'boss', hasChest: true, clockLimit: 90 });
+    if (boss && boss.id === 'hunter') bossNoHunter = false;
+  }
+}
+check('bounty pools fit the floor and cover every kind across seeds', bountySeen.size === BOUNTY_IDS.length && chestSeen && noChestBlocked && noClockBlocked && bossNoHunter && bountyPool({ kind: 'boss', hasChest: false, clockLimit: 0 }).includes('chest') === false, JSON.stringify({ seen: [...bountySeen].sort(), noChestBlocked, noClockBlocked, bossNoHunter }));
+const hunterB = { ...BOUNTIES.hunter, done: false, failed: false, kills: 0 };
+applyBountyEvent(hunterB, { type: 'kill', melee: false });
+applyBountyEvent(hunterB, { type: 'kill', melee: false });
+const hunterTwo = hunterB.done;
+applyBountyEvent(hunterB, { type: 'kill', melee: false });
+check('the three-kill bounty needs three kills', hunterTwo === false && hunterB.kills === 3 && hunterB.done === true);
+const brawlerB = { ...BOUNTIES.brawler, done: false, failed: false };
+applyBountyEvent(brawlerB, { type: 'kill', melee: false });
+const brawlerGun = brawlerB.done;
+applyBountyEvent(brawlerB, { type: 'kill', melee: true });
+check('the melee bounty only counts a melee kill', brawlerGun === false && brawlerB.done === true);
+const chestB = { ...BOUNTIES.chest, done: false, failed: false };
+applyBountyEvent(chestB, { type: 'kill', melee: true });
+const chestBefore = chestB.done;
+applyBountyEvent(chestB, { type: 'chest' });
+check('the chest bounty opens with the cursed chest only', chestBefore === false && chestB.done === true);
+const untouchedB = { ...BOUNTIES.untouched, done: false, failed: false, timer: 0 };
+applyBountyEvent(untouchedB, { type: 'tick', dt: 12 });
+applyBountyEvent(untouchedB, { type: 'damage' });
+const damageReset = untouchedB.timer === 0 && !untouchedB.done;
+applyBountyEvent(untouchedB, { type: 'tick', dt: BOUNTY_NO_DAMAGE_SECONDS - 0.5 });
+const almost = untouchedB.done;
+applyBountyEvent(untouchedB, { type: 'tick', dt: 0.5 });
+check('taking no damage for 20 seconds completes the untouched bounty and damage resets its timer', damageReset && almost === false && untouchedB.done === true && BOUNTY_NO_DAMAGE_SECONDS === 20);
+const cleanHeal = { ...BOUNTIES.clean, done: false, failed: false, healed: false };
+applyBountyEvent(cleanHeal, { type: 'heal' });
+const cleanHealFailed = cleanHeal.failed === true && !cleanHeal.done;
+const cleanDone = resolveBountyAtClear({ ...BOUNTIES.clean, done: false, failed: false, healed: false }, { left: 50, limit: 100 });
+const cleanMissed = resolveBountyAtClear({ ...BOUNTIES.clean, done: false, failed: false, healed: true }, { left: 50, limit: 100 });
+check('the no-healing bounty fails on any heal and completes on a clean clear', cleanHealFailed && cleanDone.done === true && !cleanDone.failed && cleanMissed.failed === true && !cleanMissed.done);
+const clockGood = resolveBountyAtClear({ ...BOUNTIES.clock, done: false, failed: false }, { left: 50, limit: 100 });
+const clockBad = resolveBountyAtClear({ ...BOUNTIES.clock, done: false, failed: false }, { left: 49, limit: 100 });
+const clockNone = resolveBountyAtClear({ ...BOUNTIES.clock, done: false, failed: false }, null);
+const hunterMissed = resolveBountyAtClear({ ...BOUNTIES.hunter, done: false, failed: false, kills: 2 }, { left: 80, limit: 100 });
+check('the half-clock bounty needs half the clock left and open bounties fail at clear', clockGood.done === true && clockBad.failed === true && clockNone.failed === true && hunterMissed.failed === true && !hunterMissed.done);
+const rewards = BOUNTY_IDS.map((id) => BOUNTIES[id].reward);
+const smallCredits = rewards.every((r) => !r.credits || (r.credits >= 10 && r.credits <= 30));
+const smallCarry = rewards.every((r) => !r.carry || (r.carry >= 1 && r.carry <= 5));
+check('bounty rewards are small credits or a few carry seconds, never both large', smallCredits && smallCarry && rewards.some((r) => r.credits) && rewards.some((r) => r.carry) && bountyRewardText('hunter') === '+$25' && bountyRewardText('untouched') === '+5s next floor', JSON.stringify(rewards));
 
 // --- Gamepad mapping ---------------------------------------------------------
 const mockPad = (axes = [0, 0, 0, 0], pressed = []) => ({

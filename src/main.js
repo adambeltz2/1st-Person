@@ -34,6 +34,7 @@ import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
+import { BOUNTIES, chooseBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
@@ -71,7 +72,7 @@ const els = {
   hudWave: $('hud-wave'), hudWaveTotal: $('hud-wave-total'), hudObjective: $('hud-objective'),
   bossBar: $('boss-bar'), bossName: $('boss-name'), bossHp: $('boss-hp'), bossFill: $('boss-fill'), bossSub: $('boss-sub'),
   bossPreacher: $('boss-preacher'), bossPreacherFill: $('boss-preacher-fill'), bossPreacherName: $('boss-preacher-name'),
-  gateNote: $('gate-note'), gateSub: $('gate-sub'), minimap: $('minimap'),
+  gateNote: $('gate-note'), gateSub: $('gate-sub'), hudBounty: $('hud-bounty'), minimap: $('minimap'),
   ashClock: $('ash-clock'), ashClockFill: $('ash-clock-fill'), ashClockTime: $('ash-clock-time'), ashClockLabel: $('ash-clock-label'), ashClockExtra: $('ash-clock-extra'),
   hudCredits: $('hud-credits'), hudKills: $('hud-kills'), hudBest: $('hud-best'),
   lootFeed: $('loot-feed'), enemyBars: $('enemy-bars'), floaters: $('floaters'),
@@ -282,6 +283,7 @@ const state = {
   pendingDrop: null,
   salvageConfirm: null,
   upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
+  bounty: null, // the current floor's optional bounty and its progress
   selectedSlot: 0,
   boss: null,
   nearestPickup: null,
@@ -606,7 +608,9 @@ function addXp(amount) {
     player.xp -= player.xpNext;
     player.level++;
     // Levels make drops better. They do not make the human tougher: gear does that.
+    const hpBefore = player.hp;
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.35);
+    if (player.hp > hpBefore) bountyEvent({ type: 'heal' });
     player.shield = player.maxShield;
     player.xpNext = Math.round(70 + 48 * (player.level - 1) + 6 * (player.level - 1) ** 2);
     leveled = true;
@@ -623,9 +627,12 @@ function healPlayer(amount, silent = false) {
   if (player.hp <= 0) return;
   const before = player.hp;
   player.hp = Math.min(player.maxHp, player.hp + amount);
-  if (!silent && player.hp > before) {
-    audio.heal();
-    spawnFloaterAtPlayer(`+${Math.round(player.hp - before)} HEALTH`, 'heal');
+  if (player.hp > before) {
+    bountyEvent({ type: 'heal' });
+    if (!silent) {
+      audio.heal();
+      spawnFloaterAtPlayer(`+${Math.round(player.hp - before)} HEALTH`, 'heal');
+    }
   }
   updateVitalsHud();
 }
@@ -657,6 +664,7 @@ function damagePlayer(amount, srcX, srcZ) {
   }
   player.lastHurt = state.time;
   player.shieldRecharging = false;
+  bountyEvent({ type: 'damage' });
   vibratePad(input.pad, settings, 'hurt');
   updateVitalsHud();
   if (shieldBroken && player.hp > 0 && player.gearMods.effects.thorns) thornBurst();
@@ -747,6 +755,7 @@ function killEnemy(enemy, opts = {}) {
   state.run.kills++;
   state.kills = state.run.kills;
   updateKillsHud();
+  bountyEvent({ type: 'kill', melee: !!opts.melee });
   // Gear effects on kill: Windstep stacks speed, Hare's Heart feeds the clock.
   if (player.gearMods.effects.windstep) { player.windstep.stacks = Math.min(3, player.windstep.stacks + 1); player.windstep.timer = 4; }
   if (player.gearMods.effects.hare && state.clock.active) state.clock.left = Math.min(state.clock.limit, state.clock.left + 0.6);
@@ -765,7 +774,68 @@ function killEnemy(enemy, opts = {}) {
   maybeEndFloor();
 }
 
- // to other enemies at depth 1
+ // --- Floor bounties ----------------------------------------------------------
+// The floor picks a bounty from its seed; these helpers show it, track it and pay it.
+function refreshBountyHud() {
+  const el = els.hudBounty;
+  if (!el) return;
+  const b = state.bounty;
+  const show = !!b && state.mode === 'playing' && !state.prep;
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+  el.classList.toggle('done', !!b.done);
+  el.classList.toggle('failed', !!b.failed);
+  const reward = bountyRewardText(b);
+  el.textContent = `BOUNTY · ${b.title}${reward ? ` · ${reward}` : ''}${b.done ? ' · DONE' : b.failed ? ' · FAILED' : ''}`;
+}
+function startBounty(layout, depth) {
+  const picked = chooseBounty({
+    seed: state.seed.seed, depth, kind: layout?.kind, hasChest: !!layout?.chest, clockLimit: layout?.clockLimit || 0,
+  });
+  state.bounty = picked ? { ...picked, done: false, failed: false, paid: false, kills: 0, timer: 0, healed: false } : null;
+  refreshBountyHud();
+}
+function clearBounty() {
+  state.bounty = null;
+  refreshBountyHud();
+}
+function bountyEvent(event) {
+  const b = state.bounty;
+  if (!b || b.done || b.failed || b.paid || !state.waveInProgress || state.mode !== 'playing' || state.prep || state.war || state.practice) return;
+  applyBountyEvent(b, event);
+  if (b.done) {
+    showToast(`BOUNTY DONE · ${b.title}`, 1900);
+    refreshBountyHud();
+  } else if (b.failed) {
+    showToast(`BOUNTY FAILED · ${b.title}`, 1900);
+    refreshBountyHud();
+  }
+}
+function bountyTick(dt) {
+  if (state.bounty && state.bounty.id === 'untouched') bountyEvent({ type: 'tick', dt });
+}
+function finishBounty(res) {
+  const b = state.bounty;
+  if (!b || b.paid) return null;
+  resolveBountyAtClear(b, res ? { left: res.left, limit: res.limit } : null);
+  if (b.done) {
+    const reward = (BOUNTIES[b.id] && BOUNTIES[b.id].reward) || {};
+    if (reward.credits) addCredits(reward.credits);
+    if (reward.carry) {
+      state.clock.carryNext = (state.clock.carryNext || 0) + reward.carry;
+      updateClockHud();
+    }
+    b.paid = true;
+    showToast(`BOUNTY COMPLETE · ${bountyRewardText(b)}`, 2600);
+  } else {
+    b.failed = true;
+    showToast(`BOUNTY FAILED · ${b.title}`, 2200);
+  }
+  refreshBountyHud();
+  return b;
+}
+
+// to other enemies at depth 1
 
 // A supply pile burns: no kill, loot or pay. The wreck is charred and stays put.
 function burnStores(pile) {
@@ -2073,6 +2143,7 @@ const {
   handleOnHit, applyLifesteal, applyDamage, tickStatuses,
 } = createDamage({
   state, player, enemies, els, audio, tmpV1, randRange, spawnEnemy, killEnemy, addShake,
+  onBountyEvent: (...args) => bountyEvent(...args),
   // The particle systems are made just below.
   sparks: { burst: (...args) => sparks.burst(...args) }, dust: { burst: (...args) => dust.burst(...args) },
   showBanner: (...args) => showBanner(...args), spawnFloater: (...args) => spawnFloater(...args), spawnTracer: (...args) => spawnTracer(...args),
@@ -2144,6 +2215,7 @@ const {
   spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
   glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => actionKeyLabel(settings, 'interact'),
+  onBountyEvent: (...args) => bountyEvent(...args),
 });
 
 const { findBestWeapon,
@@ -2250,6 +2322,10 @@ const {
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
+  bounty: {
+    start: startBounty, clear: clearBounty, event: (...args) => bountyEvent(...args), tick: bountyTick,
+    finish: finishBounty,
+  },
 });
 
 // ---------------------------------------------------------------------------

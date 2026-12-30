@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - GRAPHICS TEST on the title screen opens a separate test room that shows how far the graphics could go, with a frame-rate counter and three quality levels. It is not part of the game.
+- Each floor in a normal or Daily Pit run has one optional bounty picked from its seed, shown on a small HUD line: kill 3 enemies, a melee kill, open the cursed chest, clear without healing, take no damage for 20 seconds, or clear with half the Ash Clock left. Clear it for a small reward in credits or seconds carried to the next floor (#174).
 
 ## [1.33.0] - 2026-12-30
 
