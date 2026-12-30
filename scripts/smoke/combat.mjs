@@ -1,5 +1,5 @@
 // Melee, bombs, the Fuse Pilgrim and the safe prep room.
-export default async function combat({ page, until, gameSeconds, key, check, startRun }) {
+export default async function combat({ page, until, gameSeconds, key, check, startRun, sleep }) {
   await startRun();
   // Melee: hits what is in front, not what is behind.
   await page(() => {
@@ -85,4 +85,108 @@ export default async function combat({ page, until, gameSeconds, key, check, sta
   await gameSeconds(2);
   const prep = await page(() => ({ mode: window.__game.state.mode, hp: window.__game.player.hp, bombs: window.__game.bombs.length }));
   check('no bomb in the prep room', prep.mode === 'playing' && prep.hp === 1 && prep.bombs === 0, JSON.stringify(prep));
+
+  // Sigil powers: no sigil means no HUD prompt and no power. A worn sigil gives one power.
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(2, 3);
+    window.__quiet();
+    g.equipGear('sigil', null);
+  });
+  await gameSeconds(0.15);
+  const noSigil = await page(() => ({
+    hudHidden: document.querySelector('#relic-status').classList.contains('hidden'),
+    hintsHidden: [...document.querySelectorAll('.relic-hint')].every((el) => el.classList.contains('hidden')),
+    cooldown: window.__game.player.relic.cooldown,
+    left: window.__game.state.clock.left,
+  }));
+  await key('KeyQ', 'q');
+  const noSigilAfter = await page(() => ({ cooldown: window.__game.player.relic.cooldown, left: window.__game.state.clock.left }));
+  check('no sigil means no HUD prompt and no power', noSigil.hudHidden && noSigil.hintsHidden && noSigilAfter.cooldown === 0 && noSigilAfter.left <= noSigil.left, JSON.stringify({ noSigil, noSigilAfter }));
+
+  await page(() => {
+    const g = window.__game;
+    g.equipGear('sigil', g.generateGear({ slot: 'sigil', rarity: 'common', level: 1 }));
+    g.setClockLeft(30);
+  });
+  await gameSeconds(0.1);
+  const plainHud = await page(() => ({
+    hidden: document.querySelector('#relic-status').classList.contains('hidden'),
+    name: document.querySelector('#relic-name').textContent,
+    time: document.querySelector('#relic-time').textContent,
+    hints: [...document.querySelectorAll('.relic-hint')].every((el) => !el.classList.contains('hidden')),
+  }));
+  check('a worn sigil shows its power on the HUD', !plainHud.hidden && plainHud.name === 'HOLD THE BELL' && plainHud.time === 'READY' && plainHud.hints, JSON.stringify(plainHud));
+  await key('KeyQ', 'q');
+  await until(() => window.__game.player.relic.cooldown > 0, 'Hold the Bell to start its cooldown', 10);
+  const bell = await page(() => ({
+    cooldown: window.__game.player.relic.cooldown,
+    stop: window.__game.player.relic.clockStop,
+    time: document.querySelector('#relic-time').textContent,
+    left: window.__game.state.clock.left,
+  }));
+  check('Q uses Hold the Bell and starts its cooldown', bell.cooldown > 44 && bell.cooldown <= 45 && bell.stop > 2.7 && bell.stop <= 3 && bell.time.endsWith('s'), JSON.stringify(bell));
+  await gameSeconds(0.6);
+  const bellLater = await page(() => ({ left: window.__game.state.clock.left, cooldown: window.__game.player.relic.cooldown }));
+  check('Hold the Bell stops the Ash Clock while its timer runs', Math.abs(bellLater.left - bell.left) < 0.05 && bellLater.cooldown < bell.cooldown, JSON.stringify({ bell, bellLater }));
+
+  await key('KeyP', 'p');
+  await until(() => window.__game.state.mode === 'paused', 'pause for the sigil cooldown check');
+  const pausedStart = await page(() => window.__game.player.relic.cooldown);
+  await sleep(300);
+  const pausedAfter = await page(() => ({ mode: window.__game.state.mode, cooldown: window.__game.player.relic.cooldown }));
+  await key('Escape', 'Escape');
+  await until(() => window.__game.state.mode === 'playing', 'resume after the sigil pause check');
+  check('sigil cooldown stops while paused', pausedAfter.mode === 'paused' && pausedAfter.cooldown === pausedStart, JSON.stringify({ pausedStart, pausedAfter }));
+  await key('Tab', 'Tab');
+  await until(() => window.__game.state.mode === 'inventory', 'arsenal for the sigil cooldown check');
+  const arsenalStart = await page(() => window.__game.player.relic.cooldown);
+  await sleep(300);
+  const arsenalAfter = await page(() => window.__game.player.relic.cooldown);
+  await key('Escape', 'Escape');
+  await until(() => window.__game.state.mode === 'playing', 'close the arsenal after the sigil check');
+  check('sigil cooldown stops in the Field Arsenal', arsenalAfter === arsenalStart, JSON.stringify({ arsenalStart, arsenalAfter }));
+
+  await page(() => {
+    const g = window.__game;
+    g.enterPrep();
+    g.openMarket(g.pickups.find((p) => p.kind === 'market'));
+  });
+  await until(() => window.__game.state.mode === 'market', 'market for the sigil cooldown check');
+  const marketStart = await page(() => window.__game.player.relic.cooldown);
+  await sleep(300);
+  const marketAfter = await page(() => window.__game.player.relic.cooldown);
+  await page(() => window.__game.closeMarket());
+  await until(() => window.__game.state.mode === 'playing', 'close the market after the sigil check');
+  check('sigil cooldown stops in the Ash Market', marketAfter === marketStart, JSON.stringify({ marketStart, marketAfter }));
+
+  await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(2, 3);
+    window.__quiet();
+    g.equipGear('sigil', g.generateGear({ slot: 'sigil', key: 'hare', forceLegendary: true, level: 1 }));
+    g.setClockLeft(20);
+    g.useRelic();
+  });
+  const hare = await page(() => ({
+    name: document.querySelector('#relic-name').textContent,
+    cooldown: window.__game.player.relic.cooldown,
+    speed: window.__game.player.relic.speedTimer,
+    left: window.__game.state.clock.left,
+  }));
+  check("Hare's Heart gives Hare's Leap and its cooldown", hare.name === "HARE'S LEAP" && hare.cooldown > 59 && hare.cooldown <= 60 && hare.speed > 1.8 && hare.speed <= 2 && hare.left > 23.5 && hare.left <= 24.1, JSON.stringify(hare));
+
+  await page(() => { const g = window.__game; g.state.prep = false; g.beginFloor(2, 3); });
+  const floorReset = await page(() => ({ cooldown: window.__game.player.relic.cooldown, stop: window.__game.player.relic.clockStop, speed: window.__game.player.relic.speedTimer }));
+  check('a new floor readies the sigil power', floorReset.cooldown === 0 && floorReset.stop === 0 && floorReset.speed === 0, JSON.stringify(floorReset));
+  await page(() => window.__game.useRelic());
+  await page(() => window.__game.resetRun());
+  const runReset = await page(() => ({
+    cooldown: window.__game.player.relic.cooldown,
+    hidden: document.querySelector('#relic-status').classList.contains('hidden'),
+    hintsHidden: [...document.querySelectorAll('.relic-hint')].every((el) => el.classList.contains('hidden')),
+  }));
+  check('a new run resets the sigil cooldown and hides the empty sigil prompt', runReset.cooldown === 0 && runReset.hidden && runReset.hintsHidden, JSON.stringify(runReset));
 }
