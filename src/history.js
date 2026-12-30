@@ -1,6 +1,8 @@
 // Run history: the last 20 Pit runs, kept on this device only. War missions and boss
 // practice are not runs. The list rules are plain functions so `npm run check` can test them.
 
+import { GAME_URL } from './run.js';
+
 const KEY = 'dust-and-bone-history-v1';
 export const HISTORY_CAP = 20;
 export const FLOOR_CAP = 40; // floor times kept for one run, newest last
@@ -70,6 +72,7 @@ export function runHTML(entry) {
     + `<h3>${r.won ? '♛ ' : ''}${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}</h3>`
     + `<p>${r.kills} kills · ${runTime(r.seconds)} · ${r.gun ? esc(r.gun) : 'no gun'}</p>`
     + (floors ? `<ul class="history-floors" aria-label="Floor clear times">${floors}</ul>` : '')
+    + `<div class="history-card-row"><button class="chip-btn history-card-btn" type="button" data-card="${r.id}">SAVE CARD</button></div>`
     + '</article>';
 }
 
@@ -82,6 +85,110 @@ export function historyReport(list, version) {
     `  grades swift ${r.grades.swift} / steady ${r.grades.steady} / scraped ${r.grades.scraped}`,
     ...(r.floors.length ? [`  floors ${r.floors.map((f) => `${f.d}:${runTime(f.s)} ${f.g}`).join(', ')}`] : []),
   ].join('\n'))].join('\n');
+}
+
+// What a share card holds for one run. No player details: only the run itself.
+export function runCard(entry) {
+  const r = normalizeRun(entry);
+  if (!r) return null;
+  return {
+    id: r.id,
+    filename: `dust-and-bone-run-${r.id}.png`,
+    kicker: `${r.daily ? 'DAILY PIT · ' : ''}SEED ${r.seed}`,
+    title: `${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}`,
+    stats: [
+      { label: 'DEPTH', value: String(r.depth) },
+      { label: 'KILLS', value: String(r.kills) },
+      { label: 'TIME', value: runTime(r.seconds) },
+      { label: 'BEST GUN', value: r.gun || 'none' },
+    ],
+    grades: `${r.grades.swift} SWIFT · ${r.grades.steady} STEADY · ${r.grades.scraped} SCRAPED`,
+    footer: `DUST & BONE · ${GAME_URL}`,
+  };
+}
+
+// Shrink text until it fits a width, then cut it with an ellipsis if it still does not.
+function fitText(ctx, text, maxWidth, startSize, weight, family, minSize = 16) {
+  let size = startSize;
+  ctx.font = `${weight} ${size}px ${family}`;
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 2;
+    ctx.font = `${weight} ${size}px ${family}`;
+  }
+  let out = String(text);
+  if (ctx.measureText(out).width > maxWidth) {
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) out = out.slice(0, -1);
+    out = `${out}…`;
+  }
+  return out;
+}
+
+function drawRunCard(card) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 630;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const display = "'Bangers', Impact, sans-serif";
+  const ui = "'Rajdhani', 'Trebuchet MS', sans-serif";
+  const bg = ctx.createLinearGradient(0, 0, 1200, 630);
+  bg.addColorStop(0, '#1a1118');
+  bg.addColorStop(0.55, '#0b070c');
+  bg.addColorStop(1, '#1c120e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1200, 630);
+  const glow = ctx.createRadialGradient(1000, 560, 20, 1000, 560, 520);
+  glow.addColorStop(0, 'rgba(217, 164, 60, 0.26)');
+  glow.addColorStop(1, 'rgba(217, 164, 60, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 1200, 630);
+  ctx.strokeStyle = 'rgba(240, 225, 200, 0.05)';
+  ctx.lineWidth = 2;
+  for (let x = -630; x < 1200; x += 46) {
+    ctx.beginPath();
+    ctx.moveTo(x, 630);
+    ctx.lineTo(x + 630, 0);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#d9a43c';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(22, 22, 1156, 586);
+  ctx.strokeStyle = 'rgba(240, 225, 200, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(34, 34, 1132, 562);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffd56b';
+  ctx.font = `400 62px ${display}`;
+  ctx.fillText('DUST & BONE', 70, 118);
+  ctx.fillStyle = '#c9b08d';
+  ctx.font = `700 24px ${ui}`;
+  ctx.fillText(fitText(ctx, card.kicker, 1040, 24, '700', ui, 16), 72, 160);
+  ctx.fillStyle = '#f6ecd8';
+  ctx.fillText(fitText(ctx, card.title, 1060, 84, '400', display, 44), 70, 282);
+  ctx.fillStyle = '#d9a43c';
+  ctx.fillRect(70, 312, 1060, 4);
+  const boxW = 252, gap = 18, y = 350, h = 150;
+  card.stats.forEach((s, i) => {
+    const x = 70 + i * (boxW + gap);
+    ctx.fillStyle = 'rgba(20, 14, 18, 0.78)';
+    ctx.fillRect(x, y, boxW, h);
+    ctx.strokeStyle = 'rgba(240, 225, 200, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, boxW, h);
+    ctx.fillStyle = '#b8a594';
+    ctx.font = `700 20px ${ui}`;
+    ctx.fillText(s.label, x + 18, y + 38);
+    ctx.fillStyle = '#ffd07b';
+    const size = i === 3 ? 34 : 56;
+    ctx.fillText(fitText(ctx, s.value, boxW - 36, size, '700', ui, 18), x + 18, y + (i === 3 ? 98 : 114));
+  });
+  ctx.fillStyle = '#c9b08d';
+  ctx.font = `700 22px ${ui}`;
+  ctx.fillText(card.grades, 70, 556);
+  ctx.fillStyle = '#8a7a6c';
+  ctx.font = `600 18px ${ui}`;
+  ctx.fillText(card.footer, 70, 586);
+  return canvas;
 }
 
 export function createHistory({ els, state, readStorage, writeStorage, audio, ensurePadFocus, bestGun, version }) {
@@ -117,6 +224,46 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     if (!navigator.clipboard) { done(false); return; }
     navigator.clipboard.writeText(historyReport(list(), version)).then(() => done(true), () => done(false));
     audio.ui();
+  }
+
+  // Save one run as a PNG card. Nothing leaves the device.
+  function saveCard(id, button) {
+    const card = runCard(list().find((r) => r.id === id));
+    const done = (ok) => {
+      if (button) button.textContent = ok ? 'CARD SAVED' : 'CARD FAILED';
+      setTimeout(() => { if (button?.isConnected) button.textContent = 'SAVE CARD'; }, 1400);
+    };
+    let canvas = null;
+    try { canvas = card ? drawRunCard(card) : null; } catch (err) { canvas = null; }
+    if (!canvas) { done(false); return; }
+    audio.ui();
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) { done(false); return; }
+        try {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = card.filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          done(true);
+        } catch (err) {
+          done(false);
+        }
+      }, 'image/png');
+    } catch (err) {
+      done(false);
+    }
+  }
+
+  if (els.historyRuns) {
+    els.historyRuns.addEventListener('click', (e) => {
+      const button = e.target.closest('button[data-card]');
+      if (button) saveCard(Number(button.dataset.card), button);
+    });
   }
 
   function open() {
