@@ -204,6 +204,10 @@
             <span id="daily-streak" class="daily-streak hidden"></span>
             <span id="seed-link-note" class="seed-link-note hidden" role="status"></span>
           </div>
+          <div class="seed-row weekly-row">
+            <button id="btn-weekly" class="chip-btn" type="button">WEEKLY CHALLENGE</button>
+            <span id="weekly-best" class="daily-best">NOT PLAYED THIS WEEK</span>
+          </div>
           <p id="champion-note" class="champion-note hidden"></p>
           <p id="echo-note" class="echo-note hidden"></p>
           <div class="menu-record">
@@ -540,7 +544,7 @@
             <button id="btn-transfer-import" class="btn btn-ghost" type="button">IMPORT CODE</button>
             <button id="btn-transfer-close" class="btn btn-ghost" type="button">CLOSE [ESC]</button>
           </div>
-          <p class="transfer-note">The code holds your best depth, kills, legendaries and settings. It never includes your Daily Pit best or streak.</p>
+          <p class="transfer-note">The code holds your best depth, kills, legendaries and settings. It never includes your Daily Pit or Weekly Challenge best, or your Daily Pit streak.</p>
         </div>
       </section>
 
@@ -599,7 +603,7 @@
               <p><b>Colorblind colors</b> (pause screen) swaps the rarity, element and map colors for a safer set and gives each rarity a shape: ● common, ■ uncommon, ▲ rare, ◆ epic, ★ legendary. Loot already on the floor changes on the next floor.</p>
               <p><b>Sound captions</b> (pause screen) write out the sounds that warn you: the last seconds of the Ash Clock, the gate sealing, a champion's roar and a lit fuse. The setting stays on this device.</p>
               <p><b>Floor rules.</b> From depth 11, a floor that is not a champion's has one extra rule with a cost and a reward, such as Long Fuse, Powder Floor or Blackout. A banner names it as the floor starts. The same seed gives the same rules.</p>
-              <p><b>Bounties.</b> Each floor in a normal or Daily Pit run has one optional bounty, picked from the floor seed. A small line under the depth chip names it and its reward: kill 3 enemies, kill an enemy with melee, open the cursed chest, clear the floor without healing (a level-up does not count), go 20 seconds without taking damage, or clear with half the Ash Clock left. Floors that cannot offer a bounty skip it, such as the cursed chest on a floor with no chest. Finish it for a small reward: credits or a few seconds carried to the next floor. The line shows DONE when you finish it and FAILED when the floor ends without it. The same seed, including the Daily Pit, gives everyone the same bounty.</p>
+              <p><b>Bounties.</b> Each floor in a normal, Daily Pit or Weekly Challenge run has one optional bounty, picked from the floor seed. A small line under the depth chip names it and its reward: kill 3 enemies, kill an enemy with melee, open the cursed chest, clear the floor without healing (a level-up does not count), go 20 seconds without taking damage, or clear with half the Ash Clock left. Floors that cannot offer a bounty skip it, such as the cursed chest on a floor with no chest. Finish it for a small reward: credits or a few seconds carried to the next floor. The line shows DONE when you finish it and FAILED when the floor ends without it. The same seed, including the Daily Pit and Weekly Challenge, gives everyone the same bounty.</p>
               <p><b>Run history</b> on the title screen lists your last 20 runs: how each ended, its depth, kills, time, best gun and the clear time of every floor. It stays on this device. War missions and boss practice are not listed. <b>Copy report</b> puts the whole list on your clipboard as plain text.</p>
               <p><b>Boss practice</b> on the title screen starts a fight with a champion at once, with fitting gear. A timer runs during the fight, and the result shows your time and damage taken. Your best time for each champion is kept on this device. Nothing counts toward records.</p>
               <h3>FIELD CODEX</h3>
@@ -607,7 +611,7 @@
               <h3>WAR CAMP</h3>
               <p>A champion can ride to the <b>war camp</b> from the title screen. It has the bench, the Ash Market, targets and Marshal Vey's <b>war table</b>, marked with a red square on your map. Pick a mission there: <b>hunt</b> the rig boss, where only he has to die, or <b>hold</b> the salt post through every wave. Win both and a <b>raid</b> opens, where you burn three supply piles (gold squares on your map) and may leave the guards alive. <b>The Iron Mother</b> also comes out in her war engine: shoot her or break its wheels, stay out of the painted lane, and bait it into rock to stun it. A won mission pays <b>glory</b> for its kills and speed, and glory raises your rank from Pit-Born to Warbringer. Each new rank pays a one-time credits reward and shows a banner when the mission ends. The Iron Mother drops <b>Mother’s Ram</b>, a relic shotgun that shoves enemies back. A won mission opens a gold gate back to camp. If you fall or the Ash Clock runs out, you return to camp with the gear you rode out with. The war party's gear is saved on this device, apart from your runs in the Pit.</p>
               <h3>ECHOES</h3>
-              <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit has none.</p>
+              <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit and Weekly Challenge have none.</p>
               <h3>LOOT</h3>
               <p>Enemies drop guns and gear. Walk over a drop to take it if you have a free slot for it. You carry four guns; if all four slots are full, press <kbd data-key="interact">E</kbd> and choose one to throw away. Something you dropped yourself stays put until you press <kbd data-key="interact">E</kbd>. Walk over a health kit or ammo crate to pick it up. It stays on the floor if you are already full.</p>
               <div class="rarity-legend">
@@ -619,13 +623,14 @@
               </div>
               <p><b class="gold-text">Legendary</b> guns are orange. They have red text and a real special effect: chain lightning, explosions, lifesteal, infinite ammo and more.</p>
               <h3>CONTINUING A RUN</h3>
-              <p>Your run is saved as you reach each floor and in the prep room. If you close the page, <b>Continue run</b> starts that floor again with the health you left with. Dying or giving up deletes it. The Daily Pit cannot be continued.</p>
-              <p><b>Export save</b> and <b>Import save</b> on the title screen move your records and settings to another browser with a short text code. Copy or download the code, then paste it on the other device and press Import code. Records keep the best of both copies. Settings come from the code. The code never includes your Daily Pit best or streak.</p>
+              <p>Your run is saved as you reach each floor and in the prep room. If you close the page, <b>Continue run</b> starts that floor again with the health you left with. Dying or giving up deletes it. The Daily Pit and Weekly Challenge cannot be continued.</p>
+              <p><b>Export save</b> and <b>Import save</b> on the title screen move your records and settings to another browser with a short text code. Copy or download the code, then paste it on the other device and press Import code. Records keep the best of both copies. Settings come from the code. The code never includes your Daily Pit or Weekly Challenge best, or your Daily Pit streak.</p>
               <h3>SEEDS AND THE DAILY PIT</h3>
               <p>When a run ends, <b>Copy summary</b> puts your depth, time, best gun and seed on the clipboard, ready to share.</p>
               <p><b>Copy seed link</b> on an end screen puts a link on the clipboard. Opening the link fills the seed field so you can start the same floors. A bad link is ignored and uses random floors.</p>
-              <p><b>Replay seed</b> on an end screen starts a new run with the same seed at once. The Daily Pit hides it.</p>
+              <p><b>Replay seed</b> on an end screen starts a new run with the same seed at once. The Daily Pit and Weekly Challenge hide it.</p>
               <p>Every run has a seed. Type the same seed to play the same floors, enemies and champions. Loot still differs. The <b>Daily Pit</b> gives everyone one seed per day (UTC) and keeps your best depth on this device. Each day also has one <b>twist</b>, such as Long Bell or Powder Floor, shown on the title screen. It applies to every floor except a champion's. Clearing at least one Daily Pit floor builds a daily streak on this device. Clear a floor on days in a row to raise it; a missed day resets it. The title screen shows your streak.</p>
+              <p>The <b>Weekly Challenge</b> gives everyone one seed per week (UTC, Monday to Sunday) and one twist from the Daily Pit pool for that week. The title screen shows the twist and your best depth for the week. That best stays on this device and is not in cloud saves.</p>
               <h3>AIMING</h3>
               <p>Hold the right mouse button, or press the right stick, to look down your sights. You see closer and shoot straighter, but walk slower and cannot sprint. A sniper gets a scope.</p>
               <h3>BOMBS</h3>

@@ -10,6 +10,7 @@ export const PLAYED_KEYS = [
   'dust-and-bone-history-v1',
   'dust-and-bone-run-v1',
   'dust-and-bone-daily-v1',
+  'dust-and-bone-weekly-v1',
   'dust-and-bone-streak-v1',
   'dust-and-bone-champion-v1',
   'dust-and-bone-war-v1',

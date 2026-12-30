@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- A new **Weekly Challenge** on the title screen gives everyone one seed and one twist for each UTC week (Monday to Sunday). It reuses the Daily Pit twist rules, and your best depth for the week stays on this device and is not synced to cloud saves (#303).
+
+### Added
+
 - Run History now has a SAVE CARD button under each run. It downloads a picture card of that run with its depth, time, kills and best gun. The card holds nothing about the player and is never uploaded (#302).
 
 ## [1.39.0] - 2026-12-30

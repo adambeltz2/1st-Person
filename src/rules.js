@@ -24,8 +24,16 @@ export function twistFor(date) {
   return TWIST_KEYS[(h >>> 9) % TWIST_KEYS.length];
 }
 
-// The rule a floor of this run gets: the day's twist on a Daily Pit, else the endless rule.
-export const floorRule = (depth, seed) => (seed.kind === 'daily' ? twistFor(seed.date) : ruleFor(depth, seed.seed));
+// The Weekly Challenge's twist: one rule from the Daily Pit pool for the whole week.
+export function weeklyTwistFor(week) {
+  let h = 2166136261;
+  for (const ch of `weekly:${week}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return TWIST_KEYS[(h >>> 9) % TWIST_KEYS.length];
+}
+
+// The rule a floor of this run gets: the day's twist on a Daily Pit, the week's
+// twist on a Weekly Challenge, else the endless rule.
+export const floorRule = (depth, seed) => (seed.kind === 'daily' ? twistFor(seed.date) : seed.kind === 'weekly' ? weeklyTwistFor(seed.week) : ruleFor(depth, seed.seed));
 
 // The rule of a floor, or null for none.
 export function ruleFor(depth, seed = 0) {

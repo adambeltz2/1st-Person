@@ -76,7 +76,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `showroom.html`, `src/showroom/` | The graphics test room, on its own page (see docs/GRAPHICS.md). |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step triggers and finish rules, the HUD card and the saved skip/done flag. Step rules are checked by `npm run check`. |
-| `src/run.js` | Run seeds, per-floor seeds, seed share links, the Daily Pit best and the daily streak. Layouts, enemies and champions follow the seed; loot does not. |
+| `src/run.js` | Run seeds, per-floor seeds, seed share links, the Daily Pit best and streak, and the Weekly Challenge seed and best. Layouts, enemies and champions follow the seed; loot does not. |
 | `src/market.js` | Ash Market stock and prices. The stall and its screen are in `pickups.js`. |
 | `src/status.js` | Damage-over-time refresh (`refreshDot`) for burn and corrode: keeps the gun that set the strongest active effect. |
 | `src/merge.js` | Merges the static parts of a model into a few meshes to cut draw calls. Only untextured parts with matching materials merge; the rest keep their own mesh. Checked by `npm run check`. |

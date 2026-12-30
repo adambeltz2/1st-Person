@@ -1,7 +1,8 @@
 // Echoes of the fallen: the Pit remembers everything. When a run ends, your body stays
 // at that depth with your best gun. A later run can wake it, and a pale copy of you
 // fights back with that very gun. Beat it and the gun is yours again.
-// Echoes live in this browser only. The Daily Pit neither leaves nor shows them.
+// Echoes live in this browser only. The Daily Pit and Weekly Challenge neither
+// leave nor show them.
 import * as THREE from 'three';
 import { RARITIES, ELEMENTS, claimItemId } from './loot.js';
 import { buildWeaponModel } from './viewmodel.js';
@@ -31,7 +32,7 @@ export function createEchoes({
 
   const tier = (w) => RARITIES[w.rarity]?.tier ?? 0;
   const better = (a, b) => (tier(a) !== tier(b) ? tier(a) > tier(b) : a.score > b.score);
-  const skip = () => state.seed.kind === 'daily';
+  const skip = () => state.seed.kind === 'daily' || state.seed.kind === 'weekly';
 
   function list() {
     const saved = readStorage(KEY, null);

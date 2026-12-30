@@ -8,7 +8,7 @@ A stall waits in the prep room after every cleared floor. Each item sells once p
 
 ## Floor bounties
 
-Each normal run floor and Daily Pit floor has one optional bounty, picked in `src/bounties.js` from the run seed and depth (`chooseBounty`). The same seed and depth always picks the same bounty, so shared seeds and the Daily Pit are fair. War, practice and prep rooms have no bounty.
+Each normal run floor, Daily Pit floor and Weekly Challenge floor has one optional bounty, picked in `src/bounties.js` from the run seed and depth (`chooseBounty`). The same seed and depth always picks the same bounty, so shared seeds, the Daily Pit and the Weekly Challenge are fair. War, practice and prep rooms have no bounty.
 
 The pool fits the floor: `chest` only when the floor has a cursed chest, `untouched` and `clock` only when the floor has a clock limit, and `hunter` not on a champion floor. A floor with no eligible bounty gets none.
 

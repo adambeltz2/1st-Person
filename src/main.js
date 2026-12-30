@@ -23,7 +23,7 @@ import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
-import { RULES, twistFor } from './rules.js';
+import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
@@ -36,7 +36,7 @@ import { AudioEngine } from './audio.js';
 import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
-import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
+import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
 import { BOUNTIES, chooseBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
@@ -85,7 +85,7 @@ const els = {
   interactPrompt: $('interact-prompt'), waveBanner: $('wave-banner'), toast: $('toast'), ammoWarning: $('ammo-warning'), reloadCue: $('reload-cue'), rangeReadout: $('range-readout'),
   weaponPanel: $('weapon-panel'), weaponSlots: $('weapon-slots'), muteIndicator: $('mute-indicator'), padIndicator: $('pad-indicator'), lookNote: $('look-note'),
   tutorialCard: $('tutorial-card'), tutTitle: $('tut-title'), tutText: $('tut-text'), tutKeys: $('tut-keys'), btnTutorialSkip: $('btn-tutorial-skip'),
-  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), dailyBest: $('daily-best'), dailyStreak: $('daily-streak'), seedLinkNote: $('seed-link-note'),
+  seedInput: $('seed-input'), btnSeedCopy: $('btn-seed-copy'), btnDaily: $('btn-daily'), btnWeekly: $('btn-weekly'), dailyBest: $('daily-best'), weeklyBest: $('weekly-best'), dailyStreak: $('daily-streak'), seedLinkNote: $('seed-link-note'),
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchUpgrades: $('bench-upgrades'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
@@ -223,6 +223,7 @@ const tmpV2 = new THREE.Vector3();
 const RECORD_KEY = 'dust-and-bone-record-v1';
 const SETTINGS_KEY = 'dust-and-bone-settings-v1';
 const DAILY_KEY = 'dust-and-bone-daily-v1';
+const WEEKLY_KEY = 'dust-and-bone-weekly-v1';
 const STREAK_KEY = 'dust-and-bone-streak-v1';
 
 function readStorage(key, fallback) {
@@ -1229,6 +1230,7 @@ function saveOnLeave() {
   }
   record.bestWave = Math.max(record.bestWave, state.wave);
   saveDailyResult();
+  saveWeeklyResult();
   saveRecord();
   resume.saveOnLeave();
 }
@@ -1239,6 +1241,13 @@ function saveDailyResult() {
   if (s.kind !== 'daily' || !state.run.startedAt) return;
   const result = { date: s.date, depth: state.wave, kills: state.run.kills };
   writeStorage(DAILY_KEY, betterDaily(readStorage(DAILY_KEY, null), result));
+}
+// The Weekly Challenge keeps this week's best run on this device only.
+function saveWeeklyResult() {
+  const s = state.seed;
+  if (s.kind !== 'weekly' || !state.run.startedAt) return;
+  const result = { week: s.week, depth: state.wave, kills: state.run.kills };
+  writeStorage(WEEKLY_KEY, betterWeekly(readStorage(WEEKLY_KEY, null), result));
 }
 // A cleared Daily Pit floor counts once for the player's local day. Device only.
 function saveDailyStreak() {
@@ -1255,6 +1264,14 @@ function refreshDailyUI() {
   const streak = currentStreak(readStorage(STREAK_KEY, null), localDay());
   els.dailyStreak.textContent = streakText(streak);
   els.dailyStreak.classList.toggle('hidden', !streak);
+  const week = weeklySeed().week;
+  const weeklyRule = RULES[weeklyTwistFor(week)];
+  const weekBest = readStorage(WEEKLY_KEY, null);
+  const playedWeek = weekBest && weekBest.week === week ? `BEST: DEPTH ${weekBest.depth} · ${weekBest.kills} KILLS` : 'NOT PLAYED THIS WEEK';
+  if (els.weeklyBest) {
+    els.weeklyBest.textContent = `WEEKLY TWIST: ${weeklyRule.name} · ${playedWeek}`;
+    els.weeklyBest.title = weeklyRule.text;
+  }
 }
 
 function commitRunRecord(final = true) {
@@ -1270,6 +1287,7 @@ function commitRunRecord(final = true) {
     if (final) history.record();
     record.bestWave = Math.max(record.bestWave, state.wave);
     saveDailyResult();
+    saveWeeklyResult();
   }
   saveRecord();
   refreshRecordUI();
@@ -1683,9 +1701,11 @@ function resetRun() {
   beginFloor(1);
 }
 
-// The seed for a new run: the Daily Pit, whatever is typed on the title screen, or random.
-function chooseSeed(daily = false) {
-  if (daily) return { ...dailySeed(), kind: 'daily' };
+// The seed for a new run: the Daily Pit, the Weekly Challenge, whatever is typed
+// on the title screen, or random.
+function chooseSeed(mode = '') {
+  if (mode === 'daily') return { ...dailySeed(), kind: 'daily' };
+  if (mode === 'weekly') return { ...weeklySeed(), kind: 'weekly' };
   const typed = parseSeed(els.seedInput.value);
   return typed ? { ...typed, kind: 'seeded' } : { ...randomSeed(), kind: 'random' };
 }
@@ -1718,7 +1738,7 @@ function startGame(opts = {}) {
   audio.init();
   cancelKeyCapture();
   const saved = opts.saved || null;
-  state.seed = saved ? saved.seed : chooseSeed(!!opts.daily);
+  state.seed = saved ? saved.seed : chooseSeed(opts.daily ? 'daily' : opts.weekly ? 'weekly' : '');
   document.activeElement?.blur();
   els.menu.classList.add('hidden');
   els.manual.classList.add('hidden');
@@ -1765,7 +1785,7 @@ function restartRun() {
   els.sealed.classList.add('hidden');
   els.market.classList.add('hidden');
   els.hud.classList.remove('hidden');
-  // A chosen or daily seed replays the same floors; a random run rolls new ones.
+  // A chosen, daily or weekly seed replays the same floors; a random run rolls new ones.
   if (state.seed.kind === 'random') state.seed = { ...randomSeed(), kind: 'random' };
   resetRun();
   requestLock();
@@ -1773,7 +1793,7 @@ function restartRun() {
 
 // Start a new run on the seed that just ended. Same as typing it on the title screen.
 function replaySeed() {
-  if (!state.seed.label || state.seed.kind === 'daily') return;
+  if (!state.seed.label || state.seed.kind === 'daily' || state.seed.kind === 'weekly') return;
   els.seedInput.value = state.seed.label;
   startGame();
 }
@@ -2059,6 +2079,7 @@ function registerEvents() {
   els.seedInput.addEventListener('input', () => els.seedLinkNote.classList.add('hidden'));
   els.btnContinue.addEventListener('click', () => { const saved = resume.read(); if (saved) startGame({ saved }); });
   els.btnDaily.addEventListener('click', () => { startGame({ daily: true }); });
+  els.btnWeekly.addEventListener('click', () => { startGame({ weekly: true }); });
   els.btnSeedCopy.addEventListener('click', copySeed);
   els.btnManual.addEventListener('click', () => { openManual(); });
   els.btnManualClose.addEventListener('click', () => { closeManual(); });

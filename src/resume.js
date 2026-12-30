@@ -1,6 +1,7 @@
 // Resume a run after the tab is closed or reloaded. The run is saved as each floor
 // begins and in the prep room, and coming back restarts from there. Dying, running
-// out of time, restarting or abandoning deletes it. The Daily Pit is never saved.
+// out of time, restarting or abandoning deletes it. The Daily Pit and Weekly
+// Challenge are never saved.
 
 const KEY = 'dust-and-bone-run-v1';
 const VERSION = 1; // raise when saved runs from before can no longer be loaded
@@ -15,7 +16,7 @@ export function createResume({
     return s && s.version === VERSION && s.wave >= 1 && s.seed && s.player && s.run ? s : null;
   };
   // The war camp keeps its own save (see war.js).
-  const skip = () => !!state.war || !!state.practice || state.seed.kind === 'daily' || state.runRecorded;
+  const skip = () => !!state.war || !!state.practice || state.seed.kind === 'daily' || state.seed.kind === 'weekly' || state.runRecorded;
 
   // Practice ammo in the prep room is lent, so save what the gun really holds.
   const gun = (w) => (w ? { ...w, ...state.lentAmmo.get(w) } : null);
@@ -88,7 +89,7 @@ export function createResume({
 
   // The run is over.
   function clear() {
-    if (state.seed.kind !== 'daily') removeStorage(KEY);
+    if (state.seed.kind !== 'daily' && state.seed.kind !== 'weekly') removeStorage(KEY);
   }
 
   // Call right after a fresh run has been set up, to turn it into the saved one.
