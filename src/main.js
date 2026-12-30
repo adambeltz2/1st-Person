@@ -37,7 +37,7 @@ import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, betterDaily, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
-import { BOUNTIES, chooseBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText } from './bounties.js';
+import { BOUNTIES, chooseBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
@@ -794,7 +794,9 @@ function refreshBountyHud() {
   el.classList.toggle('done', !!b.done);
   el.classList.toggle('failed', !!b.failed);
   const reward = bountyRewardText(b);
-  el.textContent = `BOUNTY · ${b.title}${reward ? ` · ${reward}` : ''}${b.done ? ' · DONE' : b.failed ? ' · FAILED' : ''}`;
+  const progress = bountyProgressText(b);
+  const text = `BOUNTY · ${b.title}${progress ? ` · ${progress}` : ''}${reward ? ` · ${reward}` : ''}${b.done ? ' · DONE' : b.failed ? ' · FAILED' : ''}`;
+  if (el.textContent !== text) el.textContent = text;
 }
 function startBounty(layout, depth) {
   const picked = chooseBounty({
@@ -811,13 +813,9 @@ function bountyEvent(event) {
   const b = state.bounty;
   if (!b || b.done || b.failed || b.paid || !state.waveInProgress || state.mode !== 'playing' || state.prep || state.war || state.practice) return;
   applyBountyEvent(b, event);
-  if (b.done) {
-    showToast(`BOUNTY DONE · ${b.title}`, 1900);
-    refreshBountyHud();
-  } else if (b.failed) {
-    showToast(`BOUNTY FAILED · ${b.title}`, 1900);
-    refreshBountyHud();
-  }
+  if (b.done) showToast(`BOUNTY DONE · ${b.title}`, 1900);
+  else if (b.failed) showToast(`BOUNTY FAILED · ${b.title}`, 1900);
+  refreshBountyHud();
 }
 function bountyTick(dt) {
   if (state.bounty && state.bounty.id === 'untouched') bountyEvent({ type: 'tick', dt });
@@ -2438,6 +2436,7 @@ const {
 if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, updateRelicTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
+  bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,

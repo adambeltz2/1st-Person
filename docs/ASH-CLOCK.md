@@ -21,7 +21,7 @@ The pool fits the floor: `chest` only when the floor has a cursed chest, `untouc
 | `untouched` | Take no damage for 20 seconds after the clock starts | +5s carried to the next floor |
 | `clock` | Clear the floor with at least half the Ash Clock left | +5s carried to the next floor |
 
-A small HUD line under the depth chip shows the bounty and its reward. It shows DONE as soon as the goal is met and FAILED if the floor ends without it. Healing includes health pickups, lifesteal and level-up healing; the clear-time heal does not count. Rewards are paid only when the floor is cleared, and the credits reward also benefits from greed like other credits. Rewards stay small on purpose so they never replace the grade reward.
+A small HUD line under the depth chip shows the bounty and its reward. It also shows live progress: kills so far for the three-kill bounty (`1/3`) and the seconds left for the no-damage bounty. It shows DONE as soon as the goal is met and FAILED if the floor ends without it. On small screens the line can wrap onto two lines. Healing includes health pickups, lifesteal and level-up healing; the clear-time heal does not count. Rewards are paid only when the floor is cleared, and the credits reward also benefits from greed like other credits. Rewards stay small on purpose so they never replace the grade reward.
 
 ## Bench upgrades
 

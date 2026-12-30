@@ -76,6 +76,22 @@ export function bountyRewardText(bounty) {
   return parts.join(' · ');
 }
 
+// Live progress for the HUD line: kills so far for the three-kill bounty, and the
+// seconds left for the no-damage bounty. Empty when there is nothing to count or
+// once the bounty is done or failed.
+export function bountyProgressText(bounty) {
+  if (!bounty || bounty.done || bounty.failed) return '';
+  if (bounty.id === 'hunter') {
+    const kills = Math.max(0, Math.floor(Number(bounty.kills) || 0));
+    return `${Math.min(BOUNTIES.hunter.goal, kills)}/${BOUNTIES.hunter.goal}`;
+  }
+  if (bounty.id === 'untouched') {
+    const timer = Math.max(0, Number(bounty.timer) || 0);
+    return `${Math.max(0, Math.ceil(BOUNTY_NO_DAMAGE_SECONDS - timer))}s left`;
+  }
+  return '';
+}
+
 // Apply one floor event to a bounty in place. Events: kill (with melee flag),
 // damage, tick (with dt), heal and chest.
 export function applyBountyEvent(bounty, event) {
