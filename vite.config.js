@@ -66,11 +66,12 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(BASE, copy));
+            const shell = url.pathname === BASE || url.pathname === \`\${BASE}index.html\`;
+            caches.open(CACHE).then((cache) => cache.put(shell ? BASE : request, copy));
           }
           return response;
         })
-        .catch(() => caches.match(BASE).then((cached) => cached || caches.match(request))),
+        .catch(() => caches.match(request, { ignoreSearch: true }).then((cached) => cached || caches.match(BASE))),
     );
     return;
   }
@@ -99,6 +100,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // The game, and the graphics test room on its own page.
+    rollupOptions: { input: { main: 'index.html', showroom: 'showroom.html' } },
   },
   plugins: [serviceWorker()],
 });

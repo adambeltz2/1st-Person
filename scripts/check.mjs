@@ -30,6 +30,7 @@ import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
 import { shardAreas } from './smoke/shards.mjs';
+import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -641,6 +642,9 @@ check('turning colorblind colours off restores the old ones exactly', colorsOf()
 const smokeAreas = [...readFileSync(new URL('./smoke.mjs', import.meta.url), 'utf8').match(/const AREAS = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 const shards = shardAreas(smokeAreas, 3);
 check('the three smoke groups run every area exactly once', smokeAreas.length >= 15 && shards.flat().sort().join() === [...smokeAreas].sort().join() && shards.every((g) => g.length));
+const smooth = frameStats([...Array(99).fill(10), 50]);
+check('the test room reports average and slowest frame rate', smooth.fps === 96 && smooth.low === 20 && frameStats([]).fps === 0 && QUALITY.low.shadows.size === 0 && QUALITY.max.shadows.size > QUALITY.high.shadows.size);
+check('the graphics report names the quality and card', graphicsReport({ quality: 'MAX', fps: 60, low: 40, width: 1, height: 1, calls: 2, triangles: 3, gpu: 'Test GPU' }, '1.0').includes('Test GPU'));
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

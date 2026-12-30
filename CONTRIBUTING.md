@@ -93,6 +93,9 @@ Game time runs slower than real time when frames are slow (`dt` is capped), so w
 
 Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12 is the Bell Tyrant floor; depth 4 seed 2 is a three-wave arena.
 
+
+**Graphics work** follows the target and budgets in [docs/GRAPHICS.md](docs/GRAPHICS.md).
+
 ## Where to change what
 
 | Change | Files |

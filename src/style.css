@@ -3868,6 +3868,7 @@ body.no-grain .fx-grain {
 .practice-timer { font-size: calc(12px * var(--text-scale, 1)); font-weight: 700; letter-spacing: 0.16em; color: #ffd07b; text-transform: uppercase; }
 
 .history-btn { margin-top: 12px; }
+a.history-btn { display: inline-block; text-decoration: none; pointer-events: auto; }
 .save-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .save-actions .history-btn { margin-top: 0; }
 .history-actions { display: flex; flex-wrap: wrap; gap: 10px; }
