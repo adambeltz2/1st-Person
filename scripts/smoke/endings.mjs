@@ -99,4 +99,21 @@ export default async function endings({ page, until, sleep, key, check, startRun
   });
   check('waking and beating your echo gives the gun back once', reclaim.woke && reclaim.gun && reclaim.left === 0, JSON.stringify(reclaim));
   await page(() => { localStorage.removeItem('dust-and-bone-echoes-v1'); window.__game.resetRun(); }); // leaves the prep room
+
+  // Run history: a finished run adds one line, and the screen opens from the title.
+  await page(() => { localStorage.removeItem('dust-and-bone-history-v1'); window.__game.quitToTitle(); });
+  await page(() => localStorage.removeItem('dust-and-bone-history-v1'));
+  await startRun();
+  await page(() => { const g = window.__game; g.state.run.kills = 3; g.state.run.floors = [{ d: 1, s: 42, g: 'swift' }]; g.die(); });
+  await page(() => window.__game.quitToTitle());
+  await page(() => document.querySelector('#btn-history').click());
+  const history = await page(() => ({ open: !document.querySelector('#history').classList.contains('hidden'), runs: document.querySelectorAll('.history-run').length, text: document.querySelector('.history-run')?.textContent || '', floors: document.querySelectorAll('.history-floors li').length }));
+  check('a finished run is listed once in Run History with its floor times', history.open && history.runs === 1 && history.text.includes('FELL AT DEPTH 1') && history.text.includes('3 kills') && history.floors === 1, JSON.stringify(history));
+  await key('Escape', 'Escape');
+  check('Esc closes Run History back to the title', await page(() => window.__game.state.mode === 'menu' && !window.__game.state.historyOpen && !document.querySelector('#menu').classList.contains('hidden')));
+  await page(() => document.querySelector('#btn-history').click());
+  const armed = await page(() => { const b = document.querySelector('#btn-history-clear'); b.click(); return { text: b.textContent, runs: window.__game.history.list().length }; });
+  const cleared = await page(() => { document.querySelector('#btn-history-clear').click(); return window.__game.history.list().length; });
+  check('clearing the history takes two presses', armed.runs === 1 && armed.text === 'PRESS AGAIN TO CLEAR' && cleared === 0, JSON.stringify({ armed, cleared }));
+  await page(() => document.querySelector('#btn-history-close').click());
 }

@@ -4,7 +4,7 @@ A single-player, browser-playable, cel-shaded wasteland FPS with random floors, 
 
 You are only human: 100 health, no shield, the same legs. Gear is your power. Descend into the Pit, clear each random floor before the Ash Clock runs out, and take what the Ashen Choir leaves behind.
 
-Current version: **1.26.0** — see [CHANGELOG.md](CHANGELOG.md).
+Current version: **1.27.0** — see [CHANGELOG.md](CHANGELOG.md).
 
 **Play the game:** [https://adambeltz2.github.io/1st-Person/](https://adambeltz2.github.io/1st-Person/).
 
@@ -159,6 +159,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/loot.js` | Procedural guns, legendaries, gear generation, rarity and affix tables, icons. |
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
+| `src/history.js` | Run history: the last 20 runs on this device and their screen. |
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
 | `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
