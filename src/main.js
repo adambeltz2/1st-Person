@@ -115,7 +115,7 @@ const els = {
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
-  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'), legendaryPages: $('legendary-pages'), legendaryCount: $('legendary-count'),
+  codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'), lootPages: $('loot-pages'), lootCount: $('loot-count'), legendaryPages: $('legendary-pages'), legendaryCount: $('legendary-count'),
   history: $('history'), historyScroll: document.querySelector('#history .codex-wrap'), historyTotals: $('history-totals'), historyRuns: $('history-runs'),
   btnHistory: $('btn-history'), btnHistoryClose: $('btn-history-close'), btnHistoryClear: $('btn-history-clear'), btnHistoryCopy: $('btn-history-copy'),
   transfer: $('transfer'), transferScroll: document.querySelector('#transfer .overlay-card'), transferCode: $('transfer-code'), transferStatus: $('transfer-status'),
@@ -954,7 +954,7 @@ function equipGear(slot, g) {
 
 // A legendary piece counts once per run, even when it is dropped and picked up again.
 function countLegendary(item) {
-  codex.find(item.name);
+  codex.find(item);
   if (!state.run.legendarySeen) state.run.legendarySeen = new WeakSet();
   if (state.run.legendarySeen.has(item)) return;
   state.run.legendarySeen.add(item);
@@ -962,6 +962,7 @@ function countLegendary(item) {
 }
 
 function onGearPicked(g) {
+  codex.find(g);
   if (g.rarity === 'legendary') {
     countLegendary(g);
     audio.legendaryDrop();
@@ -2468,7 +2469,7 @@ function enterFromTitle() {
 const {
   spawnCage, spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')), openCage: () => openInventory(),
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (p, auto) => { codex.find(p.weapon); pickupWeapon(p, auto); }, pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')), openCage: () => openInventory(),
   onBountyEvent: (...args) => bountyEvent(...args),
 });
 
