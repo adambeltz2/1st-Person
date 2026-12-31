@@ -811,7 +811,7 @@ body.no-grain .fx-grain {
   background:
     linear-gradient(#0b070c, #0b070c) center / 100% 1.5px no-repeat,
     linear-gradient(#0b070c, #0b070c) center / 1.5px 100% no-repeat,
-    radial-gradient(circle at center, transparent 0 36vmin, #0b070c 36.5vmin);
+    radial-gradient(circle at center, transparent 0 40vmin, rgba(11, 7, 12, 0.72) 40.5vmin);
 }
 .scope.show { opacity: 1; }
 
@@ -3985,3 +3985,43 @@ textarea:focus-visible,
 .touch .hud-bottom-left, .touch .tutorial-card { display: none; }
 .touch .hud-bottom-right { right: auto; left: 50%; bottom: 4px; transform: translateX(-70%) scale(0.55); transform-origin: bottom center; }
 .touch .hud-bottom-right .weapon-panel { display: none; }
+
+/* Title screen: the menu, the loot cards and the key hints each keep their own space, so
+   a saved run or practice results can never push one over another. It scrolls if it must. */
+.menu-screen:not(.touch-only) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  column-gap: 28px;
+  padding: 0 clamp(26px, 4.5vw, 80px) 14px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.menu-screen:not(.touch-only):not(.hidden) .menu-shade { position: fixed; }
+.menu-screen:not(.touch-only) .menu-main { position: relative; grid-area: 1 / 1; align-self: center; top: auto; left: auto; transform: none; width: auto; max-width: 1040px; padding: 58px 0 18px; }
+.menu-screen:not(.touch-only) .menu-actions { flex-wrap: wrap; }
+.menu-screen:not(.touch-only) .menu-featured { position: relative; grid-area: 1 / 2; align-self: center; top: auto; right: auto; transform: none; width: min(352px, 27vw); }
+.menu-screen:not(.touch-only) .menu-footer { position: relative; grid-area: 2 / 1 / 3 / -1; left: auto; right: auto; bottom: auto; }
+
+@media (max-height: 1040px) {
+  .menu-screen:not(.touch-only) .logo { font-size: clamp(54px, 11vh, 132px); }
+  .menu-screen:not(.touch-only) .kicker { margin-bottom: 18px; }
+  .menu-screen:not(.touch-only) .menu-tagline { margin: 8px 0 12px 6px; font-size: 15px; }
+  .menu-screen:not(.touch-only) .menu-actions .btn { padding-top: 10px; padding-bottom: 10px; }
+  .menu-screen:not(.touch-only) .menu-record { margin-top: 12px; }
+  .menu-screen:not(.touch-only) .practice-note { display: none; }
+  .menu-screen:not(.touch-only) .menu-main { padding: 48px 0 10px; }
+}
+@media (max-width: 900px) {
+  .menu-screen:not(.touch-only) { grid-template-columns: minmax(0, 1fr); }
+  .menu-screen:not(.touch-only) .menu-featured { display: none; }
+}
+
+/* The swap verdict: big enough to read mid-fight. */
+.ip-verdict { margin: 2px 0; font-weight: 800; font-size: calc(19px * var(--text-scale, 1)); letter-spacing: 0.04em; }
+.ip-verdict.better { color: #7dff8a; }
+.ip-verdict.worse { color: #ff6b5e; }
+.ip-verdict.neutral { color: #ffd98a; }
+
+.cage-all { grid-column: 1 / -1; justify-self: start; }
+.wslot.empty { font-size: 8px; }

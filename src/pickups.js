@@ -1,7 +1,8 @@
 // Loot on the floor, walking over it, and the Ash Market stall.
 import * as THREE from 'three';
-import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf, statDelta } from './loot.js';
+import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf } from './loot.js';
 import { colorblindOn, RARITY_SHAPES } from './palette.js';
+import { GUN_SLOTS, slotFor } from './slots.js';
 import { buildWeaponModel } from './viewmodel.js';
 import { mergeStatic } from './merge.js';
 import { randRange, toonMaterial, boxMesh, cylMesh, clamp } from './render.js';
@@ -9,7 +10,7 @@ import { marketStock, MARKET_TIME } from './market.js';
 import { sigilPowerText } from './relic.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey, onBountyEvent = null,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey, openCage, onBountyEvent = null,
 }) {
   const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
@@ -119,8 +120,11 @@ export function createPickups({
     addShape(group, w.rarity);
     group.position.set(x, arc ? 0.8 : 0, z);
     scene.add(group);
+    // In the safe room every spare gun is in the cage, not lying about.
+    const caged = !!state.prep;
+    group.visible = !caged;
     const p = {
-      id: newPickupId(), kind: 'weapon', manual: !!opts.manual, weapon: w, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
+      caged, id: newPickupId(), kind: 'weapon', manual: !!opts.manual, weapon: w, group, holder, beam, ring, ringMat, glowSpr, beamMat, ringGeo,
       x, z, y: arc ? 0.8 : 0, vx: arc ? randRange(-2.4, 2.4) : 0, vy: arc ? randRange(4.6, 6.2) : 0, vz: arc ? randRange(-2.4, 2.4) : 0,
       settled: !arc, age: 0, phase: Math.random() * Math.PI * 2,
     };
@@ -266,6 +270,69 @@ export function createPickups({
 
   // --- The Ash Market --------------------------------------------------------
   // A stall opens near the rune gate once a floor is cleared. Using it is optional.
+  const cagedGuns = () => pickups.filter((p) => p.kind === 'weapon' && p.caged);
+
+  function cageSign() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#120c10';
+    g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = '#ffc24a';
+    g.lineWidth = 10;
+    g.strokeRect(5, 5, 502, 118);
+    g.fillStyle = '#ffd98a';
+    g.font = '700 76px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('GUN CAGE', 256, 68);
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
+  // An iron cage with a lit back wall, where the spare guns hang.
+  function spawnCage(x, z) {
+    const group = new THREE.Group();
+    const iron = toonMaterial(0x4b454e), wood = toonMaterial(0x6b422c), gold = toonMaterial(0xd9a43c);
+    const board = new THREE.MeshBasicMaterial({ color: 0xa8835a });
+    group.add(boxMesh(3.2, 2.3, 0.08, board, { pos: [0, 1.25, -0.3], ink: 1.02 }));
+    for (const side of [-1.65, 1.65]) group.add(boxMesh(0.12, 2.7, 0.12, iron, { pos: [side, 1.35, 0.1], ink: 1.1 }));
+    for (const y of [0.1, 2.5]) group.add(boxMesh(3.42, 0.12, 0.7, iron, { pos: [0, y, -0.08], ink: 1.04 }));
+    for (const dx of [-1.1, 0, 1.1]) group.add(boxMesh(0.04, 2.3, 0.04, iron, { pos: [dx, 1.3, -0.23], ink: 1.2 }));
+    group.add(boxMesh(3.3, 0.14, 0.75, wood, { pos: [0, 0.22, -0.05], ink: 1.04 }));
+    for (const side of [-1.65, 1.65]) group.add(boxMesh(0.2, 0.2, 0.2, gold, { pos: [side, 2.78, 0.1], ink: 1.14 }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), new THREE.MeshBasicMaterial({ map: cageSign(), fog: false }));
+    sign.position.set(0, 2.88, 0.12);
+    group.add(sign);
+    const rack = new THREE.Group();
+    group.add(rack);
+    group.position.set(x, 0, z);
+    group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
+    scene.add(group);
+    pickups.push({ id: newPickupId(), kind: 'cage', group, rack, stock: '', x, z, y: 0, settled: true, age: 0 });
+  }
+
+  // Hang the guns that are stored right now, two to a row.
+  function stockCage(cage) {
+    const guns = cagedGuns().slice(-8);
+    const stock = guns.map((p) => p.id).join();
+    if (stock === cage.stock) return;
+    cage.stock = stock;
+    for (const old of [...cage.rack.children]) { cage.rack.remove(old); disposeTree(old); }
+    guns.forEach((p, i) => {
+      const gun = buildWeaponModel(p.weapon, { detail: 'low' });
+      gun.scale.setScalar((PICKUP_SCALE[p.weapon.type] || 0.5) * 1.35);
+      gun.rotation.y = Math.PI / 2; // side on, muzzle to the left
+      mergeStatic(gun);
+      const hang = new THREE.Group();
+      hang.position.set(i % 2 ? 0.8 : -0.8, 2.15 - Math.floor(i / 2) * 0.5, -0.1);
+      gun.position.x = PICKUP_CENTER[p.weapon.type] || 0.4;
+      hang.add(gun);
+      cage.rack.add(hang);
+    });
+  }
+
   function spawnMarketStall(layout, spot) {
     const portal = layout.portal;
     const spots = [
@@ -383,7 +450,8 @@ export function createPickups({
 
   function updateInteractPrompt(nearest) {
     const gearHere = nearest && nearest.kind === 'gear' ? nearest.gear : null;
-    const key = nearest ? `${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : `${ownedCount()}:${player.slot}`}` : 'none';
+    const spares = nearest && nearest.kind === 'cage' ? cagedGuns().length : 0;
+    const key = nearest ? `${spares}:${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : `${ownedCount()}:${player.slot}`}` : 'none';
     if (state.promptKey === key) return;
     state.promptKey = key;
     if (!nearest) {
@@ -415,6 +483,12 @@ export function createPickups({
       els.interactPrompt.classList.remove('hidden');
       return;
     }
+    if (nearest.kind === 'cage') {
+      els.interactPrompt.style.setProperty('--rc', '#ffc24a');
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${cagedGuns().length} SPARE GUNS · KEPT BETWEEN LEVELS</span></div><div class="ip-name">Gun Cage</div></div><span class="ip-hint">OPEN</span>`;
+      els.interactPrompt.classList.remove('hidden');
+      return;
+    }
     if (nearest.kind === 'bench') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
       els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>`;
@@ -437,18 +511,19 @@ export function createPickups({
     const rc = rarityOf(w);
     const el = elementOf(w);
     // Set the gun on the ground beside the one in your hands.
-    const held = player.weapons[player.slot];
-    const full = ownedCount() >= 4;
-    const versus = held ? [
-      ['DPS', w.dps, held.dps],
-      ['DMG', w.stats.damage * w.stats.pellets, held.stats.damage * held.stats.pellets],
-      ['MAG', w.infinite ? Infinity : w.stats.mag, held.infinite ? Infinity : held.stats.mag],
-    ].map(([label, now, was]) => {
-      const { cls, arrow } = statDelta(now, was);
-      return `${label} ${now === Infinity ? '∞' : now} <span class="cmp ${cls}">${arrow}</span>`;
-    }).join(' · ') : '';
+    const slot = slotFor(w.type);
+    const held = player.weapons[slot];
+    const full = !!held;
+    // One verdict to read in a glance, not a row of numbers.
+    let verdict = '';
+    if (held) {
+      const pct = Math.round((w.dps / held.dps - 1) * 100);
+      const [cls, text] = pct >= 10 ? ['better', `▲ BETTER · +${pct}% DAMAGE`]
+        : pct <= -10 ? ['worse', `▼ WORSE · ${pct}% DAMAGE`] : ['neutral', '≈ ABOUT THE SAME'];
+      verdict = `<div class="ip-verdict ${cls}">${text}${w.legendary && !held.legendary ? ' · SPECIAL POWER' : ''}</div><div class="ip-gear">Your ${GUN_SLOTS[slot].label.toLowerCase()}: ${held.name}</div>`;
+    }
     els.interactPrompt.style.setProperty('--rc', rc.color);
-    els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div>${versus ? `<div class="ip-gear">${versus}</div><div class="ip-gear">${full ? 'Drops' : 'You hold'} ${held.name}</div>` : ''}</div><span class="ip-hint">${full ? 'SWAP' : 'PICK UP'}</span>`;
+    els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div>${verdict}</div><span class="ip-hint">${full ? 'SWAP' : 'PICK UP'}</span>`;
     els.interactPrompt.classList.remove('hidden');
   }
 
@@ -458,6 +533,13 @@ export function createPickups({
     for (let i = pickups.length - 1; i >= 0; i--) {
       const p = pickups[i];
       p.age += dt;
+      if (p.caged) continue;
+      if (p.kind === 'cage') {
+        stockCage(p);
+        const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+        if (state.mode === 'playing' && d < 3.2 && d < nearestD) { nearestD = d; nearest = p; }
+        continue;
+      }
       if (p.kind === 'chest') {
         p.seal.rotation.z += dt;
         const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
@@ -545,11 +627,12 @@ export function createPickups({
     else if (p.kind === 'gear') pickupGear(p);
     else if (p.kind === 'market') openMarket(p);
     else if (p.kind === 'bench') openBench();
+    else if (p.kind === 'cage') openCage();
     else if (p.kind === 'wartable') openWarMap();
     else if (p.kind === 'chest') openChest(p);
     else if (p.kind === 'echo') wakeEcho(p);
     else collectPickup(p);
   }
 
-  return { spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket };
+  return { spawnCage, spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket };
 }

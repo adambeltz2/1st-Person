@@ -94,10 +94,10 @@ export function lootCardHTML(w, opts = {}) {
   </article>`;
 }
 
-export function emptyCardHTML(slot) {
+export function emptyCardHTML(slot, kind = 'EMPTY HOLSTER') {
   return `<article class="loot-card empty" style="--rc:#463a41">
     <div class="empty-num">0${slot + 1}</div>
-    <div class="empty-text">EMPTY HOLSTER</div>
+    <div class="empty-text">${kind}</div>
     <div class="empty-sub">Find a gun in the Pit. Walk over it to pick it up.</div>
   </article>`;
 }

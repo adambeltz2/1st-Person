@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+
+### Added
+
+- The Gun Cage is now a real cage in the safe room. Walk up to it to take stored guns back or scrap them for credits.
+
+### Changed
+
+- Each gun slot holds one kind: sidearm, shotgun, automatic and sniper. Walking over a better gun equips it in its slot; the rest are stored for the Gun Cage (up to 24).
+- The swap prompt gives one large verdict, better, worse or about the same, instead of a row of numbers.
+
+### Fixed
+
+- Guns look sharper, on screen and in pictures, and boss arenas and the sniper scope are brighter.
+- The title screen no longer overlaps itself after a saved run or boss practice.
+
 ## [1.53.0] - 2026-12-31
 
 ### Changed

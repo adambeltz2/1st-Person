@@ -1,6 +1,7 @@
 // The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
 import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, upgradePrice, upgradeItem, UPGRADE_CAP } from './loot.js';
 import { actionKeyLabel } from './keys.js';
+import { slotFor, GUN_SLOTS } from './slots.js';
 import { lootCardHTML, emptyCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { PRESET_COUNT } from './presets.js';
 import { sigilPowerText } from './relic.js';
@@ -106,7 +107,7 @@ export function createInventory({
     }
     renderCage();
     els.invGrid.innerHTML = player.weapons.map((w, i) => {
-      if (!w) return emptyCardHTML(i);
+      if (!w) return emptyCardHTML(i, GUN_SLOTS[i].label);
       const cmp = i !== player.slot ? player.weapons[player.slot] : null;
       return lootCardHTML(w, { slot: i, selected: i === selected, active: i === player.slot, compare: cmp, lockKey: `gun:${i}` });
     }).join('');
@@ -132,23 +133,23 @@ export function createInventory({
     const guns = cageGuns();
     els.invCageBlock.classList.toggle('hidden', !state.prep);
     if (!state.prep) return;
-    const full = ownedCount() >= 4;
-    const chosen = player.weapons[state.selectedSlot];
     els.invCageHint.textContent = !guns.length
-      ? 'No spare guns here. Drop one of yours and it waits here.'
-      : full && chosen ? `Take swaps with ${chosen.name}. Click one of your guns to choose another.` : 'Take one into your free slot.';
-    els.invCage.innerHTML = guns.map((p, i) => {
+      ? 'Empty. Guns you find that are not your best are stored here.'
+      : 'Take swaps it into its own slot. Scrap turns a gun into credits.';
+    const spare = guns.filter((p) => !p.weapon.locked && p.weapon.rarity !== 'legendary');
+    const all = spare.length > 1 ? `<div class="bag-item cage-all"><button class="chip-btn" type="button" data-scrap="all" data-pad-key="cage-scrap-all">SCRAP ALL · $${spare.reduce((n, p) => n + salvageRefund(p.weapon), 0)}</button></div>` : '';
+    els.invCage.innerHTML = all + guns.map((p, i) => {
       // Not one of your four, so the card is not clickable and has no slot.
-      const card = lootCardHTML(p.weapon, { showSlot: false, compare: chosen }).replace(/ data-slot="[^"]*"/, '').replace(' tabindex="0" role="button"', '');
-      return `<div class="bag-item">${card}<div class="bag-actions"><button class="chip-btn" type="button" data-take="${i}" data-pad-key="cage-${i}">TAKE</button></div></div>`;
+      const card = lootCardHTML(p.weapon, { showSlot: false, compare: player.weapons[slotFor(p.weapon.type)] }).replace(/ data-slot="[^"]*"/, '').replace(' tabindex="0" role="button"', '');
+      return `<div class="bag-item">${card}<div class="bag-actions"><button class="chip-btn" type="button" data-take="${i}" data-pad-key="cage-${i}">TAKE</button><button class="chip-btn" type="button" data-scrap="${i}" data-pad-key="cage-scrap-${i}"${p.weapon.locked ? ' disabled' : ''}>SCRAP $${salvageRefund(p.weapon)}</button></div></div>`;
     }).join('');
   }
 
+  // Taking a gun puts it in its own slot and stores the one that was there.
   function takeFromCage(i) {
     const p = cageGuns()[i];
     if (state.mode !== 'inventory' || !p) return;
-    const free = player.weapons.findIndex((x) => !x);
-    const idx = free !== -1 ? free : state.selectedSlot;
+    const idx = slotFor(p.weapon.type);
     const old = player.weapons[idx];
     const { x, z } = p;
     removePickupAt(p);
@@ -163,6 +164,25 @@ export function createInventory({
     if (saveRun) saveRun();
     renderInventory();
     ensurePadFocus();
+  }
+
+  // Scrap stored guns for credits: one, or all that are not locked.
+  function scrapFromCage(which) {
+    if (state.mode !== 'inventory') return;
+    const guns = which === 'all' ? cageGuns().filter((p) => !p.weapon.locked && p.weapon.rarity !== 'legendary') : [cageGuns()[which]];
+    let earned = 0;
+    for (const p of guns) {
+      if (!p || p.weapon.locked) continue;
+      earned += salvageRefund(p.weapon);
+      removePickupAt(p);
+    }
+    if (!earned) return;
+    state.credits += earned;
+    updateCreditsHud();
+    if (saveRun) saveRun();
+    renderInventory();
+    ensurePadFocus();
+    showToast(`Scrapped for $${earned}.`, 1500);
   }
 
   // Throw down the gun in your hands, without opening the menu.
@@ -192,7 +212,7 @@ export function createInventory({
     state.selectedSlot = player.slot;
     state.promptKey = '';
     if (state.mode === 'inventory') renderInventory();
-    showToast(`Dropped ${w.name}. It is on the ground in front of you.`, 1800);
+    showToast(state.prep ? `Stored ${w.name} in the Gun Cage.` : `Dropped ${w.name}. It is on the ground in front of you.`, 1800);
     audio.ui();
   }
 
@@ -412,6 +432,6 @@ export function createInventory({
 
   return {
     openInventory, closeInventory, renderInventory, handleInventoryAction, cancelSalvage, salvageBagGear,
-    salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench, takeFromCage, dropHeld,
+    salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench, takeFromCage, scrapFromCage, dropHeld,
   };
 }

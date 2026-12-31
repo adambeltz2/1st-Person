@@ -2,6 +2,7 @@
 // begins and in the prep room, and coming back restarts from there. Dying, running
 // out of time, restarting or abandoning deletes it. The Daily Pit and Weekly
 // Challenge are never saved.
+import { arrange } from './slots.js';
 
 const KEY = 'dust-and-bone-run-v1';
 const VERSION = 1; // raise when saved runs from before can no longer be loaded
@@ -37,7 +38,10 @@ export function createResume({
       if (savedId !== undefined) seen.set(savedId, fresh);
       return fresh;
     };
-    Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, weapons: p.weapons.map(own), bag: p.bag.map(own) });
+    Object.assign(player, { level: p.level, xp: p.xp, xpNext: p.xpNext, bag: p.bag.map(own) });
+    const sorted = arrange(p.weapons.map(own));
+    player.weapons = sorted.weapons;
+    (state.stash ||= []).push(...sorted.extra);
     for (const slot of Object.keys(player.gear)) player.gear[slot] = own(p.gear[slot]);
     const presets = (Array.isArray(p.presets) ? p.presets : []).slice(0, 3).map((preset) => {
       if (!preset || typeof preset !== 'object') return null;
@@ -68,6 +72,7 @@ export function createResume({
       run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
       player: { hp: player.hp, shield: player.shield, slot: player.slot, ...loadout() },
       loot: state.prep ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: gun(p.weapon), gear: p.gear, manual: p.manual })) : [],
+      stash: (state.stash || []).map(gun),
       stall: state.prep && stall ? { stock: stall.stock, sold: [...stall.sold] } : null,
     });
   }
@@ -108,6 +113,7 @@ export function createResume({
     player.hp = p.hp;
     player.shield = p.shield;
     clearFloorEntities();
+    (state.stash ||= []).push(...(s.stash || []).map(own));
     if (s.prep) {
       state.wave = s.wave;
       state.clock.carryNext = s.carry;
@@ -128,7 +134,8 @@ export function createResume({
       player.shield = Math.min(p.shield, player.maxShield);
     }
     state.upgradesFloor = Math.max(0, Number(s.upgrades) || 0);
-    equipWeapon(p.slot, false);
+    // An older save may have held that gun in another slot.
+    equipWeapon(player.weapons[p.slot] ? p.slot : player.weapons.findIndex(Boolean), false);
     updateVitalsHud();
     updateCreditsHud();
     updateKillsHud();

@@ -1,14 +1,15 @@
 // The guns in your hands: firing, reloading, swapping and picking them up.
 import * as THREE from 'three';
-import { RARITIES, rarityOf, elementOf } from './loot.js';
+import { RARITIES, rarityOf, elementOf, salvageRefund } from './loot.js';
 import { vibratePad } from './gamepad.js';
+import { GUN_SLOTS, STORE_LIMIT, slotFor, isBetter } from './slots.js';
 import { bufferedClick } from './run.js';
 import { clamp } from './render.js';
 
 export function createWeapons({
   tutorial, camera, tmpV1, vm, player, aimStats, state, shotRay, spawnTracer, applyDamage, handleOnHit, sparks,
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
-  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, spawnWeaponPickup,
+  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, updateCreditsHud,
 }) {
   function fireWeapon(w) {
     if (!w) return;
@@ -220,33 +221,40 @@ export function createWeapons({
     }
   }
 
-  // `auto` is a walk-over pickup: the gun goes in a free slot without changing what you hold.
+  // Keep a gun for the Gun Cage. Past the limit the cheapest is scrapped, so nothing is lost.
+  function storeGun(w) {
+    state.stash.push(w);
+    if (state.stash.length <= STORE_LIMIT) return;
+    let low = 0;
+    state.stash.forEach((g, i) => { if (salvageRefund(g) < salvageRefund(state.stash[low])) low = i; });
+    state.credits += salvageRefund(state.stash.splice(low, 1)[0]);
+    updateCreditsHud();
+  }
+
+  // Each kind of gun has its own slot. Walking over one (`auto`) puts it there when it
+  // is better than what you have and stores it otherwise. Taking one by hand equips it.
   function pickupWeapon(pickup, auto = false) {
     if (!pickup || pickup.kind !== 'weapon' || !pickups.includes(pickup)) return;
     const w = pickup.weapon;
-    const free = player.weapons.findIndex((x) => !x);
-    if (free !== -1) {
-      removePickupAt(pickup);
-      player.weapons[free] = w;
-      lendAmmo(w);
-      if (!auto || !activeWeapon()) equipWeapon(free, false);
-      else updateHudWeapons();
-      onWeaponPicked(w);
-      state.promptKey = '';
+    const idx = slotFor(w.type);
+    const old = player.weapons[idx];
+    removePickupAt(pickup);
+    state.promptKey = '';
+    if (auto && !isBetter(w, old)) {
+      storeGun(w);
+      audio.pickup(RARITIES[w.rarity].tier);
+      showToast(`Stored ${w.name}. Your ${GUN_SLOTS[idx].label.toLowerCase()} is better.`, 1500);
       return;
     }
-    // Full: swap with the gun in your hands, there and then. The old one takes its place
-    // on the ground, so pressing again swaps back.
-    const idx = player.slot;
-    const old = player.weapons[idx];
-    const { x, z } = pickup;
-    removePickupAt(pickup);
     player.weapons[idx] = w;
     lendAmmo(w);
-    equipWeapon(idx, true);
+    if (!auto || idx === player.slot || !activeWeapon()) equipWeapon(idx, false);
+    else updateHudWeapons();
     onWeaponPicked(w);
-    spawnWeaponPickup(old, x, z, { arc: false, silent: true, manual: true });
-    state.promptKey = '';
+    if (!old) return;
+    storeGun(old);
+    const pct = Math.round((w.dps / old.dps - 1) * 100);
+    if (w.rarity !== 'legendary') showToast(`NEW ${GUN_SLOTS[idx].label}: ${w.name}${pct > 0 ? ` · +${pct}% damage` : ''}`, 2200);
   }
 
   return {

@@ -13,7 +13,7 @@ import { toonMaterial, boxMesh } from './render.js';
 export function createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
-  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner,
+  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage,
   championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
@@ -121,6 +121,10 @@ export function createFloors({
 
   // Build a fresh random floor, move the player to its entry pad and arm the ambushes.
   function beginFloor(n, seed, kind) {
+    // Leaving the safe room: the guns in the cage stay in it.
+    if (state.prep && !state.war && !state.practice) {
+      state.stash = pickups.filter((p) => p.kind === 'weapon').map((p) => p.weapon).slice(-8);
+    }
     const layout = generateLayout({ depth: n, seed: seed ?? floorSeed(state.seed.seed, n), kind });
     war.prepare(layout);
     layout.theme = themeFor(n, state.seed.seed);
@@ -211,7 +215,12 @@ export function createFloors({
   // carried in, the Ash Market and an arsenal bench. Its gate leads down.
   function enterPrep() {
     if (state.mode !== 'playing' || state.prep) return;
-    const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: p.weapon, gear: p.gear, manual: p.manual }));
+    const loot = pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear')
+      .map((p) => ({ weapon: p.weapon, gear: p.gear, manual: p.manual }));
+    if (!state.war && !state.practice) {
+      loot.push(...state.stash.map((weapon) => ({ weapon })));
+      state.stash = [];
+    }
     clearFloorEntities();
     if (!state.war && !state.practice) echoes.commit();
     state.prep = true;
@@ -240,17 +249,21 @@ export function createFloors({
     const room = layout.rooms[0];
     // Targets down the right side, near to far.
     for (const z of [room.cz + 3, room.cz - 2.5, room.cz - 8]) spawnDummy(room.cx + 6.5, z);
-    // Loot carried from the floor, laid out in rows on the left. When there are more
-    // than six rows, the rows squeeze together instead of putting two items on one spot.
+    // Guns go into the cage. Gear is laid out in rows on the left; with more than six
+    // rows, the rows squeeze together instead of putting two items on one spot.
+    spawnCage(room.cx - 4, room.cz + 1);
+    const gear = loot.filter((item) => item.gear);
     const cols = 3;
-    const rows = Math.max(1, Math.ceil(loot.length / cols));
+    const rows = Math.max(1, Math.ceil(gear.length / cols));
     const stepZ = Math.min(2.4, 11.5 / Math.max(1, rows - 1));
-    loot.forEach((item, i) => {
+    gear.forEach((item, i) => {
       const x = room.minX + 2.2 + (i % cols) * 2.4;
       const z = room.cz - 7 + Math.floor(i / cols) * stepZ;
-      if (item.weapon) spawnWeaponPickup(item.weapon, x, z, { arc: false, silent: true, manual: item.manual });
-      else spawnGearPickup(item.gear, x, z, { arc: false, silent: true, manual: item.manual });
+      spawnGearPickup(item.gear, x, z, { arc: false, silent: true, manual: item.manual });
     });
+    for (const item of loot) {
+      if (item.weapon) spawnWeaponPickup(item.weapon, room.cx - 4, room.cz + 1, { arc: false, silent: true, manual: item.manual });
+    }
     spawnMarketStall(layout, [room.minX + 3.2, room.maxZ - 4]);
     spawnBench(room.maxX - 3.2, room.maxZ - 4);
     if (state.war) war.setTable(room.cx, room.cz - 0.5);
@@ -266,7 +279,7 @@ export function createFloors({
     els.waveChip.classList.toggle('hidden', !!state.war);
     if (state.war) {
       showBanner('THE WAR CAMP', 'MARSHAL VEY IS WAITING', 'Try your guns, then take a mission from the war table.', 3000, false);
-    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Try your guns, then take the gate down.', 3000, false);
+    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Visit the Gun Cage, then take the gate down.', 3000, false);
   }
 
   // A practice target: takes hits and shows damage, never fights back or dies.

@@ -297,6 +297,7 @@ const state = {
   upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
   bounty: null, // the current floor's optional bounty and its progress
   selectedSlot: 0,
+  stash: [], // guns left in the cage, kept for the next safe room
   boss: null,
   nearestPickup: null,
   rayTargets: [],
@@ -891,7 +892,7 @@ function ownedCount() {
 // player put down themselves stays put until they press E.
 function canAutoTake(p) {
   if (p.manual || !p.settled || p.age < 0.5) return false;
-  return p.kind === 'weapon' ? player.weapons.some((w) => !w) : !player.gear[p.gear.slot];
+  return p.kind === 'weapon' || !player.gear[p.gear.slot];
 }
 
 // Re-add all worn gear into player.gearMods and resize health and shield.
@@ -1751,6 +1752,7 @@ function resetRun() {
   state.discovered = new Set();
   state.kills = 0;
   state.credits = 0;
+  state.stash = [];
   state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
   state.runRecorded = false;
   state.boughtTime = 0;
@@ -1911,6 +1913,7 @@ function quitToTitle() {
   els.menu.classList.remove('hidden');
   state.manualOpen = false;
   state.wave = 0;
+  state.stash = [];
   state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
   state.kills = 0;
   state.credits = 0;
@@ -1973,7 +1976,7 @@ function updateHudDynamic(dt) {
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
   else if (state.war) objective = war.objective();
-  else if (state.prep) objective = `PREP ROOM · ${state.touch ? 'BAG' : actionKeyLabel(settings, 'arsenal')}: GUN CAGE · GOLD GATE WHEN READY`;
+  else if (state.prep) objective = 'PREP ROOM · VISIT THE GUN CAGE · GOLD GATE WHEN READY';
   else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
@@ -2080,7 +2083,9 @@ function adaptResolution(raw) {
   if (slowFrames.add(block, avg, state.mode === 'playing')) offerLowQuality();
   const cap = maxPixelRatio();
   let next = Math.min(pixelRatio, cap);
-  if (avg > 0.034 && pixelRatio > 0.62) next = Math.max(0.62, pixelRatio - 0.18);
+  // Never below one pixel per point: softer than that and the guns look blocky.
+  const floor = Math.min(1, cap);
+  if (avg > 0.034 && pixelRatio > floor) next = Math.max(floor, pixelRatio - 0.18);
   else if (avg < 0.02 && pixelRatio < cap) next = Math.min(cap, pixelRatio + 0.1);
   if (next !== pixelRatio) {
     pixelRatio = next;
@@ -2236,6 +2241,8 @@ function registerEvents() {
   if (els.invCage) els.invCage.addEventListener('click', (e) => {
     const take = e.target.closest('button[data-take]');
     if (take) takeFromCage(Number(take.dataset.take));
+    const scrap = e.target.closest('button[data-scrap]');
+    if (scrap) scrapFromCage(scrap.dataset.scrap === 'all' ? 'all' : Number(scrap.dataset.scrap));
   });
   if (els.invGear) els.invGear.addEventListener('click', (e) => {
     const lock = e.target.closest('button[data-lock]');
@@ -2436,9 +2443,9 @@ function enterFromTitle() {
 
 // The input module is created last; these two reach it through small wrappers.
 const {
-  spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
+  spawnCage, spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')),
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')), openCage: () => openInventory(),
   onBountyEvent: (...args) => bountyEvent(...args),
 });
 
@@ -2527,11 +2534,11 @@ const {
   tutorial, camera, tmpV1, vm, player, aimStats, state, shotRay, spawnTracer, applyDamage, handleOnHit, sparks,
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
   activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt,
-  lendAmmo: (...args) => lendAmmo(...args), spawnWeaponPickup: (...args) => spawnWeaponPickup(...args),
+  lendAmmo: (...args) => lendAmmo(...args), updateCreditsHud: (...args) => updateCreditsHud(...args),
 });
 
 const {
-  openInventory, closeInventory, renderInventory, takeFromCage, dropHeld, handleInventoryAction, cancelSalvage, salvageBagGear,
+  openInventory, closeInventory, renderInventory, takeFromCage, scrapFromCage, dropHeld, handleInventoryAction, cancelSalvage, salvageBagGear,
   salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
 } = createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
@@ -2548,7 +2555,7 @@ const {
 } = createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
-  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner,
+  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
   championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
