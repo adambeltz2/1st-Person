@@ -70,7 +70,7 @@ export function lootPages(met) {
       const base = TYPES[k.type].base;
       const name = TYPES[k.type].name;
       const dmg = base.pellets > 1 ? `${base.damage}×${base.pellets}` : `${base.damage}`;
-      return { ...k, name, note: LOOT_NOTES[k.type], stats: `Damage ${dmg} · ${base.fireRate} shots a second · Magazine ${base.mag} at level 1`, hint: `Pick up a ${name.toLowerCase()} to unlock this page.`, unlocked: met.has(k.key) };
+      return { ...k, name, note: LOOT_NOTES[k.type], stats: `Damage ${dmg} · ${base.fireRate} shots a second · Magazine ${base.mag} at level 1`, hint: `Pick up ${/^(SMG|[AEIOU])/.test(name) ? 'an' : 'a'} ${name === 'SMG' ? name : name.toLowerCase()} to unlock this page.`, unlocked: met.has(k.key) };
     }
     const [label, value, suffix, sign] = GEAR_START[k.slot];
     const name = GEAR_SLOTS[k.slot].name;
