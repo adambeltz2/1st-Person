@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-31
+
 ### Changed
 
 - Armor and gear have detailed 3D models: a cuirass with shoulder plates, strapped boots, a filter mask and a chained medal. The same model shows on the ground and on loot cards.
