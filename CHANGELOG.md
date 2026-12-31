@@ -10,10 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - The Field Codex now has a page for each gun type and gear slot. A page unlocks the first time you pick one up. Every gun and gear page, including legendaries, now shows a picture (#107).
 
+## [1.57.0] - 2026-12-31
+
 ### Changed
 
 - Enemies flinch where you hit them, fall the way the shot was going, lie for a moment and sink into the ground. Shots leave holes in walls and blood on the floor. Reduce flash also softens the white hit flash.
-
 
 ## [1.56.0] - 2026-12-31
 
