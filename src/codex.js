@@ -3,7 +3,8 @@
 // saves the game already keeps: the champion profile and the war camp win tally.
 // The enemy and legendary pages below them live in bestiary.js.
 import {
-  BESTIARY_KEY, FOUND_KEY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages,
+  BESTIARY_KEY, FOUND_KEY, LOOT_KEY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages,
+  metLoot, lootPages, lootPageHTML,
 } from './bestiary.js';
 
 export const CODEX_PAGES = [
@@ -64,9 +65,23 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
   let found = null; // legendaries found on this device
   const collected = () => (found ||= foundNames(readStorage(FOUND_KEY)));
 
-  function find(name) {
-    if (collected().has(name) || !foundNames([name]).size) return;
-    found.add(name);
+  let lootMet = null; // gun types and gear slots picked up on this device
+  const lootSeen = () => (lootMet ||= metLoot(readStorage(LOOT_KEY)));
+
+  // Record a picked-up gun or gear piece: its type or slot page, and its own page if legendary.
+  function find(item) {
+    if (!item) return;
+    if (typeof item === 'object') {
+      const key = item.kind === 'gear' ? `gear:${item.slot}` : `gun:${item.type}`;
+      if (!lootSeen().has(key) && metLoot([key]).size) {
+        lootSeen().add(key);
+        writeStorage(LOOT_KEY, [...lootSeen()]);
+      }
+      if (item.rarity !== 'legendary') return;
+      item = item.name;
+    }
+    if (collected().has(item) || !foundNames([item]).size) return;
+    found.add(item);
     writeStorage(FOUND_KEY, [...found]);
   }
 
@@ -89,6 +104,9 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
       // Met enemies show their model picture; it is drawn in idle time after the page opens.
       if (enemyArt) for (const p of foes) if (p.unlocked) enemyArt.paint(els.bestiaryPages.querySelector(`.codex-art[data-art="${p.kind}"]`), p.kind);
     }
+    const kit = lootPages(lootSeen());
+    if (els.lootCount) els.lootCount.textContent = `${kit.filter((p) => p.unlocked).length} / ${kit.length} MET`;
+    if (els.lootPages) els.lootPages.innerHTML = kit.map(lootPageHTML).join('');
     const loot = legendaryPages(collected());
     if (els.legendaryCount) els.legendaryCount.textContent = `${loot.filter((p) => p.unlocked).length} / ${loot.length} FOUND`;
     if (els.legendaryPages) els.legendaryPages.innerHTML = loot.map(legendaryHTML).join('');

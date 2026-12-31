@@ -11,7 +11,7 @@ import { AudioEngine } from '../src/audio.js';
 import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bindingHint, isActionDown, isBindableCode, keyLabel, normalizeBindings, setBinding } from '../src/keys.js';
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { CODEX_PAGES, codexPages } from '../src/codex.js';
-import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages } from '../src/bestiary.js';
+import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages, metLoot, lootPages as kitPages, lootPageHTML } from '../src/bestiary.js';
 import { parseSeed, dailySeed, weeklySeed, weekKey, floorSeed, betterDaily, betterWeekly, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
@@ -500,6 +500,15 @@ check('met enemy pages hold a picture frame and unmet pages stay text only', bes
 
 const lootPages = legendaryPages(foundNames(['Leech', 'Windstep', 'nonsense']));
 check('every legendary has a codex page that hides its name until found', lootPages.length === 17 && lootPages.filter((p) => p.unlocked).map((p) => p.name).join() === 'Leech,Windstep' && lootPages.every((p) => p.desc && p.quote && p.kind && legendaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked));
+const legGunPage = lootPages.find((p) => p.name === 'Leech'), legGearPage = lootPages.find((p) => p.name === 'Windstep'), legLockedPage = lootPages.find((p) => p.name === 'Bonefather');
+check('found legendary gun and gear pages show a picture and locked pages stay text only', legendaryHTML(legGunPage).includes('codex-gun-art') && legendaryHTML(legGearPage).includes('codex-gear-art') && !legendaryHTML(legLockedPage).includes('codex-art'));
+
+// Gun and gear pages: one per gun type and gear slot, unlocked by picking one up.
+const kitLocked = kitPages(metLoot([]));
+const kitSome = kitPages(metLoot(['gun:pistol', 'gear:mask', 'nonsense']));
+check('every gun type and gear slot has a codex page', kitLocked.length === 9 && kitLocked.every((p) => !p.unlocked && p.name && p.note && p.stats && p.hint) && kitLocked.map((p) => p.key).join() === 'gun:pistol,gun:smg,gun:shotgun,gun:rifle,gun:sniper,gear:plating,gear:boots,gear:mask,gear:sigil');
+check('picking up a gun or gear unlocks only its own page', kitSome.filter((p) => p.unlocked).map((p) => p.key).join() === 'gun:pistol,gear:mask' && metLoot('broken').size === 0);
+check('met gun and gear pages show a picture and locked pages stay text only', kitSome.filter((p) => p.unlocked).every((p) => lootPageHTML(p).includes('class="codex-art codex-') && lootPageHTML(p).includes('<svg')) && kitSome.filter((p) => !p.unlocked).every((p) => !lootPageHTML(p).includes('codex-art')));
 
 // --- Field codex: Warlands story pages unlock as their people are met ---------
 const codexLocked = codexPages({});
