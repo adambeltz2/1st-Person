@@ -6,12 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Armor and gear have detailed 3D models: a cuirass with shoulder plates, strapped boots, a filter mask and a chained medal. The same model shows on the ground and on loot cards.
+
 ### Added
 
 - The Field Codex now has a page for each gun type and gear slot. A page unlocks the first time you pick one up. Every gun and gear page, including legendaries, now shows a picture (#107).
 
 ### Fixed
 
+- The Field Arsenal has a large Close button that stays on screen, stat changes are spaced apart, and the Gun Cage's back board is no longer glaring white.
 - Locked Field Codex pages say "an SMG" and "an assault rifle", not "a".
 
 ## [1.57.0] - 2026-12-31

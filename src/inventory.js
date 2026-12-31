@@ -73,7 +73,7 @@ export function createInventory({
     const selected = state.selectedSlot;
     els.invKicker.textContent = 'FIELD ARSENAL';
     els.invTitle.textContent = 'YOUR LOADOUT';
-    els.invSub.textContent = `Click a gun, then equip or drop it. On the ground, ${actionKeyLabel(settings, 'interact')} swaps a gun with the one in your hands. Gear is below.${state.prep ? ' Spare guns and bag gear can be upgraded for credits here.' : ''}`;
+    els.invSub.textContent = state.touch ? 'Tap a gun, then equip or drop it. Gear is below.' : `Click a gun, then equip or drop it. On the ground, ${actionKeyLabel(settings, 'interact')} swaps a gun with the one in your hands. Gear is below.${state.prep ? ' Spare guns and bag gear can be upgraded for credits here.' : ''}`;
     els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
     if (els.invGear) {
       els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true, lockKey: `worn:${slot}` }) : emptyGearCardHTML(slot))).join('');
@@ -122,7 +122,7 @@ export function createInventory({
         ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
         : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
     const upgradeBtn = state.prep && selW && !isActive ? upgradeButtonHTML(selW, 'id="inv-upgrade"', 'btn btn-ghost') : '';
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">${state.touch ? 'CLOSE' : 'CLOSE [ESC]'}</button>`;
   }
 
   // In the safe room the arsenal also lists every gun lying there: the gun cage.

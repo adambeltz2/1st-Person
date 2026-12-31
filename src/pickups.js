@@ -1,6 +1,7 @@
 // Loot on the floor, walking over it, and the Ash Market stall.
 import * as THREE from 'three';
 import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf } from './loot.js';
+import { buildGearModel } from './gearmodels.js';
 import { colorblindOn, RARITY_SHAPES } from './palette.js';
 import { GUN_SLOTS, slotFor } from './slots.js';
 import { buildWeaponModel } from './viewmodel.js';
@@ -149,27 +150,10 @@ export function createPickups({
     const group = new THREE.Group();
     const holder = new THREE.Group();
     group.add(holder);
-    const bodyMat = lootMaterial(0x3a333d);
-    const trimMat = lootMaterial(0x6b5c70);
-    const gemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rc.color), fog: false });
-    if (g.slot === 'plating') {
-      holder.add(boxMesh(0.62, 0.72, 0.26, bodyMat, { ink: 1.07, castShadow: true }));
-      holder.add(boxMesh(0.72, 0.16, 0.32, trimMat, { pos: [0, 0.36, 0], ink: 1.07 }));
-      holder.add(boxMesh(0.2, 0.2, 0.3, gemMat, { pos: [0, 0.02, 0.02], ink: false }));
-    } else if (g.slot === 'boots') {
-      holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [-0.22, 0.02, 0], ink: 1.07, castShadow: true }));
-      holder.add(boxMesh(0.28, 0.5, 0.3, bodyMat, { pos: [0.22, 0.02, 0], ink: 1.07, castShadow: true }));
-      holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [-0.22, -0.26, 0.08], ink: 1.07 }));
-      holder.add(boxMesh(0.44, 0.14, 0.52, trimMat, { pos: [0.22, -0.26, 0.08], ink: 1.07 }));
-      holder.add(boxMesh(0.16, 0.12, 0.32, gemMat, { pos: [0, 0.12, 0], ink: false }));
-    } else if (g.slot === 'mask') {
-      holder.add(boxMesh(0.56, 0.62, 0.34, bodyMat, { ink: 1.07, castShadow: true }));
-      holder.add(boxMesh(0.46, 0.12, 0.38, gemMat, { pos: [0, 0.12, 0.02], ink: false }));
-      holder.add(boxMesh(0.62, 0.12, 0.4, trimMat, { pos: [0, 0.32, 0], ink: 1.07 }));
-    } else {
-      holder.add(boxMesh(0.46, 0.46, 0.12, bodyMat, { rot: [0, 0.6, Math.PI / 4], ink: 1.07, castShadow: true }));
-      holder.add(boxMesh(0.22, 0.22, 0.18, gemMat, { rot: [0, 0.6, Math.PI / 4], ink: false }));
-    }
+    const model = buildGearModel(g);
+    model.traverse((o) => { if (o.isMesh && !o.userData.outline) o.castShadow = true; });
+    mergeStatic(model, new Set([model]), { tint: true }); // many small parts, few draw calls
+    holder.add(model);
 
     const beamH = BEAM_HEIGHTS[g.rarity] || 4.5;
     const beamMat = new THREE.MeshBasicMaterial({
@@ -295,7 +279,7 @@ export function createPickups({
   function spawnCage(x, z) {
     const group = new THREE.Group();
     const iron = toonMaterial(0x4b454e), wood = toonMaterial(0x6b422c), gold = toonMaterial(0xd9a43c);
-    const board = new THREE.MeshBasicMaterial({ color: 0xa8835a });
+    const board = new THREE.MeshBasicMaterial({ color: 0x5c4432 });
     group.add(boxMesh(3.2, 2.3, 0.08, board, { pos: [0, 1.25, -0.3], ink: 1.02 }));
     for (const side of [-1.65, 1.65]) group.add(boxMesh(0.12, 2.7, 0.12, iron, { pos: [side, 1.35, 0.1], ink: 1.1 }));
     for (const y of [0.1, 2.5]) group.add(boxMesh(3.42, 0.12, 0.7, iron, { pos: [0, y, -0.08], ink: 1.04 }));
@@ -485,7 +469,7 @@ export function createPickups({
     }
     if (nearest.kind === 'cage') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
-      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${cagedGuns().length} SPARE GUNS · KEPT BETWEEN LEVELS</span></div><div class="ip-name">Gun Cage</div></div><span class="ip-hint">OPEN</span>`;
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${cagedGuns().length} SPARE GUN${cagedGuns().length === 1 ? '' : 'S'} · KEPT BETWEEN LEVELS</span></div><div class="ip-name">Gun Cage</div></div><span class="ip-hint">OPEN</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }

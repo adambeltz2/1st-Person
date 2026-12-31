@@ -26,6 +26,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/codex.js` | The Field Codex: Warlands story pages for Marshal Vey and the warlords, unlocked as they are met, and the codex screen. |
 | `src/war.js` | The war camp and missions: the war table, launching, winning and failing a mission, and the war party's own save. |
 | `src/warmap.js` | Paints the war map on a canvas. |
+| `src/gearmodels.js` | The 3D models for the four gear slots, used on the floor and for loot pictures. |
 | `src/impacts.js` | Flinch, death fall and the marks shots leave. Looks only; the poses are checked by `npm run check`. |
 | `src/slots.js` | One gun slot per kind, which gun is better, and sorting guns into slots. No DOM, checked by `npm run check`. |
 | `src/touch.js` | On-screen controls for touch-only devices; feeds the same input state as the keyboard. |
