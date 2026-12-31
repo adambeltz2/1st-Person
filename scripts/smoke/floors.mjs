@@ -177,13 +177,15 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
     const end = Date.now() + 8000;
     const tick = () => {
       const img = document.querySelector('[data-enemy="husk"] .codex-art img');
-      if (img && img.src.startsWith('data:image/png') && img.naturalWidth > 0) done({ ok: true, locked: !!document.querySelector('[data-enemy="stalker"] .codex-art') });
-      else if (Date.now() > end) done({ ok: false, timedOut: true });
+      const lockedPages = document.querySelectorAll('#bestiary-pages .codex-page.locked').length;
+      const lockedArt = document.querySelectorAll('#bestiary-pages .codex-page.locked .codex-art').length;
+      if (img && img.src.startsWith('data:image/png') && img.naturalWidth > 0) done({ ok: true, lockedPages, lockedArt });
+      else if (Date.now() > end) done({ ok: false, timedOut: true, lockedPages, lockedArt });
       else setTimeout(tick, 100);
     };
     tick();
   }));
-  check('a met enemy shows its model picture in the codex and an unmet one does not', art.ok && !art.locked, JSON.stringify(art));
+  check('a met enemy shows its model picture in the codex and unmet pages have no picture frame', art.ok && art.lockedPages > 0 && art.lockedArt === 0, JSON.stringify(art));
 
   // Picking up a legendary unlocks its page.
   const legendary = await page(() => {
