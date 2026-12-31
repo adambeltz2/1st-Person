@@ -173,6 +173,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/ui.js` | Card markup for guns and gear in the Field Arsenal and menus. |
 | `src/enemies.js` | Enemy models, animation and stats. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
+| `src/trophies.js` | Trophies: unlock rules, this-browser save, list markup and the unlock banner. |
 | `src/transfer.js` | Save transfer: the export and import text code for records and settings. |
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/quality.js` | The Low / High / Max graphics levels. |

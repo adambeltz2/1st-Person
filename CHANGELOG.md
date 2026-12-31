@@ -4,6 +4,12 @@ All notable changes to DUST & BONE are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project uses [semantic versioning](https://semver.org/): `vX.Y.Z` tags on GitHub match the `version` in `package.json`.
 
+## [Unreleased]
+
+### Added
+
+- Trophies: 20 awards with a TROPHIES screen on the title screen and a small banner when one unlocks. They stay in this browser only (#369).
+
 ## [1.59.0] - 2026-12-31
 
 ### Changed

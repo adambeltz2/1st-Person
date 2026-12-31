@@ -9,7 +9,7 @@ import { sigilPowerText } from './relic.js';
 export function createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
-  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls, saveRun = null, pickups = [],
+  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls, saveRun = null, pickups = [], onScrap = null,
 }) {
   // ---------------------------------------------------------------------------
   // Field arsenal and backpack swaps
@@ -171,15 +171,17 @@ export function createInventory({
   function scrapFromCage(which) {
     if (state.mode !== 'inventory') return;
     const guns = which === 'all' ? cageGuns().filter((p) => !p.weapon.locked && p.weapon.rarity !== 'legendary') : [cageGuns()[which]];
-    let earned = 0;
+    let earned = 0, scrapped = 0;
     for (const p of guns) {
       if (!p || p.weapon.locked) continue;
       earned += salvageRefund(p.weapon);
+      scrapped++;
       removePickupAt(p);
     }
     if (!earned) return;
     state.credits += earned;
     updateCreditsHud();
+    if (onScrap) onScrap(scrapped);
     if (saveRun) saveRun();
     renderInventory();
     ensurePadFocus();
@@ -287,6 +289,7 @@ export function createInventory({
     const refund = salvageRefund(item);
     state.credits += refund;
     updateCreditsHud();
+    if (onScrap) onScrap(1);
     state.promptKey = '';
     audio.coin();
     showToast(`Salvaged ${item.name} for $${refund}.`, 1900);
@@ -405,6 +408,7 @@ export function createInventory({
     state.credits += total;
     updateCreditsHud();
     updateHudWeapons();
+    if (onScrap) onScrap(done.length);
     state.promptKey = '';
     if (saveRun) saveRun();
     audio.coin();

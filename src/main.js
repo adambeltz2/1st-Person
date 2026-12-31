@@ -19,6 +19,7 @@ import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory } from './history.js';
 import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
+import { createTrophies } from './trophies.js';
 import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
@@ -124,6 +125,7 @@ const els = {
   btnTransferImport: $('btn-transfer-import'), btnTransferClose: $('btn-transfer-close'),
   btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
   whatsNew: $('whats-new'), whatsNewVersion: $('whats-new-version'), whatsNewList: $('whats-new-list'), btnWhatsNewClose: $('btn-whats-new-close'),
+  btnTrophies: $('btn-trophies'), btnTrophiesClose: $('btn-trophies-close'), trophies: $('trophies'), trophiesScroll: document.querySelector('#trophies .codex-wrap'), trophyList: $('trophy-list'), trophyCount: $('trophy-count'), trophyBanner: $('trophy-banner'),
 };
 
 // ---------------------------------------------------------------------------
@@ -293,7 +295,7 @@ const state = {
   victoryShown: false,
   kills: 0,
   credits: 0,
-  run: { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } },
+  run: { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 }, headshots: 0, meleeKills: 0, floorHurt: false },
   // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
   clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
@@ -311,7 +313,13 @@ const state = {
   historyOpen: false,
   transferOpen: false,
   whatsNewOpen: false,
+  trophiesOpen: false,
 };
+
+const trophies = createTrophies({
+  els, state, readStorage, writeStorage, audio,
+  ensurePadFocus: (...args) => ensurePadFocus(...args),
+});
 
 // Gear bonuses add up here. The base human never changes: 100 health, no shield, fixed legs.
 function emptyGearMods() {
@@ -705,6 +713,7 @@ function damagePlayer(amount, srcX, srcZ) {
   }
   player.lastHurt = state.time;
   player.shieldRecharging = false;
+  if (state.mode === 'playing' && state.waveInProgress) state.run.floorHurt = true;
   bountyEvent({ type: 'damage' });
   vibratePad(input.pad, settings, 'hurt');
   updateVitalsHud();
@@ -796,6 +805,9 @@ function killEnemy(enemy, opts = {}) {
   state.run.kills++;
   state.kills = state.run.kills;
   updateKillsHud();
+  if (opts.isHead) state.run.headshots = (state.run.headshots || 0) + 1;
+  if (opts.melee) state.run.meleeKills = (state.run.meleeKills || 0) + 1;
+  trophies.event({ type: 'kill', kind: enemy.kind, headshots: state.run.headshots || 0, meleeKills: state.run.meleeKills || 0 });
   bountyEvent({ type: 'kill', melee: !!opts.melee });
   // Gear effects on kill: Windstep stacks speed, Hare's Heart feeds the clock.
   if (player.gearMods.effects.windstep) { player.windstep.stacks = Math.min(3, player.windstep.stacks + 1); player.windstep.timer = 4; }
@@ -941,6 +953,7 @@ function refreshGearMods() {
   player.maxShield = Math.max(0, Math.round(m.shield || 0));
   if (player.hp > player.maxHp) player.hp = player.maxHp;
   if (player.shield > player.maxShield) player.shield = player.maxShield;
+  trophies.event({ type: 'loadout', worn: player.gear, weapons: player.weapons });
   return m;
 }
 
@@ -962,6 +975,7 @@ function countLegendary(item) {
   if (state.run.legendarySeen.has(item)) return;
   state.run.legendarySeen.add(item);
   state.run.legendaryFound++;
+  trophies.event({ type: 'legendary' });
 }
 
 function onGearPicked(g) {
@@ -1617,7 +1631,7 @@ function resumeGame() {
 // Field manual
 // ---------------------------------------------------------------------------
 function openManual() {
-  if (state.mode !== 'menu' || state.manualOpen) return;
+  if (state.mode !== 'menu' || state.manualOpen || state.trophiesOpen) return;
   state.manualOpen = true;
   els.menu.classList.add('hidden');
   els.manual.classList.remove('hidden');
@@ -1637,7 +1651,7 @@ function closeManual() {
 // The Field Codex opens from the title screen and the pause screen.
 function openCodex() {
   if (state.codexOpen) return;
-  if (state.mode === 'menu' && !state.manualOpen) codex.open('menu');
+  if (state.mode === 'menu' && !state.manualOpen && !state.trophiesOpen) codex.open('menu');
   else if (state.mode === 'paused') codex.open('paused');
 }
 function closeCodex() { codex.close(); }
@@ -1651,7 +1665,7 @@ function setTransferStatus(text, error = false) {
 }
 
 function openTransfer(mode) {
-  if (state.mode !== 'menu' || state.transferOpen || state.historyOpen || state.codexOpen || state.manualOpen) return;
+  if (state.mode !== 'menu' || state.transferOpen || state.historyOpen || state.codexOpen || state.manualOpen || state.trophiesOpen) return;
   state.transferOpen = true;
   els.menu.classList.add('hidden');
   els.transfer.classList.remove('hidden');
@@ -1796,7 +1810,7 @@ function resetRun() {
   state.kills = 0;
   state.credits = 0;
   state.stash = [];
-  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 }, headshots: 0, meleeKills: 0, floorHurt: false };
   state.runRecorded = false;
   state.boughtTime = 0;
   state.stall = null;
@@ -1869,6 +1883,7 @@ function startGame(opts = {}) {
   codex.reset();
   history.reset();
   whatsNew.reset();
+  trophies.reset();
   resetTransfer();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
@@ -1944,6 +1959,7 @@ function quitToTitle() {
   codex.reset();
   history.reset();
   whatsNew.reset();
+  trophies.reset();
   resetTransfer();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
@@ -1957,7 +1973,7 @@ function quitToTitle() {
   state.manualOpen = false;
   state.wave = 0;
   state.stash = [];
-  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 } };
+  state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: 0, grades: { swift: 0, steady: 0, scraped: 0 }, headshots: 0, meleeKills: 0, floorHurt: false };
   state.kills = 0;
   state.credits = 0;
   input.fireHeld = false;
@@ -2225,6 +2241,8 @@ function registerEvents() {
   els.btnHistory.addEventListener('click', () => { history.open(); });
   els.btnHistoryClose.addEventListener('click', () => { history.close(); });
   if (els.btnWhatsNewClose) els.btnWhatsNewClose.addEventListener('click', () => { whatsNew.close(); });
+  if (els.btnTrophies) els.btnTrophies.addEventListener('click', () => { trophies.open(); });
+  if (els.btnTrophiesClose) els.btnTrophiesClose.addEventListener('click', () => { trophies.close(); });
   els.btnHistoryClear.addEventListener('click', () => { history.clear(); });
   els.btnHistoryCopy.addEventListener('click', () => { history.copy(); });
   els.btnExportSave.addEventListener('click', () => { openTransfer('export'); });
@@ -2462,10 +2480,19 @@ const {
 });
 
 const {
-  addLootFeed, showToast, updateCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
+  addLootFeed, showToast, updateCreditsHud: drawCreditsHud, updateVitalsHud, spawnFloaterAtPlayer, updateHudWeapons: drawHudWeapons, showBanner, triggerHitmarker, spawnFloater, updateKillsHud, clearHudTimers, updateEnemyBars,
 } = createHud({
   els, tmpV2, camera, player, state, activeWeapon, enemies, tmpV1, settings,
 });
+// Trophies listen to the same HUD readouts, so every credit or gun change is seen once.
+function updateCreditsHud() {
+  drawCreditsHud();
+  trophies.event({ type: 'credits', amount: state.credits });
+}
+function updateHudWeapons() {
+  drawHudWeapons();
+  trophies.event({ type: 'loadout', worn: player.gear, weapons: player.weapons });
+}
 
 const resume = createResume({
   els, state, player, pickups, readStorage, writeStorage, removeStorage, claimItemId,
@@ -2502,18 +2529,18 @@ const { findBestWeapon,
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep: (...args) => enterPrep(...args), requestLock: (...args) => requestLock(...args),
-  leaveEcho: () => echoes.leave(), failMission: () => {
+  leaveEcho: () => echoes.leave(), onDeath: () => trophies.event({ type: 'death' }), failMission: () => {
     if (state.practice) { practice.lost('fell'); return true; }
     if (!state.war) return false;
     war.fail('fell');
     return true;
-  }, champion: { begin: (d) => champion.begin(d), next: () => champion.next(), telling: () => champion.telling() },
+  }, champion: { begin: (d) => { champion.begin(d); trophies.event({ type: 'champion' }); }, next: () => champion.next(), telling: () => champion.telling() },
 });
 
 const {
   MELEE_SWING, igniteBarrels, detonate, explodeBarrel, clearBombs, wallBetween, updateBarrels, updateBombs, meleeStrike, throwBomb, bombs,
 } = createCombat({
-  resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene,
+  resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene, onBarrelKills: (n) => trophies.event({ type: 'kill', barrelKills: n }),
 });
 
 const echoes = createEchoes({
@@ -2567,7 +2594,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 const tutorial = createTutorial({
@@ -2594,7 +2621,7 @@ const {
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
   removePickupAt, lendAmmo: (...args) => lendAmmo(...args), onWeaponPicked, updateCreditsHud, releaseControls,
-  saveRun: () => resume.save(),
+  saveRun: () => resume.save(), onScrap: (n) => trophies.event({ type: 'scrap', count: n }),
   pickups,
 });
 
@@ -2615,6 +2642,7 @@ const {
     start: startBounty, clear: clearBounty, event: (...args) => bountyEvent(...args), tick: bountyTick,
     finish: finishBounty,
   },
+  trophyFloor: (data) => trophies.event({ type: 'floor', ...data }), trophyDepth: (depth) => trophies.event({ type: 'depth', depth }),
 });
 
 // ---------------------------------------------------------------------------
@@ -2623,7 +2651,7 @@ if (import.meta.env.DEV) window.__game = {
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
-  startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
+  startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, trophies, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateWeapon, generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,

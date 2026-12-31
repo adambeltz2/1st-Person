@@ -18,7 +18,7 @@ export function createFloors({
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
-  exitLine, preloadEnemyModels = () => {}, bounty = null,
+  exitLine, preloadEnemyModels = () => {}, bounty = null, trophyFloor = () => {}, trophyDepth = () => {},
 }) {
   // ---------------------------------------------------------------------------
   // Floors: random dungeons, room ambushes and the rune gate
@@ -122,6 +122,8 @@ export function createFloors({
 
   // Build a fresh random floor, move the player to its entry pad and arm the ambushes.
   function beginFloor(n, seed, kind) {
+    if (state.run) state.run.floorHurt = false;
+    if (!state.war && !state.practice) trophyDepth(n);
     // Leaving the safe room: the guns in the cage stay in it.
     if (state.prep && !state.war && !state.practice) {
       state.stash = pickups.filter((p) => p.kind === 'weapon').map((p) => p.weapon).slice(-8);
@@ -541,6 +543,7 @@ export function createFloors({
       );
       return;
     }
+    trophyFloor({ depth: cleared, swiftFloors: state.run.grades?.swift || 0, clean: !state.run.floorHurt });
     record.bestWave = Math.max(record.bestWave, cleared);
     saveDailyResult();
     saveDailyStreak();

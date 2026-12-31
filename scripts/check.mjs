@@ -47,6 +47,7 @@ import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
+import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
 let failures = 0;
@@ -931,6 +932,49 @@ const sampleNews = `# Changelog\n\n## [Unreleased]\n\n- Not released yet (#1).\n
 const parsedNews = releaseNotes('9.9.9', sampleNews);
 check('the title-screen note takes plain lines from the current changelog version', parsedNews.length === 4 && parsedNews[0] === 'A bold line with code.' && parsedNews[1] === 'A second line.' && parsedNews[2] === 'Three.' && !parsedNews.join(' ').includes('#2') && releaseNotes('1.0.0', sampleNews).length === 0);
 check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
+// --- Trophies: 20 awards, rules kept in this browser only ---------------------
+check('there are 20 trophies with unique ids and names', TROPHIES.length === 20 && new Set(TROPHY_IDS).size === 20 && TROPHIES.every((t) => t.id && t.name && t.desc) && TROPHY_KEY === 'dust-and-bone-trophies-v1', TROPHIES.map((t) => t.id).join());
+check('the trophy names match issue 369', TROPHIES.map((t) => t.name).join() === 'First Blood,Through the Gate,Silence the Bell,End of Sermon,Wreck the Rig,Deep Delver,The Long Dark,Quick on Your Feet,Not a Scratch,Dead Eye,Powder Keg,Up Close,Orange Glow,Matched Set,Fully Armed,Scrap Lord,Heavy Purse,Champion,Face Yourself,Back Again');
+const t0 = normalizeTrophies(null);
+check('junk trophy saves become a clean empty save', t0.unlocked && Object.keys(t0.unlocked).length === 0 && t0.counters.scrapped === 0 && t0.counters.deaths === 0 && trophyCount(t0) === 0 && trophyCountText(t0) === '0 / 20 EARNED');
+check('junk trophy saves keep only known ids and clean counters', JSON.stringify(normalizeTrophies({ unlocked: { 'first-blood': true, bogus: true, champion: 0 }, counters: { scrapped: -4, deaths: 'x' } })) === JSON.stringify({ unlocked: { 'first-blood': true }, counters: { scrapped: 0, deaths: 0 } }));
+const k1 = applyTrophyEvent(t0, { type: 'kill', kind: 'stalker' });
+const k1again = applyTrophyEvent(k1.save, { type: 'kill', kind: 'stalker' });
+check('the first kill unlocks First Blood once', k1.unlocked.join() === 'first-blood' && isUnlocked(k1.save, 'first-blood') && k1again.unlocked.length === 0 && trophyCount(k1.save) === 1, JSON.stringify(k1.unlocked));
+const bossT = applyTrophyEvent(t0, { type: 'kill', kind: 'tyrant' });
+const pulpitT = applyTrophyEvent(bossT.save, { type: 'kill', kind: 'pulpit' });
+const rigT = applyTrophyEvent(pulpitT.save, { type: 'kill', kind: 'ironmother' });
+const echoT = applyTrophyEvent(rigT.save, { type: 'kill', kind: 'shade' });
+check('the three champions and your echo unlock their trophies', bossT.unlocked.includes('silence-the-bell') && pulpitT.unlocked.join() === 'end-of-sermon' && rigT.unlocked.join() === 'wreck-the-rig' && echoT.unlocked.join() === 'face-yourself', JSON.stringify([bossT.unlocked, pulpitT.unlocked, rigT.unlocked, echoT.unlocked]));
+check('reaching depth 10 and 20 unlocks Deep Delver and The Long Dark', applyTrophyEvent(t0, { type: 'depth', depth: 9 }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'depth', depth: 10 }).unlocked.join() === 'deep-delver' && applyTrophyEvent(t0, { type: 'depth', depth: 19 }).unlocked.join() === 'deep-delver' && applyTrophyEvent(t0, { type: 'depth', depth: 20 }).unlocked.join() === 'deep-delver,the-long-dark' && TROPHY_GOALS.deep === 10 && TROPHY_GOALS.deepest === 20);
+check('clearing depth 1 unlocks Through the Gate, and a clean clear unlocks Not a Scratch', applyTrophyEvent(t0, { type: 'floor', depth: 2, clean: false, swiftFloors: 1 }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'floor', depth: 1, clean: false, swiftFloors: 1 }).unlocked.join() === 'through-the-gate' && applyTrophyEvent(t0, { type: 'floor', depth: 3, clean: true, swiftFloors: 1 }).unlocked.join() === 'not-a-scratch');
+check('five Swift floors in one run unlock Quick on Your Feet', applyTrophyEvent(t0, { type: 'floor', depth: 4, clean: false, swiftFloors: 4 }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'floor', depth: 5, clean: false, swiftFloors: 5 }).unlocked.join() === 'quick-on-your-feet' && TROPHY_GOALS.swiftFloors === 5);
+check('headshot, melee and barrel counts unlock at their limits', applyTrophyEvent(t0, { type: 'kill', headshots: 24, meleeKills: 9, barrelKills: 2 }).unlocked.join() === 'first-blood' && applyTrophyEvent(t0, { type: 'kill', headshots: 25 }).unlocked.includes('dead-eye') && applyTrophyEvent(t0, { type: 'kill', meleeKills: 10 }).unlocked.includes('up-close') && applyTrophyEvent(t0, { type: 'kill', barrelKills: 3 }).unlocked.includes('powder-keg') && TROPHY_GOALS.headshotKills === 25 && TROPHY_GOALS.meleeKills === 10 && TROPHY_GOALS.barrelKills === 3);
+const setGear = generateGear({ slot: 'plating', level: 3 });
+setGear.set = 'gale';
+const setGear2 = generateGear({ slot: 'boots', level: 3 });
+setGear2.set = 'gale';
+check('a complete gear set unlocks Matched Set', !hasGearSet({ plating: setGear }) && hasGearSet({ plating: setGear, boots: setGear2 }) && applyTrophyEvent(t0, { type: 'loadout', worn: { plating: setGear }, weapons: [] }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'loadout', worn: {}, weapons: [] }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'loadout', worn: { plating: setGear, boots: setGear2 }, weapons: [] }).unlocked.join() === 'matched-set');
+const rareGun = { rarity: 'rare' }, epicGun = { rarity: 'epic' }, legRareGun = { rarity: 'legendary' }, commonGun = { rarity: 'common' }, uncommonGun = { rarity: 'uncommon' };
+const loadoutArmed = applyTrophyEvent(t0, { type: 'loadout', worn: {}, weapons: [rareGun, epicGun, legRareGun, { rarity: 'epic' }] });
+check('a rare or better gun in all four slots unlocks Fully Armed', rareInAllSlots([rareGun, epicGun, legRareGun, rareGun]) && !rareInAllSlots([rareGun, epicGun, legRareGun, commonGun]) && !rareInAllSlots([rareGun, epicGun, legRareGun]) && !rareInAllSlots([rareGun, uncommonGun, legRareGun, rareGun]) && loadoutArmed.unlocked.join() === 'fully-armed');
+const legT = applyTrophyEvent(t0, { type: 'legendary' });
+check('picking up a legendary unlocks Orange Glow', legT.unlocked.join() === 'orange-glow' && applyTrophyEvent(legT.save, { type: 'legendary' }).unlocked.length === 0);
+let scrapT = normalizeTrophies(null);
+for (let i = 0; i < 49; i++) scrapT = applyTrophyEvent(scrapT, { type: 'scrap', count: 1 }).save;
+const scrapHalf = trophyProgress(scrapT, 'scrap-lord');
+const scrapLast = applyTrophyEvent(scrapT, { type: 'scrap', count: 1 });
+const scrapBulk = applyTrophyEvent(t0, { type: 'scrap', count: 50 });
+check('Scrap Lord counts 50 scraps across runs and shows progress', scrapT.counters.scrapped === 49 && scrapHalf.current === 49 && scrapHalf.goal === 50 && scrapLast.unlocked.join() === 'scrap-lord' && scrapBulk.unlocked.join() === 'scrap-lord' && TROPHY_GOALS.scraps === 50);
+check('Heavy Purse unlocks at 1,000 credits and not before', applyTrophyEvent(t0, { type: 'credits', amount: 999 }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'credits', amount: 1000 }).unlocked.join() === 'heavy-purse');
+let deathT = normalizeTrophies(null);
+for (let i = 0; i < 9; i++) deathT = applyTrophyEvent(deathT, { type: 'death' }).save;
+const deathLast = applyTrophyEvent(deathT, { type: 'death' });
+check('Back Again unlocks on the tenth death and counts progress', deathT.counters.deaths === 9 && trophyProgress(deathT, 'back-again').current === 9 && deathLast.unlocked.join() === 'back-again' && deathLast.save.counters.deaths === 10 && TROPHY_GOALS.deaths === 10);
+check('Champion unlocks by becoming champion', applyTrophyEvent(t0, { type: 'champion' }).unlocked.join() === 'champion');
+const allT = TROPHY_IDS.reduce((s, id) => ({ ...s, unlocked: { ...s.unlocked, [id]: true } }), normalizeTrophies(null));
+const allHTML = trophyListHTML(allT);
+check('the trophy screen shows every trophy, its state and escaped text', allHTML.includes('First Blood') && allHTML.includes('Back Again') && (allHTML.match(/class="codex-page trophy-card unlocked"/g) || []).length === 20 && trophyListHTML(null).includes('Locked') === false && (trophyListHTML(null).match(/trophy-card locked/g) || []).length === 20 && trophyListHTML(t0).includes('0 / 50') && trophyListHTML(t0).includes('0 / 10') && allHTML.includes('A rare or better gun in all four slots.'), allHTML.length + ' chars');
 // Exit line: once a floor is clear, the line runs from the player to the gate on the floor.
 let exitLineLayouts = 0;
 for (let depth = 1; depth <= 12; depth++) {
@@ -965,6 +1009,7 @@ check('every floor kind gets an exit line and it speeds you up', exitLineLayouts
 console.log('exit line: path follows open floor to the gate, clear of props, and the on-line reach checked');
 console.log('save transfer: code round trip, merge and reject paths checked');
 console.log('whats-new: note lines and once-per-version rules checked');
+console.log('trophies: 20 unlock rules, counters and list markup checked');
 console.log('sigil powers: power by sigil, cooldown helper and Field Manual control checked');
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {
