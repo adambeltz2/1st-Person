@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.53.0] - 2026-12-31
+
 ### Changed
 
 - Easier aiming on phones: the gun fires by itself when the crosshair is on an enemy (can be turned off on the pause screen), a light aim assist, dragging from any button aims, and fewer buttons on screen (#49).
