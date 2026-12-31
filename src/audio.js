@@ -425,6 +425,54 @@ export class AudioEngine {
     this.noise({ dur: 0.25, gain: 0.18, type: 'lowpass', freq: 700, endFreq: 160, q: 0.6 });
   }
 
+  // Sad trombone for a death: wah, wah, waaaah.
+  deathSting() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    let t = ctx.currentTime + 0.35;
+    for (const [freq, dur, last] of [[233.1, 0.45, false], [220, 0.45, false], [207.7, 1.7, true]]) {
+      const mute = ctx.createBiquadFilter(); // the "wah": the bell opens and closes
+      mute.type = 'lowpass';
+      mute.Q.value = 6;
+      mute.frequency.setValueAtTime(280, t);
+      mute.frequency.exponentialRampToValueAtTime(1500, t + 0.14);
+      mute.frequency.exponentialRampToValueAtTime(320, t + dur);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.3, t + 0.05);
+      gain.gain.setValueAtTime(0.3, t + dur * 0.7);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      mute.connect(gain);
+      gain.connect(this.sfx);
+      if (this.reverb) gain.connect(this.reverb);
+      for (const detune of [-6, 6]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.detune.value = detune;
+        osc.frequency.setValueAtTime(freq * 0.96, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.07);
+        if (last) {
+          // The long one wobbles and sags.
+          osc.frequency.setValueAtTime(freq, t + 0.45);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.9, t + dur);
+          const wobble = ctx.createOscillator();
+          const depth = ctx.createGain();
+          wobble.frequency.value = 5.5;
+          depth.gain.setValueAtTime(0, t + 0.3);
+          depth.gain.linearRampToValueAtTime(60, t + 0.7);
+          wobble.connect(depth);
+          depth.connect(osc.detune);
+          wobble.start(t);
+          wobble.stop(t + dur + 0.05);
+        }
+        osc.connect(mute);
+        osc.start(t);
+        osc.stop(t + dur + 0.05);
+      }
+      t += dur + 0.06;
+    }
+  }
+
   hurt() {
     this.tone({ freq: 165, endFreq: 62, type: 'sawtooth', dur: 0.22, gain: 0.28 });
     this.noise({ dur: 0.18, gain: 0.2, type: 'lowpass', freq: 480, q: 0.9 });

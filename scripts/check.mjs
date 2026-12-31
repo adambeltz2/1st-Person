@@ -41,6 +41,8 @@ import { shardAreas } from './smoke/shards.mjs';
 import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
 import { createEnemyModel } from '../src/enemies.js';
+import { dressEnemy } from '../src/variants.js';
+import { SONGS, riffFor } from '../src/music.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -870,6 +872,13 @@ for (const kind of Object.keys(ENEMY_INFO).filter((k) => k !== 'shade')) {
   });
   check(`${kind} is built from few meshes and its hit flash reaches them`, meshes <= 20 && flashing > 0, `${meshes} meshes, ${flashing} flashing`);
 }
+// Enemy looks vary and never touch what a shot can hit.
+const rolls = (list) => { let i = 0; return () => list[i++ % list.length]; };
+const plain = createEnemyModel('stalker'), worn = createEnemyModel('stalker');
+const look = dressEnemy(worn, rolls([0.2, 0.2, 0.3]));
+const other = dressEnemy(createEnemyModel('stalker'), rolls([0.9, 0.9, 0.9]));
+check('enemies get their own dye and trophies, hits are unchanged and bosses stay as they are', !!look && !!other && JSON.stringify(look) !== JSON.stringify(other) && worn.hitProxies.length === plain.hitProxies.length && dressEnemy(createEnemyModel('tyrant')) === null);
+check('fights, bosses and cleared floors each have more than one song', ['fight', 'boss', 'cleared'].every((m) => SONGS[m].length > 1 && SONGS[m].every((song) => song.length === 4 && song.every((bar) => bar.length === 16)) && riffFor(m, 0, 0) !== riffFor(m, 1, 0)));
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

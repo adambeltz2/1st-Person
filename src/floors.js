@@ -44,6 +44,7 @@ export function createFloors({
     c.sealed = true;
     c.left = 0;
     state.mode = 'sealed';
+    audio.deathSting();
     state.endedAt = performance.now();
     input.fireHeld = false;
     input.mouseFireHeld = false;

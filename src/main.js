@@ -36,6 +36,7 @@ import { createExitLine, EXIT_LINE_SPEED } from './exitline.js';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
+import { dressEnemy } from './variants.js';
 import { AudioEngine } from './audio.js';
 import { vibratePad, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
@@ -547,6 +548,7 @@ function spawnEnemy(kind, x, z) {
   codex.meet(kind);
   const sc = enemyScaling(Math.max(1, state.wave));
   const model = createEnemyModel(kind);
+  dressEnemy(model); // its own dye and trophies: looks only
   const group = model.group;
   const rule = RULES[state.layout?.rule]; // an endless floor's extra rule, if any
   const maxHp = Math.round(info.hp * sc.hp * (rule?.hp || 1));
@@ -2143,8 +2145,9 @@ function adaptResolution(raw) {
 // The soundtrack's mood: quiet between floors, harder while something is after you.
 let fightUntil = 0;
 function musicMood() {
-  const over = ['dead', 'victory', 'sealed'].includes(state.mode); // the run has stopped: results screens
-  if (over || state.mode === 'menu' || state.mode === 'manual' || state.prep) return 'calm';
+  if (state.mode === 'dead' || state.mode === 'sealed') return 'dead';
+  if (state.mode === 'menu' || state.mode === 'manual' || state.war) return 'calm';
+  if (state.mode === 'victory' || state.prep || (state.floorCleared && !enemies.some((e) => !e.dead && !e.dummy && !e.info.prop))) return 'cleared';
   if (enemies.some((e) => !e.dead && !e.dummy && !e.info.prop)) fightUntil = sceneTime + 3;
   if (clockRunningOut(state.clock, state.waveInProgress)) return 'last';
   if (state.boss) return 'boss';
