@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Touch controls for phones and tablets: a stick under the left thumb, drag to look, and buttons for fire, aim, jump, reload, use, gun swap and more (#49).
 
+### Changed
+
+- Easier aiming on phones: the gun fires by itself when the crosshair is on an enemy (can be turned off on the pause screen), a light aim assist, dragging from any button aims, and fewer buttons on screen (#49).
+
 ## [1.51.0] - 2026-12-31
 
 ### Added

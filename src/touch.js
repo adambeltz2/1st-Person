@@ -3,7 +3,10 @@
 
 const STICK_RADIUS = 56; // px of thumb travel for full speed
 const SPRINT_AT = 1.35; // drag this far past full to sprint
-const LOOK_SPEED = 0.0052; // radians per px of drag
+const LOOK_SPEED = 0.005; // radians per px of a slow drag
+const ASSIST_CONE = 0.14; // radians: how near the crosshair an enemy must be to be helped onto
+const ASSIST_RATE = 3; // how fast the aim closes that gap, per second
+const AUTO_KEY = 'dust-and-bone-auto-fire';
 
 // Pure so `npm run check` can test it: thumb offset in px to movement.
 export function stickInput(dx, dy, radius = STICK_RADIUS) {
@@ -13,15 +16,55 @@ export function stickInput(dx, dy, radius = STICK_RADIUS) {
   return { moveX: (dx / radius) * scale, moveY: (dy / radius) * scale, sprint: far >= SPRINT_AT && dy < 0 };
 }
 
-export function createTouch({ root, state, input, player, settings, lookScale, clamp, actions, available, ammo }) {
+// Slow drags stay fine for aiming; quick flicks turn further.
+export function dragGain(distance, ms) {
+  const speed = distance / Math.max(8, ms); // px per ms
+  return Math.min(1.8, Math.max(0.8, 0.8 + (speed - 0.25) * 0.8));
+}
+
+// One frame of aim assist: the yaw and pitch to add, given where the enemy is from the eye.
+export function aimAssist(yaw, pitch, dx, dy, dz, dt) {
+  const wantYaw = Math.atan2(-dx, -dz);
+  const wantPitch = Math.atan2(dy, Math.hypot(dx, dz));
+  const turn = Math.atan2(Math.sin(wantYaw - yaw), Math.cos(wantYaw - yaw));
+  const tilt = wantPitch - pitch;
+  if (Math.hypot(turn, tilt) > ASSIST_CONE) return null;
+  const part = Math.min(1, ASSIST_RATE * dt);
+  return { yaw: turn * part, pitch: tilt * part };
+}
+
+export function createTouch({ root, state, input, player, settings, lookScale, clamp, actions, available, ammo, onTarget, nearTargets, autoButton }) {
   const stick = root.querySelector('#touch-stick');
   const knob = stick.querySelector('i');
   const rounds = root.querySelector('#touch-ammo');
   const fingers = new Map(); // pointer id -> what that finger is doing
   let shown = false;
+  let autoFiring = false;
+  let auto = true;
+  try { auto = localStorage.getItem(AUTO_KEY) !== 'off'; } catch (err) { /* storage blocked: stays on */ }
 
-  function look(dx, dy) {
-    const sens = LOOK_SPEED * settings.sensitivity * lookScale();
+  function showAuto() {
+    if (!autoButton) return;
+    autoButton.classList.remove('hidden');
+    autoButton.textContent = `AUTO FIRE: ${auto ? 'ON' : 'OFF'}`;
+  }
+  autoButton?.addEventListener('click', () => {
+    auto = !auto;
+    try { localStorage.setItem(AUTO_KEY, auto ? 'on' : 'off'); } catch (err) { /* not remembered */ }
+    showAuto();
+  });
+  showAuto();
+
+  const holding = (kind) => [...fingers.values()].some((f) => f.kind === kind);
+  function stopAuto() {
+    if (!autoFiring) return;
+    autoFiring = false;
+    if (!holding('fire')) input.fireHeld = false;
+  }
+
+  function look(dx, dy, ms) {
+    // The view slows a little over an enemy, so it is easier to stay on them.
+    const sens = LOOK_SPEED * dragGain(Math.hypot(dx, dy), ms) * (onTarget() ? 0.6 : 1) * settings.sensitivity * lookScale();
     player.yaw -= dx * sens;
     player.pitch = clamp(player.pitch - dy * sens * (settings.invertY ? -1 : 1), -1.48, 1.48);
   }
@@ -51,7 +94,7 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
     e.preventDefault(); // no pretend mouse clicks after the touch
     if (state.mode !== 'playing') return;
     const button = e.target.closest('button[data-touch]');
-    const f = { x: e.clientX, y: e.clientY, button };
+    const f = { x: e.clientX, y: e.clientY, at: e.timeStamp, button };
     if (button) {
       const action = button.dataset.touch;
       button.classList.add('down');
@@ -76,9 +119,10 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
       input.touch = stickInput(dx, dy);
       const reach = Math.min(1, STICK_RADIUS / (Math.hypot(dx, dy) || 1));
       knob.style.transform = `translate(${dx * reach}px, ${dy * reach}px)`;
-    } else if (f.kind === 'look' || f.kind === 'fire') {
-      // Dragging from the fire button aims while shooting.
-      look(e.clientX - f.x, e.clientY - f.y);
+    } else {
+      // Any other finger aims, wherever it started: on fire, sights or another button.
+      look(e.clientX - f.x, e.clientY - f.y, e.timeStamp - f.at);
+      f.at = e.timeStamp;
       f.x = e.clientX;
       f.y = e.clientY;
     }
@@ -89,20 +133,37 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
   root.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', releaseAll);
 
-  // Called each frame: the controls show only while playing.
-  function update() {
+  // Called each frame: the controls show only while playing, and only the useful ones.
+  function update(dt) {
     const show = state.mode === 'playing';
     if (show !== shown) {
       shown = show;
       root.classList.toggle('hidden', !show);
-      if (!show) releaseAll();
+      if (!show) { releaseAll(); stopAuto(); }
     }
     if (!show) return;
     const left = String(ammo());
     if (rounds.textContent !== left) rounds.textContent = left;
     for (const button of root.querySelectorAll('button[data-when]')) {
-      button.classList.toggle('hidden', !available[button.dataset.when]());
+      // A button under a thumb stays until the thumb lifts.
+      if (!button.classList.contains('down')) button.classList.toggle('hidden', !available[button.dataset.when]());
     }
+    // Aim assist, only while a thumb is at work, so the view never moves by itself.
+    if (fingers.size) {
+      for (const t of nearTargets()) {
+        const help = aimAssist(player.yaw, player.pitch, t.dx, t.dy, t.dz, dt);
+        if (!help) continue;
+        player.yaw += help.yaw;
+        player.pitch = clamp(player.pitch + help.pitch, -1.48, 1.48);
+        break;
+      }
+    }
+    // Fire by itself while the crosshair is on an enemy.
+    if (auto && !holding('fire') && onTarget()) {
+      autoFiring = true;
+      input.fireHeld = true;
+      if (player.fireCooldown <= 0) input.fireJustPressed = true;
+    } else stopAuto();
   }
 
   return { update };

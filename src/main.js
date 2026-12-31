@@ -1973,7 +1973,7 @@ function updateHudDynamic(dt) {
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
   else if (state.war) objective = war.objective();
-  else if (state.prep) objective = `PREP ROOM · ${actionKeyLabel(settings, 'arsenal')}: GUN CAGE · GOLD GATE WHEN READY`;
+  else if (state.prep) objective = `PREP ROOM · ${state.touch ? 'BAG' : actionKeyLabel(settings, 'arsenal')}: GUN CAGE · GOLD GATE WHEN READY`;
   else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
@@ -2111,7 +2111,7 @@ const animate = guardLoop((now) => {
   if (state.mode !== 'paused' && state.mode !== 'inventory' && state.mode !== 'market') state.time += dt;
   sceneTime += dt;
   pollGamepad(dt);
-  touch?.update();
+  touch?.update(dt);
   const t = state.time;
   // Menus, pause and death screens drop the sights.
   if (state.mode !== 'playing') dropAim();
@@ -2624,6 +2624,38 @@ if (import.meta.env.DEV) window.__game = {
 };
 
 // Phones and tablets have no way to aim or move yet, so the title screen says so.
+// What touch controls need to know about enemies: one under the crosshair, and those nearby.
+const sightRay = new THREE.Raycaster();
+const sightDir = new THREE.Vector3();
+function firstSolid(from, dir, far) {
+  sightRay.set(from, dir);
+  sightRay.far = far;
+  return sightRay.intersectObjects(state.rayTargets, true).find((h) => !h.object.userData.outline && !h.object.userData.barrel?.exploded);
+}
+function crosshairOnEnemy() {
+  camera.getWorldDirection(sightDir);
+  // A shotgun is wasted at long range, so it waits until the enemy is close.
+  const enemy = firstSolid(camera.position, sightDir, activeWeapon()?.type === 'shotgun' ? 14 : 60)?.object.userData.enemy;
+  return !!enemy && !enemy.dead;
+}
+// Enemies in sight, as offsets from the eye to their chest, nearest the crosshair first.
+function enemiesInSight() {
+  camera.getWorldDirection(sightDir);
+  const seen = [];
+  for (const e of enemies) {
+    if (e.dead || e.spawning || e.info.prop) continue;
+    const to = new THREE.Vector3(e.x, e.y + e.height * 0.62, e.z).sub(camera.position);
+    const far = to.length();
+    if (far > 40 || far < 0.5) continue;
+    to.divideScalar(far);
+    const facing = to.dot(sightDir);
+    if (facing < 0.98 || firstSolid(camera.position, to, far + 1)?.object.userData.enemy !== e) continue;
+    seen.push({ facing, dx: to.x * far, dy: to.y * far, dz: to.z * far });
+  }
+  return seen.sort((a, b) => b.facing - a.facing);
+}
+const enemyInReach = () => enemies.some((e) => !e.dead && !e.spawning && Math.hypot(e.x - player.pos.x, e.z - player.pos.z) < 2.6 + e.radius);
+
 // Phones and tablets get on-screen controls. They never capture the mouse.
 let touch = null;
 function setupTouch() {
@@ -2645,12 +2677,19 @@ function setupTouch() {
       bag: () => openInventory(),
       pause: () => openPause(),
     },
+    onTarget: crosshairOnEnemy,
+    nearTargets: enemiesInSight,
+    autoButton: document.querySelector('#btn-auto-fire'),
     ammo: () => { const w = activeWeapon(); return !w ? '' : w.infinite ? '∞' : w.mag; },
     available: {
       use: () => !!state.nearestPickup,
-      dash: () => !!player.gear.boots,
-      power: () => !!player.gear.sigil,
+      dash: () => !!player.gear.boots && player.dash.cooldown <= 0,
+      power: () => !!player.gear.sigil && player.relic.cooldown <= 0 && state.clock.active,
       next: () => ownedCount() > 1,
+      bomb: () => player.bombCooldown <= 0 && !state.prep && state.waveInProgress,
+      strike: enemyInReach,
+      reload: () => { const w = activeWeapon(); return !!w && !w.infinite && !player.reloading && w.reserve > 0 && w.mag < w.stats.mag * 0.4; },
+      bag: () => state.prep,
     },
   });
 }
