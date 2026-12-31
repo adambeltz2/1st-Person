@@ -2553,7 +2553,7 @@ const {
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
-  exitLine,
+  exitLine, preloadEnemyModels,
   bounty: {
     start: startBounty, clear: clearBounty, event: (...args) => bountyEvent(...args), tick: bountyTick,
     finish: finishBounty,
@@ -2701,6 +2701,13 @@ function showTouchNote() {
   els.menu.classList.toggle('touch-only', touchOnly);
 }
 
+// After the title screen is ready, start cloud sign-in in idle time so the Firebase
+// files do not hold up the first visit. Enemy models are built when a floor loads.
+function afterTitle() {
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 120));
+  idle(() => initAccount(), { timeout: 400 });
+}
+
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
@@ -2709,7 +2716,6 @@ function boot() {
   camera.fov = 66;
   camera.updateProjectionMatrix();
   loadMenuFloor();
-  preloadEnemyModels();
   els.hudWaveTotal.textContent = '∞';
   refreshMenuLootCards();
   refreshRecordUI();
@@ -2723,11 +2729,10 @@ function boot() {
   registerEvents();
   applySeedLink();
   whatsNew.showIfNeeded();
-  initAccount();
   lastTime = performance.now();
   requestAnimationFrame(animate);
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => els.loading.classList.add('hidden'));
+    requestAnimationFrame(() => { els.loading.classList.add('hidden'); afterTitle(); });
   });
 }
 

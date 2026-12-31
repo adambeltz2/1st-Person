@@ -377,9 +377,9 @@ function template(kind) {
   return templates.get(kind);
 }
 
-// Build every kind up front, so the first spawn of each does not stall a frame.
-export function preloadEnemyModels() {
-  Object.keys(ENEMY_INFO).forEach(template);
+// Build the given kinds (default: every kind), so the first spawn of each does not stall a frame.
+export function preloadEnemyModels(kinds = Object.keys(ENEMY_INFO)) {
+  kinds.forEach(template);
 }
 
 export function createEnemyModel(kind) {

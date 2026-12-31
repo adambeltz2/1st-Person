@@ -7,6 +7,7 @@ import { themeFor } from './themes.js';
 import { RULES, floorRule, applyRule } from './rules.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
+import { ENEMY_INFO } from './enemies.js';
 import { toonMaterial, boxMesh } from './render.js';
 
 export function createFloors({
@@ -17,7 +18,7 @@ export function createFloors({
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
-  exitLine, bounty = null,
+  exitLine, preloadEnemyModels = () => {}, bounty = null,
 }) {
   // ---------------------------------------------------------------------------
   // Floors: random dungeons, room ambushes and the rune gate
@@ -125,6 +126,16 @@ export function createFloors({
     layout.theme = themeFor(n, state.seed.seed);
     if (!state.war && !state.practice && layout.kind !== 'boss') applyRule(layout, floorRule(n, state.seed));
     if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
+    // Build the enemy models this floor uses now, during the floor load, so they do
+    // not stall a frame when a pack wakes. Kinds not built yet are made on first spawn.
+    const kinds = new Set();
+    const want = (k) => { if (k) kinds.add(k); };
+    for (const s of layout.spawns || []) want(s.kind);
+    for (const wave of layout.waves || []) for (const s of wave) want(s.kind);
+    for (const g of layout.chest?.guards || []) want(g);
+    if (layout.stores?.length) want('stores');
+    for (const k of [...kinds]) want(ENEMY_INFO[k]?.adds);
+    preloadEnemyModels([...kinds]);
     els.waveChip.classList.remove('hidden');
     state.layout = layout;
     state.wave = n;

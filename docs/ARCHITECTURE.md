@@ -181,7 +181,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 
 ## Enemy models and hit testing
 
-`createEnemyModel(kind)` builds a kind once (`buildTemplate`), merges its static parts per joint (`merge.js`) and clones the result for each enemy. All kinds are built at load (`preloadEnemyModels`).
+`createEnemyModel(kind)` builds a kind once (`buildTemplate`), merges its static parts per joint (`merge.js`) and clones the result for each enemy. `beginFloor()` calls `preloadEnemyModels` for the kinds that floor uses (spawns, waves, chest guards, stores and their `adds`), so the models are built during the floor load. A kind not built yet is made on its first spawn. The title screen builds no enemy models.
 
 - Cloned enemies share geometry. It is tagged `geometry.userData.shared`, and `disposeTree()` skips it. Never dispose it, or change it on one enemy.
 - Materials are copied per enemy, so hit flash stays per enemy.
@@ -208,6 +208,25 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 - The service worker handles same-origin GET requests under `/1st-Person/` only. Pages use network-first with the cached `index.html` as the offline fallback; hashed assets use cache-first and are added to the cache on first use. Requests to Google and Firebase go straight to the network, so cloud sign-in and sync need a connection.
 - Cloud saves stay optional offline: `src/cloud.js` keeps changes pending and sets the account bar phase to `offline` instead of an error when `navigator.onLine` is false. When the browser comes back online, pending saves sync. Local records and settings always save.
 - Checked in the `build` smoke area: the manifest loads, the service worker takes control, and after a reload with the network off the title screen loads and a run starts.
+
+## First load
+
+The title screen needs the menu floor, its featured gun pictures, the game script and the styles. Firebase (Google sign-in and cloud saves) and the enemy models are not needed for it.
+
+- `boot()` loads the menu floor and the featured gun pictures, then shows the title screen. Enemy models are built when a floor loads, not at boot (see Enemy models and hit testing).
+- `afterTitle()` waits for idle time after the title screen shows, then calls `initAccount()`. The Firebase chunks (about 225 kB compressed) download only then. A player who signs in before that still works: the sign-in button starts cloud init itself when needed.
+
+Measured on a headless cloud browser with a production build, the four Firebase settings set, and a cold browser cache (times move with the device and the network):
+
+| Measure | Before #296 | After #296 |
+| --- | --- | --- |
+| Boot work before the title screen | 1.35–1.47 s | 0.74–0.78 s |
+| Enemy model build in boot | 0.56–0.61 s | 0 on the title screen |
+| Time from game script start to title screen | 3.09–3.18 s | 2.25–2.35 s |
+| Download before the title screen | about 642 kB | about 417 kB |
+| Firebase download before the title screen | 225 kB | 0 kB (loads after the title) |
+
+The rest of the boot work is the menu floor (about 0.42–0.48 s) and the two featured gun pictures (about 0.35–0.38 s). The first frames take about 1.5 s more in that software-rendered browser. Total first-visit download is about 642 kB compressed (2.05 MB decoded): game script 314 kB, Firebase 225 kB, fonts 70 kB, HTML 17 kB and CSS 16 kB.
 
 ## Performance notes
 
