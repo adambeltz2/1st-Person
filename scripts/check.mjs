@@ -444,13 +444,16 @@ check('cloud rules allow every settings key the game saves', rulesKeys.join() ==
 const bindingsBlock = rulesText.match(/function validBindings\(b\) \{([\s\S]*?)\n      \}/);
 const bindingIds = BINDABLE_ACTIONS.map((a) => a.id).sort();
 const ruleBindingIds = bindingsBlock ? [...bindingsBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
-const ruleBindingChecks = bindingsBlock ? [...bindingsBlock[1].matchAll(/b\.get\('([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
-check('cloud rules allow each bindable action with a key code', ruleBindingIds.join() === bindingIds.join() && ruleBindingChecks.join() === bindingIds.join(), `${ruleBindingIds.join()} / ${ruleBindingChecks.join()}`);
+// Firestore refuses a write once a rule passes 1000 expressions, so bindings are checked
+// as whole lists. Never go back to one check per binding.
+const keyPattern = bindingsBlock?.[1].match(/matches\('(.*)'\)/)?.[1];
+const oneKey = keyPattern ? new RegExp(keyPattern) : null;
+check('cloud rules allow each bindable action with a key code', ruleBindingIds.join() === bindingIds.join() && !!oneKey && oneKey.test(Object.values(DEFAULT_BINDINGS).join(' ')) && !oneKey.test('') && !bindingsBlock[1].includes('b.get('), ruleBindingIds.join());
 const padBindingsBlock = rulesText.match(/function validPadBindings\(b\) \{([\s\S]*?)\n      \}/);
 const padActionIds = PAD_ACTIONS.map((a) => a.id).sort();
 const rulePadIds = padBindingsBlock ? [...padBindingsBlock[1].match(/hasOnly\(\[([\s\S]*?)\]\)/)[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
-const rulePadChecks = padBindingsBlock ? [...padBindingsBlock[1].matchAll(/b\.get\('([A-Za-z]+)'/g)].map((m) => m[1]).sort() : [];
-check('cloud rules allow each remappable controller action with a button number', rulePadIds.join() === padActionIds.join() && rulePadChecks.join() === padActionIds.join(), `${rulePadIds.join()} / ${rulePadChecks.join()}`);
+const padValues = padBindingsBlock?.[1].match(/values\(\)\.hasOnly\(\[([0-9, ]+)\]\)/)?.[1].split(',').map(Number) || [];
+check('cloud rules allow each remappable controller action with a button number', rulePadIds.join() === padActionIds.join() && padValues.length === 16 && padValues.every((v, i) => v === i) && !padBindingsBlock[1].includes('b.get('), rulePadIds.join());
 const docSettingsRow = cloudDoc.split('\n').find((line) => line.startsWith('| `settings` |')) || '';
 check('cloud docs list every settings key', settingsKeys.every((k) => docSettingsRow.includes('`' + k + '`')), docSettingsRow);
 check('cloud docs describe the saved key bindings', cloudDoc.includes('| `settings.bindings` |'));

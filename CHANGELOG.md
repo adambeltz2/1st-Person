@@ -9,7 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Music no longer plays on the title screen. It starts when a run starts.
 - The exit line to the gate is much easier to follow: a wider band of arrows on a dark strip, with small arrows floating above it. Reduce flash stops its pulsing (#337).
+
+### Fixed
+
+- When the browser will not capture the mouse, turning no longer stops at the screen edge: rest the cursor near a side to keep turning.
+- Cloud saves work again. The database rules had grown past a Firestore limit, so every save was refused. **Owner:** publish `firestore.rules` in the Firebase console.
 
 ## [1.49.0] - 2026-12-30
 

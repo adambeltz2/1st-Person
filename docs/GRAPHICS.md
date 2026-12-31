@@ -1,6 +1,13 @@
 # Graphics target
 
-**Status: proposed.** It is confirmed once the owner has judged the test room on real hardware.
+**Status: confirmed.** The owner judged the test room on 2026-12-31: the look is wanted, High runs well and Max is too choppy.
+
+| Computer | Quality | Frame rate | Resolution | Draw calls | Triangles |
+|---|---|---|---|---|---|
+| Apple M1, Firefox | High | 60 (slowest 57) | 2205×1216 | 422 | 2.18 million |
+| Apple M1, Firefox | Max | too choppy | | | |
+
+So High is the level to design for. Max stays an option for stronger computers.
 
 ## The look we want
 
