@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- Trophies: 20 awards with a TROPHIES screen on the title screen and a small banner when one unlocks. They stay in this browser only (#369).
 - The title and death screens warn you when you are not signed in and could lose progress.
 - Lifetime stats (play-throughs, deaths, wins, floors, deepest depth, level, kills) are kept, and saved to your Google account when you are signed in. The database rules must be published again for this.
 

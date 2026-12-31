@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp } from './render.js';
 
 export function createCombat({
-  resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene,
+  resolveEnemyCircle, state, player, vm, audio, enemyScaling, enemies, applyDamage, triggerHitmarker, addShake, world, sparks, dust, damagePlayer, refreshWorldHitMeshes, rebuildRayTargets, showToast, camera, scene, onBarrelKills = null,
 }) {
   // --- Melee strike ------------------------------------------------------------
   const MELEE_RANGE = 2.4; // past the enemy's own radius
@@ -100,7 +100,7 @@ export function createCombat({
   }
 
   // One explosion: sparks, chain reactions, then damage to whatever is in reach.
-  function detonate(x, z, enemyDamage, selfDamage) {
+  function detonate(x, z, enemyDamage, selfDamage, source = 'other') {
     const point = new THREE.Vector3(x, 0.9, z);
     const at = { x, z };
     audio.explosion();
@@ -109,11 +109,13 @@ export function createCombat({
     dust.burst(point, '#3a2420', 26, { speedMin: 2, speedMax: 6, lifeMin: 0.6, lifeMax: 1.3, gravity: 0, up: 1.6 });
     igniteBarrels(x, z, BARREL_RADIUS);
     const scale = enemyScaling(Math.max(1, state.wave));
+    let killed = 0;
     for (const e of [...enemies]) {
       if (e.dead || e.spawning) continue;
       const share = blastShare(at, e.x, e.z, BARREL_RADIUS + e.radius);
-      if (share) applyDamage(e, enemyDamage * scale.hp * share, { element: 'fire', hitPoint: new THREE.Vector3(e.x, 1.35, e.z) });
+      if (share && applyDamage(e, enemyDamage * scale.hp * share, { element: 'fire', hitPoint: new THREE.Vector3(e.x, 1.35, e.z) })?.killed) killed++;
     }
+    if (source === 'barrel' && killed >= 3 && onBarrelKills) onBarrelKills(killed);
     const share = blastShare(at, player.pos.x, player.pos.z, BARREL_RADIUS);
     if (share) damagePlayer(selfDamage * scale.dmg * share, x, z);
   }
@@ -124,7 +126,7 @@ export function createCombat({
     world.removeExplosive(barrel);
     refreshWorldHitMeshes();
     rebuildRayTargets();
-    detonate(barrel.x, barrel.z, BARREL_DAMAGE, BARREL_SELF_DAMAGE);
+    detonate(barrel.x, barrel.z, BARREL_DAMAGE, BARREL_SELF_DAMAGE, 'barrel');
   }
 
   // --- Thrown bomb -------------------------------------------------------------
@@ -188,7 +190,7 @@ export function createCombat({
       if (bomb.fuse > 0 && !struck) continue;
       scene.remove(bomb.mesh);
       bombs.splice(i, 1);
-      detonate(p.x, p.z, BOMB_DAMAGE, BOMB_SELF_DAMAGE);
+      detonate(p.x, p.z, BOMB_DAMAGE, BOMB_SELF_DAMAGE, 'bomb');
       if (state.mode !== 'playing') return;
     }
   }

@@ -105,6 +105,7 @@
         <div id="interact-prompt" class="interact-prompt hidden"></div>
         <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
         <div id="toast" class="toast" aria-live="polite"></div>
+        <div id="trophy-banner" class="trophy-banner" role="status" aria-live="polite"></div>
         <div id="caption" class="caption hidden" aria-live="polite"></div>
         <div id="reload-cue" class="reload-cue hidden" role="status">RELOADING</div>
         <div id="range-readout" class="range-readout hidden" role="status"></div>
@@ -193,6 +194,7 @@
             <button id="btn-practice" class="btn btn-ghost" type="button">BOSS PRACTICE</button>
             <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
             <button id="btn-codex" class="btn btn-ghost" type="button">FIELD CODEX</button>
+            <button id="btn-trophies" class="btn btn-ghost" type="button">TROPHIES</button>
           </div>
           <div id="practice-panel" class="practice-panel hidden">
             <p id="practice-result" class="practice-result" role="status"></p>
@@ -586,6 +588,21 @@
             <button id="btn-transfer-close" class="btn btn-ghost" type="button">CLOSE [ESC]</button>
           </div>
           <p class="transfer-note">The code holds your best depth, kills, legendaries and settings. It never includes your Daily Pit or Weekly Challenge best, or your Daily Pit streak.</p>
+        </div>
+      </section>
+
+      <!-- Trophies -->
+      <section id="trophies" class="screen overlay hidden">
+        <div class="codex-wrap">
+          <header class="codex-head">
+            <div>
+              <div class="overlay-kicker">THE PIT REMEMBERS</div>
+              <h2 class="overlay-title">TROPHIES</h2>
+            </div>
+            <button id="btn-trophies-close" class="btn btn-ghost" type="button">CLOSE [ESC]</button>
+          </header>
+          <p class="codex-sub">Trophies you have earned in the Pit. They stay in this browser only. <b id="trophy-count">0 / 20 EARNED</b></p>
+          <div id="trophy-list" class="codex-grid"></div>
         </div>
       </section>
 
