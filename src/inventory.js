@@ -1,27 +1,21 @@
 // The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
 import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, upgradePrice, upgradeItem, UPGRADE_CAP } from './loot.js';
 import { actionKeyLabel } from './keys.js';
-import { lootCardHTML, emptyCardHTML, incomingCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
+import { lootCardHTML, emptyCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
 import { PRESET_COUNT } from './presets.js';
 import { sigilPowerText } from './relic.js';
 
 export function createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
-  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls, saveRun = null,
+  removePickupAt, lendAmmo, onWeaponPicked, updateCreditsHud, releaseControls, saveRun = null, pickups = [],
 }) {
   // ---------------------------------------------------------------------------
   // Field arsenal and backpack swaps
   // ---------------------------------------------------------------------------
-  function openInventory(mode = 'manage', pickup = null) {
-    if (mode === 'manage') {
-      if (state.mode !== 'playing' && state.mode !== 'paused') return;
-    } else if (mode === 'swap') {
-      if (state.mode !== 'playing' || !pickup) return;
-    }
+  function openInventory() {
+    if (state.mode !== 'playing' && state.mode !== 'paused') return;
     tutorial.note('arsenal');
-    state.inventoryMode = mode;
-    state.pendingDrop = pickup;
     state.salvageConfirm = null;
     state.selectedSlot = player.slot;
     input.fireHeld = false;
@@ -56,8 +50,6 @@ export function createInventory({
 
   function closeInventory() {
     if (state.mode !== 'inventory') return;
-    state.inventoryMode = 'manage';
-    state.pendingDrop = null;
     state.salvageConfirm = null;
     state.promptKey = '';
     els.inventory.classList.add('hidden');
@@ -77,15 +69,10 @@ export function createInventory({
   }
 
   function renderInventory() {
-    const isSwap = state.inventoryMode === 'swap' && !!state.pendingDrop;
-    const incoming = isSwap ? state.pendingDrop.weapon : null;
-    if (isSwap && !player.weapons[state.selectedSlot]) state.selectedSlot = player.slot;
     const selected = state.selectedSlot;
-    els.invKicker.textContent = isSwap ? 'BACKPACK FULL' : 'FIELD ARSENAL';
-    els.invTitle.textContent = isSwap ? 'MAKE ROOM' : 'YOUR LOADOUT';
-    els.invSub.textContent = isSwap
-      ? `You found ${incoming.name}. Choose one of your guns to throw away, or leave it in the dust.`
-      : `Pick a gun to inspect and equip it. Your worn gear is shown above. Press ${actionKeyLabel(settings, 'interact')} on new gear to wear it; the old piece goes in your gear bag.${state.prep ? ' Spare guns and bag gear can be upgraded for credits here.' : ''}`;
+    els.invKicker.textContent = 'FIELD ARSENAL';
+    els.invTitle.textContent = 'YOUR LOADOUT';
+    els.invSub.textContent = `Click a gun, then equip or drop it. On the ground, ${actionKeyLabel(settings, 'interact')} swaps a gun with the one in your hands. Gear is below.${state.prep ? ' Spare guns and bag gear can be upgraded for credits here.' : ''}`;
     els.invStats.innerHTML = `<span>DEPTH<b>${state.wave}</b></span><span>KILLS<b>${state.run.kills}</b></span><span>CREDITS<b>${state.credits}</b></span><span>LEVEL<b>${player.level}</b></span>`;
     if (els.invGear) {
       els.invGear.innerHTML = GEAR_ORDER.map((slot) => (player.gear[slot] ? gearCardHTML(player.gear[slot], { active: true, lockKey: `worn:${slot}` }) : emptyGearCardHTML(slot))).join('');
@@ -106,7 +93,7 @@ export function createInventory({
     }).join('');
     els.invBagHint.textContent = `GEAR BAG ${player.bag.length}/${GEAR_BAG_SIZE} · ${locked ? 'Clear the fight to swap spares in.' : 'Spares you can swap in now.'}`;
     if (els.invPresets) {
-      const presetLocked = locked || isSwap;
+      const presetLocked = locked;
       els.invPresets.innerHTML = Array.from({ length: PRESET_COUNT }, (_, i) => {
         const p = player.presets[i];
         const pieces = p ? GEAR_ORDER.filter((slot) => p[slot]).length : 0;
@@ -117,31 +104,73 @@ export function createInventory({
         return `<div class="preset-row"><span class="preset-label">PRESET ${i + 1}</span><span class="preset-desc">${desc}</span><span class="preset-actions"><button class="chip-btn" type="button" data-preset-save="${i}" data-pad-key="preset-save-${i}"${presetLocked ? ' disabled' : ''}>SAVE</button><button class="chip-btn" type="button" data-preset-wear="${i}" data-pad-key="preset-wear-${i}"${presetLocked || !p ? ' disabled' : ''}>WEAR</button><button class="chip-btn" type="button" data-preset-delete="${i}" data-pad-key="preset-delete-${i}"${presetLocked || !p ? ' disabled' : ''}>DELETE</button></span></div>`;
       }).join('');
     }
-    els.invIncoming.innerHTML = isSwap ? incomingCardHTML(incoming, player.weapons[selected]) : '';
+    renderCage();
     els.invGrid.innerHTML = player.weapons.map((w, i) => {
       if (!w) return emptyCardHTML(i);
-      let cmp = null;
-      if (isSwap) cmp = incoming;
-      else if (i !== player.slot) cmp = player.weapons[player.slot];
-      return lootCardHTML(w, { slot: i, selected: i === selected, active: !isSwap && i === player.slot, compare: cmp, lockKey: `gun:${i}` });
+      const cmp = i !== player.slot ? player.weapons[player.slot] : null;
+      return lootCardHTML(w, { slot: i, selected: i === selected, active: i === player.slot, compare: cmp, lockKey: `gun:${i}` });
     }).join('');
 
-    if (isSwap) {
-      const old = player.weapons[selected];
-      els.invActions.innerHTML = `<span class="inv-hint">Slot ${selected + 1}: ${old ? old.name : 'empty'}. ${old ? 'The old gun drops on the ground.' : ''}</span><button id="inv-swap" class="btn btn-primary">SWAP FOR INCOMING</button><button id="inv-leave" class="btn btn-ghost">LEAVE IT [ESC]</button>`;
-    } else {
-      const selW = player.weapons[selected];
-      const isActive = selected === player.slot;
-      const n = ownedCount();
-      const confirming = selW && state.salvageConfirm === salvageKey(selW);
-      const salvageBtn = selW && !isActive ? (selW.locked
-        ? `<button id="inv-salvage" class="btn btn-ghost" type="button" disabled>SALVAGE $${salvageRefund(selW)}</button>`
-        : confirming
-          ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
-          : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
-      const upgradeBtn = state.prep && selW && !isActive ? upgradeButtonHTML(selW, 'id="inv-upgrade"', 'btn btn-ghost') : '';
-      els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
-    }
+    const selW = player.weapons[selected];
+    const isActive = selected === player.slot;
+    const n = ownedCount();
+    const confirming = selW && state.salvageConfirm === salvageKey(selW);
+    const salvageBtn = selW && !isActive ? (selW.locked
+      ? `<button id="inv-salvage" class="btn btn-ghost" type="button" disabled>SALVAGE $${salvageRefund(selW)}</button>`
+      : confirming
+        ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
+        : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
+    const upgradeBtn = state.prep && selW && !isActive ? upgradeButtonHTML(selW, 'id="inv-upgrade"', 'btn btn-ghost') : '';
+    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">CLOSE [ESC]</button>`;
+  }
+
+  // In the safe room the arsenal also lists every gun lying there: the gun cage.
+  const cageGuns = () => (state.prep ? pickups.filter((p) => p.kind === 'weapon') : []);
+
+  function renderCage() {
+    if (!els.invCage) return;
+    const guns = cageGuns();
+    els.invCageBlock.classList.toggle('hidden', !state.prep);
+    if (!state.prep) return;
+    const full = ownedCount() >= 4;
+    const chosen = player.weapons[state.selectedSlot];
+    els.invCageHint.textContent = !guns.length
+      ? 'No spare guns here. Drop one of yours and it waits here.'
+      : full && chosen ? `Take swaps with ${chosen.name}. Click one of your guns to choose another.` : 'Take one into your free slot.';
+    els.invCage.innerHTML = guns.map((p, i) => {
+      // Not one of your four, so the card is not clickable and has no slot.
+      const card = lootCardHTML(p.weapon, { showSlot: false, compare: chosen }).replace(/ data-slot="[^"]*"/, '').replace(' tabindex="0" role="button"', '');
+      return `<div class="bag-item">${card}<div class="bag-actions"><button class="chip-btn" type="button" data-take="${i}" data-pad-key="cage-${i}">TAKE</button></div></div>`;
+    }).join('');
+  }
+
+  function takeFromCage(i) {
+    const p = cageGuns()[i];
+    if (state.mode !== 'inventory' || !p) return;
+    const free = player.weapons.findIndex((x) => !x);
+    const idx = free !== -1 ? free : state.selectedSlot;
+    const old = player.weapons[idx];
+    const { x, z } = p;
+    removePickupAt(p);
+    player.weapons[idx] = p.weapon;
+    lendAmmo(p.weapon);
+    equipWeapon(idx, false);
+    onWeaponPicked(p.weapon);
+    if (old) spawnWeaponPickup(old, x, z, { arc: false, silent: true, manual: true });
+    state.selectedSlot = idx;
+    state.salvageConfirm = null;
+    state.promptKey = '';
+    if (saveRun) saveRun();
+    renderInventory();
+    ensurePadFocus();
+  }
+
+  // Throw down the gun in your hands, without opening the menu.
+  function dropHeld() {
+    if (state.mode !== 'playing' || !player.weapons[player.slot]) return;
+    if (ownedCount() <= 1) { showToast('You need at least one gun.', 1500); return; }
+    state.selectedSlot = player.slot;
+    dropSelectedFromInventory();
   }
 
   function dropSelectedFromInventory() {
@@ -162,42 +191,20 @@ export function createInventory({
     }
     state.selectedSlot = player.slot;
     state.promptKey = '';
-    renderInventory();
+    if (state.mode === 'inventory') renderInventory();
     showToast(`Dropped ${w.name}. It is on the ground in front of you.`, 1800);
     audio.ui();
   }
 
-  function doSwap() {
-    if (state.inventoryMode !== 'swap' || !state.pendingDrop) return;
-    const inc = state.pendingDrop.weapon;
-    const idx = state.selectedSlot;
-    const old = player.weapons[idx];
-    removePickupAt(state.pendingDrop);
-    player.weapons[idx] = inc;
-    lendAmmo(inc);
-    state.inventoryMode = 'manage';
-    state.pendingDrop = null;
-    state.promptKey = '';
-    equipWeapon(idx, true);
-    onWeaponPicked(inc);
-    if (old) {
-      const dx = -Math.sin(player.yaw) * 2.0 + Math.cos(player.yaw) * 0.9;
-      const dz = -Math.cos(player.yaw) * 2.0 - Math.sin(player.yaw) * 0.9;
-      spawnWeaponPickup(old, player.pos.x + dx, player.pos.z + dz, { arc: true, silent: true, manual: true });
-    }
-    closeInventory();
-  }
-
   function handleInventoryAction(id) {
     if (state.mode !== 'inventory') return;
-    if (id === 'inv-close' || id === 'inv-leave') closeInventory();
+    if (id === 'inv-close') closeInventory();
     else if (id === 'inv-equip') {
       if (state.selectedSlot !== player.slot && player.weapons[state.selectedSlot]) {
         equipWeapon(state.selectedSlot, true);
         closeInventory();
       }
     } else if (id === 'inv-drop') dropSelectedFromInventory();
-    else if (id === 'inv-swap') doSwap();
     else if (id === 'inv-upgrade') upgradeGun(state.selectedSlot);
     else if (id === 'inv-salvage') salvageGun(state.selectedSlot);
     else if (id === 'inv-salvage-cancel') cancelSalvage();
@@ -241,7 +248,6 @@ export function createInventory({
   }
   function upgradeGun(slot) {
     if (!state.prep || slot === player.slot) return;
-    if (state.mode === 'inventory' && state.inventoryMode === 'swap') return;
     const w = player.weapons[slot];
     if (!w) return;
     if (payForUpgrade(w)) updateHudWeapons();
@@ -300,7 +306,6 @@ export function createInventory({
   }
   function salvageGun(slot) {
     if (slot === player.slot) return; // the held gun stays with you
-    if (state.mode === 'inventory' && state.inventoryMode === 'swap') return;
     const w = player.weapons[slot];
     if (!w || w.locked) return;
     const key = salvageKey(w);
@@ -406,7 +411,7 @@ export function createInventory({
   }
 
   return {
-    openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
-    salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
+    openInventory, closeInventory, renderInventory, handleInventoryAction, cancelSalvage, salvageBagGear,
+    salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench, takeFromCage, dropHeld,
   };
 }

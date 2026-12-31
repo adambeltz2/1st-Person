@@ -266,7 +266,7 @@ export default async function loot({ page, until, key, check, startRun }) {
   });
   check('a new floor resets the upgrade cap and keeps upgraded items', resetPrep.used === 0 && resetPrep.left === '2' && resetPrep.gearBtn === 'UPGRADE $50' && !resetPrep.disabled && resetPrep.level === 2, JSON.stringify(resetPrep));
   await page(() => window.__game.closeBench());
-  await page(() => window.__game.openInventory('manage'));
+  await page(() => window.__game.openInventory());
   const invUpStart = await page(() => ({ mode: window.__game.state.mode, bagBtn: document.querySelector('#inv-bag [data-upgrade="0"]')?.textContent || '', heldUpgrade: !!document.querySelector('#inv-upgrade') }));
   check('the Field Arsenal offers bag upgrades in a prep room but not for the held gun', invUpStart.mode === 'inventory' && invUpStart.bagBtn === 'UPGRADE $50' && !invUpStart.heldUpgrade, JSON.stringify(invUpStart));
   await page(() => document.querySelector('#inv-bag [data-upgrade="0"]').click());
@@ -305,7 +305,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     const spareGun = { ...base, id: -1, name: 'Test gun', durability: 0, stats: { ...base.stats, damage: base.stats.damage + 20, fireRate: base.stats.fireRate + 1 }, dps: base.dps + 50 };
     g.player.weapons[1] = spareGun;
     g.player.weapons[2] = g.player.weapons[3] = null;
-    g.openInventory('manage');
+    g.openInventory();
     const setNote = document.querySelector('#inv-bag .lc-set-change');
     return {
       mode: g.state.mode,
@@ -369,4 +369,46 @@ export default async function loot({ page, until, key, check, startRun }) {
   check('the minimap marks the bench as a gold square and the market as a gold coin', mapMarks.bench.join() === '255,194,74' && coinShade(mapMarks.market), JSON.stringify(mapMarks));
   check('the market and gear marks vanish when the stall sells out or the gear is taken', mapMarks.marketSold.join() !== '255,194,74' && !coinShade(mapMarks.marketSold) && mapMarks.gear.join() === '66,184,255' && mapMarks.gearTaken.join() !== '66,184,255', JSON.stringify(mapMarks));
   check('the minimap marks practice targets with a pale bullseye, not an enemy dot', mapMarks.target && mapMarks.target.join() === '223,233,245', JSON.stringify(mapMarks));
+
+  // With four guns, take loot swaps the held gun for the one on the ground, and back.
+  await page(() => {
+    const g = window.__game;
+    if (g.state.mode !== 'playing') g.resumeGame();
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    g.enterPrep();
+    g.pickups.forEach((p) => { if (p.kind === 'weapon') p.weapon = null; });
+    for (let i = g.pickups.length - 1; i >= 0; i--) if (g.pickups[i].kind === 'weapon') g.pickups.splice(i, 1)[0].group.removeFromParent();
+    for (let i = 0; i < 4; i++) g.player.weapons[i] = g.generateWeapon({ level: 1 });
+    g.equipWeapon(1, false);
+    const found = g.generateWeapon({ level: 3, minRarity: 'rare' });
+    window.__swap = { held: g.player.weapons[1].name, found: found.name };
+    g.spawnWeaponPickup(found, g.player.pos.x + 2, g.player.pos.z, { arc: false, silent: true });
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes(`Drops ${window.__swap.held}`), 'the swap prompt');
+  const swapState = () => page(() => ({
+    mode: window.__game.state.mode,
+    held: window.__game.player.weapons[window.__game.player.slot].name,
+    ground: window.__game.pickups.filter((p) => p.kind === 'weapon').map((p) => p.weapon.name),
+    want: window.__swap,
+  }));
+  await key('KeyE', 'e');
+  const swapped = await swapState();
+  check('take loot swaps the held gun in place', swapped.mode === 'playing' && swapped.held === swapped.want.found && swapped.ground.join() === swapped.want.held, JSON.stringify(swapped));
+  await until(() => document.querySelector('#interact-prompt').textContent.includes(`Drops ${window.__swap.found}`), 'the prompt for the old gun');
+  await key('KeyE', 'e');
+  const back = await swapState();
+  check('pressing again swaps back', back.held === back.want.held && back.ground.join() === back.want.found, JSON.stringify(back));
+
+  // The gun cage in the safe room takes a spare gun, and X drops the held one.
+  await key('Tab', 'Tab');
+  const cage = await page(() => ({ mode: window.__game.state.mode, take: document.querySelectorAll('#inv-cage [data-take]').length }));
+  await page(() => document.querySelector('#inv-cage [data-take="0"]').click());
+  const taken = await swapState();
+  check('the gun cage swaps a spare gun into your loadout', cage.mode === 'inventory' && cage.take === 1 && taken.held === taken.want.found && taken.ground.join() === taken.want.held, JSON.stringify({ cage, taken }));
+  await key('Escape', 'Escape');
+  await page(() => { if (window.__game.state.mode !== 'playing') window.__game.resumeGame(); });
+  await key('KeyX', 'x');
+  const dropped = await page(() => ({ guns: window.__game.player.weapons.filter(Boolean).length, ground: window.__game.pickups.filter((p) => p.kind === 'weapon').length }));
+  check('X drops the held gun', dropped.guns === 3 && dropped.ground === 2, JSON.stringify(dropped));
 }

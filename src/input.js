@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, doSwap, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, dropHeld, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -296,7 +296,7 @@ export function createInput({
       }
       if (state.mode !== 'playing') return;
       if (pad.pause) { openPause(); return; }
-      if (pad.arsenal) { openInventory('manage'); return; }
+      if (pad.arsenal) { openInventory(); return; }
       return;
     }
     // Codex and run history: B or START closes, the stick or D-pad scrolls, A presses the focused button.
@@ -603,7 +603,7 @@ export function createInput({
       }
       if (action) e.preventDefault();
       if (action === 'pause') { if (!e.repeat) openPause(); return; }
-      if (action === 'arsenal') { openInventory('manage'); return; }
+      if (action === 'arsenal') { openInventory(); return; }
       if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
       if (action === 'reload') { if (!e.repeat) startReload(); return; }
       if (action === 'interact') { if (!e.repeat) tryInteract(); return; }
@@ -621,6 +621,8 @@ export function createInput({
         return;
       }
       if (code === 'Tab') { e.preventDefault(); return; }
+      // X drops the gun in your hands, unless you have given X to another action.
+      if (code === 'KeyX' && !e.repeat) { dropHeld(); return; }
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
         if (n >= 1 && n <= 4 && !e.repeat) switchWeapon(n - 1);
@@ -630,7 +632,7 @@ export function createInput({
     if (state.mode === 'paused') {
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape' || code === 'Backspace' || action === 'pause') { e.preventDefault(); resumeGame(); syncScreenFocus(true); return; }
-      if (action === 'arsenal') { e.preventDefault(); openInventory('manage'); return; }
+      if (action === 'arsenal') { e.preventDefault(); openInventory(); return; }
       if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
       return;
     }
@@ -651,8 +653,7 @@ export function createInput({
     if (state.mode === 'inventory') {
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape' || code === 'Backspace') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
-      if (action === 'arsenal' && state.inventoryMode === 'manage') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
-      if (action === 'interact' && state.inventoryMode === 'swap') { e.preventDefault(); doSwap(); return; }
+      if (action === 'arsenal') { e.preventDefault(); closeInventory(); syncScreenFocus(true); return; }
       if (code.startsWith('Digit')) {
         const n = Number(code.slice(5));
         if (n >= 1 && n <= 4 && player.weapons[n - 1]) {

@@ -102,33 +102,6 @@ export function emptyCardHTML(slot) {
   </article>`;
 }
 
-export function incomingCardHTML(w, compare) {
-  const rc = rarityOf(w);
-  const el = elementOf(w);
-  const cw = compare && compare.stats ? compare : null;
-  const b = cw ? cw.stats : null;
-  const red = w.legendary ? `<div class="ic-red">“${w.redText}”</div><div class="ic-desc">${w.desc}</div>` : '';
-  const stats = [
-    ['DPS', w.dps, cw ? cw.dps : null, false, w.dps],
-    ['DMG', w.stats.pellets > 1 ? `${w.stats.damage}×${w.stats.pellets}` : `${w.stats.damage}`, b ? b.damage * b.pellets : null, false, w.stats.damage * w.stats.pellets],
-    ['RATE', `${w.stats.fireRate}/s`, b ? b.fireRate : null, false, w.stats.fireRate, b ? b.fireRate : null, (n) => `${n}/s`],
-    ['MAG', w.infinite ? '∞' : w.stats.mag, cw ? (cw.infinite ? Infinity : b.mag) : null, false, w.infinite ? Infinity : w.stats.mag],
-    ['RELOAD', `${w.stats.reload}s`, b ? b.reload : null, true, w.stats.reload, b ? b.reload : null, (n) => `${n}s`],
-    ['CRIT', `×${w.stats.crit.toFixed(2)}`, b ? b.crit : null, false, w.stats.crit],
-  ];
-  const statHTML = stats.map(([label, val, base, lower, raw, rawBase, fmt]) => `<span>${label} ${deltaMarkup(val, base, lower, raw, rawBase === undefined ? base : rawBase, fmt || null)}</span>`).join('');
-  return `<div class="incoming-card" style="--rc:${rc.color};--ec:${el.color}">
-    <div class="ic-icon">${weaponIcon(w)}</div>
-    <div class="ic-body">
-      <div class="ic-tag">INCOMING DROP · ${rc.label} ${w.typeName.toUpperCase()} · LV ${w.level}</div>
-      <h3 class="ic-name">${w.name}</h3>
-      <div class="ic-sub">${w.manufacturer} · ${w.auto ? 'Automatic' : 'Semi-automatic'}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.affixes?.length ? ` · ${w.affixes.map((a) => a.text).join(' · ')}` : ''}</div>
-      ${red}
-      <div class="ic-stats">${statHTML}</div>
-    </div>
-  </div>`;
-}
-
 // ---- Gear cards (field arsenal): one per gear slot, compared to the equipped piece ----
 function gearStatRows(g, compare) {
   const info = GEAR_SLOTS[g.slot];

@@ -6,9 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A Gun Cage in the safe room: the Field Arsenal lists every spare gun there, one click to take it. Press X to drop the gun in your hands.
+
 
 ### Changed
 
+- On a phone, a run takes the whole screen and turns sideways, the installed app opens sideways, and the HUD is smaller on short screens. Touch controls are still not built.
+- Swapping guns is instant: take loot swaps the gun on the ground with the one in your hands, and the prompt compares the two. The old swap screen is gone.
+- The Field Arsenal lists your guns and their buttons first, with gear below.
+- Gun pictures on the title screen, weapon panel and cards are now drawn from the game's 3D gun models.
 - Music no longer plays on the title screen. It starts when a run starts.
 - The exit line to the gate is much easier to follow: a wider band of arrows on a dark strip, with small arrows floating above it. Reduce flash stops its pulsing (#337).
 

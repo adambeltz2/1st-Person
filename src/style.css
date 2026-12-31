@@ -2858,23 +2858,8 @@ body.no-grain .fx-grain {
 }
 
 .ls-row b.better,
-.ic-stats b.better {
-  color: #82ee7c;
-}
-
 .ls-row b.worse,
-.ic-stats b.worse {
-  color: #ff7f6b;
-}
-
 .ls-row b .cmp,
-.ic-stats b .cmp {
-  margin-left: 4px;
-  font-size: calc(9px * var(--text-scale, 1));
-  vertical-align: middle;
-  opacity: 0.95;
-}
-
 .ls-row.dps {
   grid-column: 1 / -1;
   margin: 1px -4px 0;
@@ -2921,100 +2906,6 @@ body.no-grain .fx-grain {
 }
 
 /* Incoming item strip in the swap view */
-.incoming-card {
-  --rc: var(--legendary);
-  --ec: #fff;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 18px 11px;
-  margin-bottom: 4px;
-  background: linear-gradient(100deg, rgba(62, 36, 10, 0.68), rgba(18, 12, 12, 0.92) 62%);
-  border: 2px solid #060408;
-  border-left: 6px solid var(--rc);
-  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
-}
-
-.ic-icon {
-  flex: none;
-  width: 190px;
-}
-
-.ic-icon svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 96px;
-  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.5));
-}
-
-.ic-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.ic-tag {
-  margin-bottom: 1px;
-  font-size: calc(10px * var(--text-scale, 1));
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  color: #ffc35c;
-}
-
-.ic-name {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(30px, 3vw, 44px);
-  line-height: 0.95;
-  letter-spacing: 0.03em;
-  color: #fff2da;
-  text-shadow: 3px 3px 0 #000;
-}
-
-.ic-sub {
-  margin: 2px 0 4px;
-  font-size: calc(12px * var(--text-scale, 1));
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  color: #d2bea6;
-}
-
-.ic-red {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: calc(21px * var(--text-scale, 1));
-  line-height: 1.05;
-  letter-spacing: 0.03em;
-  color: #ffb347;
-}
-
-.ic-desc {
-  margin: 2px 0 5px;
-  font-size: calc(13px * var(--text-scale, 1));
-  font-weight: 500;
-  line-height: 1.3;
-  color: #e6d6c0;
-}
-
-.ic-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 14px;
-  font-size: calc(12px * var(--text-scale, 1));
-  font-weight: 600;
-  color: #bdaa96;
-}
-
-.ic-stats b {
-  margin-left: 2px;
-  color: #f7ead5;
-}
-
-.ic-stats .ic-tag-inline {
-  color: #ffc35c;
-  font-weight: 700;
-}
-
 .arsenal-actions {
   display: flex;
   align-items: center;
@@ -3523,15 +3414,6 @@ body.no-grain .fx-grain {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .incoming-card {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .ic-icon {
-    width: 150px;
-  }
 }
 
 @media (max-width: 680px) {
@@ -4063,4 +3945,13 @@ textarea:focus-visible,
 [tabindex='0']:focus-visible {
   outline: 3px solid #fff3d6;
   outline-offset: 3px;
+}
+
+/* Gun pictures are dark metal: lift them off the dark panels. */
+.gun-art { filter: brightness(1.45) drop-shadow(0 0 2px rgba(255, 226, 184, 0.75)); }
+
+/* A phone held sideways is very short: shrink the HUD and drop the keyboard reminder. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-top-left, .hud-top-center, .hud-top-right, .hud-bottom-right, .tutorial-card, .interact-prompt { zoom: 0.62; }
+  .hud-bottom-left, .minimap { display: none; }
 }
