@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, deleteDoc, setLogLevel } from 'firebase/firestore';
 import { normalizeSave } from '../src/cloud.js';
+import { normalizeCareer } from '../src/career.js';
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const projectId = 'demo-dust-and-bone';
@@ -157,6 +158,14 @@ try {
   await refused("a signed-out player cannot read a save", () => getDoc(saveRef(anonymousDb, owner)));
   await refused("a signed-out player cannot write a save", () => setDoc(saveRef(anonymousDb, owner), clone(fullSave)));
   await refused('a player cannot delete their save', () => deleteDoc(saveRef(ownerDb, owner)));
+
+  // Play stats have their own document.
+  const statsRef = (db, uid) => doc(db, 'stats', uid);
+  const stats = normalizeCareer({ runs: 3, deaths: 2, wins: 1, floors: 14, kills: 120, deepest: 9, level: 7, seconds: 1800 });
+  await allowed('a player can write their own play stats', () => setDoc(statsRef(ownerDb, owner), stats));
+  await refused('an extra play stats field is refused', () => setDoc(statsRef(ownerDb, owner), { ...stats, name: 'x' }));
+  await refused('a negative play stat is refused', () => setDoc(statsRef(ownerDb, owner), { ...stats, deaths: -1 }));
+  await refused("another player cannot read someone else's stats", () => getDoc(statsRef(otherDb, owner)));
 } finally {
   await testEnv.clearFirestore().catch(() => {});
   await testEnv.cleanup();
