@@ -1,12 +1,15 @@
 // The soundtrack: industrial metal made on the fly, so there are no audio files. Drums
-// and a distorted guitar, in five moods.
+// and a distorted guitar, in seven moods. Fights, bosses and cleared floors each have several
+// songs and take turns, so the same one does not come round twice in a row.
 //   calm    the title screen and prep room: a heavy half-time stomp
 //   explore a floor with nothing awake yet: palm-muted chugs and a steady beat
 //   fight   the full kit at speed with the riff
 //   boss    faster still, with double kick drum
 //   last    the Ash Clock is nearly out: everything at once, under a tolling bell
+//   cleared the floor is won: a lifting riff with room to breathe
+//   dead    you fell: a slow dirge and a bell
 
-const BPM = { calm: 140, explore: 160, fight: 180, boss: 196, last: 210 };
+const BPM = { calm: 140, explore: 160, fight: 180, boss: 196, last: 210, cleared: 160, dead: 72 };
 
 export const LAST_SECONDS = 15;
 // True when a running Ash Clock is nearly out.
@@ -21,6 +24,30 @@ const RIFFS = [
   [0, 0, 0, null, [1, 1], 0, 0, 0, [3, 1], 0, 0, 0, [1, 1], 0, [6, 2], null],
   [[0, 4], null, null, null, [1, 4], null, null, null, [6, 4], null, null, null, [5, 2], null, [1, 2], null],
 ];
+// More songs in the same style. Each is four bars.
+const chugs = (a, b, c) => [0, 0, null, 0, [a, 2], null, 0, 0, null, 0, [b, 2], null, 0, 0, [c, 2], null];
+const ring = (a, b) => [[a, 6], null, null, null, null, null, null, null, [b, 6], null, null, null, null, null, null, null];
+export const SONGS = {
+  fight: [
+    RIFFS,
+    [chugs(3, 5, 3), chugs(3, 7, 6), [0, 0, 0, 0, [3, 1], null, 0, 0, 0, 0, [5, 1], null, [6, 2], null, [5, 2], null], ring(8, 7)],
+    [chugs(8, 7, 5), [0, null, 0, 0, null, 0, [1, 2], null, 0, null, 0, 0, [8, 2], null, [7, 2], null], chugs(8, 10, 7), ring(5, 6)],
+  ],
+  boss: [
+    [RIFFS[2], RIFFS[3], RIFFS[0], RIFFS[1]],
+    [[0, 0, [12, 1], 0, 0, [11, 1], 0, 0, [8, 1], 0, 0, [7, 1], 0, 0, [6, 2], null], chugs(1, 6, 7), [0, 0, 0, [13, 1], 0, 0, 0, [12, 1], 0, 0, 0, [8, 1], [7, 4], null, null, null], ring(6, 1)],
+    [[[0, 3], null, null, 0, 0, 0, [1, 3], null, null, 0, 0, 0, [3, 2], null, [1, 2], null], chugs(6, 5, 1), [0, 1, 0, 1, 0, 1, 0, 1, 0, 3, 0, 3, [6, 4], null, null, null], ring(1, 0)],
+  ],
+  cleared: [
+    [ring(0, 5), ring(7, 5), [[0, 2], null, [3, 2], null, [5, 2], null, [7, 4], null, null, null, [5, 2], null, [3, 2], null, null, null], ring(8, 7)],
+    [[0, null, 0, null, [7, 2], null, [5, 2], null, 0, null, 0, null, [3, 2], null, [5, 2], null], ring(3, 5), [0, null, 0, null, [10, 2], null, [8, 2], null, [7, 4], null, null, null, [5, 2], null, null, null], ring(7, 7)],
+  ],
+};
+// The bar of riff to play: which song of the mood's set, and where in it.
+export const riffFor = (mood, song, phrase) => {
+  const set = SONGS[mood] || SONGS.fight;
+  return set[song % set.length][phrase % 4];
+};
 const hz = (semi) => E * Math.pow(2, semi / 12);
 
 function distortion(ctx, amount, level) {
@@ -49,6 +76,7 @@ export class Music {
     this.noiseBuffer = noise;
     this.mood = 'calm';
     this.step = 0;
+    this.songs = { fight: 0, boss: 0, cleared: 0 }; // which song of each set plays next
     this.next = ctx.currentTime + 0.1;
     this.out = ctx.createGain();
     this.out.gain.value = 0.75;
@@ -66,7 +94,16 @@ export class Music {
   }
 
   setMood(mood) {
-    if (BPM[mood]) this.mood = mood;
+    if (!BPM[mood] || mood === this.mood) return;
+    const was = this.mood;
+    this.mood = mood;
+    // A new floor brings the next fight song; each boss and each win brings its own next one.
+    if (mood === 'explore' && (was === 'cleared' || was === 'calm')) this.songs.fight++;
+    if (mood === 'boss' && was !== 'last') this.songs.boss++;
+    if (mood === 'cleared') this.songs.cleared++;
+    if (mood === 'boss' || mood === 'cleared' || mood === 'dead') this.step = 0;
+    // The dirge waits for the sad trombone to finish.
+    if (mood === 'dead') this.next = this.ctx.currentTime + 3.2;
   }
 
   // Queue every note that starts before `until`.
@@ -150,9 +187,21 @@ export class Music {
       return;
     }
 
-    // The riff. The guitar plays it in every mood but calm; boss fights start on the busiest one.
+    if (mood === 'dead') {
+      // A funeral march: low chords falling, one bell a bar.
+      if (s === 0) {
+        this.chord([3, 1, 0, 0][bar], t, sixteenth * 14, true);
+        this.kick(t, 0.7);
+        for (const [f, g] of [[196, 0.2], [466, 0.07]]) this.hit(t, sixteenth * 12, g, this.out, { type: 'sine', freq: f, room: true });
+      }
+      if (s === 8 || s === 11) this.tom(t, s === 8 ? 90 : 70);
+      return;
+    }
+
+    // The riff. The guitar plays it in every mood but calm.
     const heavy = mood === 'boss' || mood === 'last';
-    const riff = RIFFS[(heavy ? phrase + 2 : phrase) % RIFFS.length];
+    const song = heavy ? this.songs.boss : mood === 'cleared' ? this.songs.cleared : this.songs.fight;
+    const riff = riffFor(heavy ? 'boss' : mood === 'cleared' ? 'cleared' : 'fight', song, phrase);
     if (mood === 'last' && s % 8 === 0) {
       // The bell: a low toll with a clashing partial, above the band.
       for (const [f, g] of [[220, 0.22], [523, 0.09]]) this.hit(t, sixteenth * 7, g, this.out, { type: 'sine', freq: f, room: true });
@@ -168,8 +217,24 @@ export class Music {
       return;
     }
 
+    if (mood === 'cleared') {
+      if (s === 0 || s === 6 || s === 8) this.kick(t, 0.85);
+      if (s === 4 || s === 12) this.snare(t, 0.75);
+      if (s === 0 && bar % 2 === 0) this.cymbal(t, 1.4, 0.2, 4000);
+      else if (s % 4 === 2) this.cymbal(t, 0.1, 0.08, 7000);
+      return;
+    }
+
     const fill = bar === 3 && s >= 12;
-    if (heavy) {
+    if (heavy && mood === 'boss' && song % 3 === 1) {
+      // Gallop.
+      if (s % 4 !== 1) this.kick(t, s % 4 === 0 ? 1 : 0.7);
+    } else if (heavy && mood === 'boss' && song % 3 === 2) {
+      // War drums: toms between the kicks.
+      if (s % 4 === 0) this.kick(t, 1);
+      if (s % 4 === 2 && !fill) this.tom(t, s % 8 === 2 ? 120 : 90);
+      if (s === 4 || s === 12) this.snare(t, 0.4);
+    } else if (heavy) {
       // Double kick under everything.
       if (s !== 4 && s !== 12) this.kick(t, s % 4 === 0 ? 1 : 0.7);
       if (s % 4 === 2 && !fill) this.snare(t, 0.55);

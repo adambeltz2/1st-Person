@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Enemies no longer look alike: each gets its own colours and trophies such as horns, hoods, masks, banners and skulls.
+- New music: several boss songs, a winning song for cleared floors, more fight songs, and a dirge with a sad trombone when you fall.
 - Try the Spur Dash and the sigil powers in the safe room, even with nothing worn; a card explains each one.
 - The Gun Cage has a colour key to rarity, best to worst.
 - Guns have much finer detail: screws and seams, slatted colour plates, stippled grips, barrel clamps, a feed hose, stitched stocks and a bone charm.

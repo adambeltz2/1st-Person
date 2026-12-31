@@ -88,7 +88,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
   const reset = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null') }));
   check('clearing a floor after a missed day resets the streak to one', !reset.hidden && reset.text === 'Daily streak: 1 day' && reset.stored.last === today && reset.stored.count === 1, JSON.stringify(reset));
 
-  // The music calms down on a results screen and drops in volume while paused.
+  // The music turns to a dirge on a death screen and drops in volume while paused.
   await startRun();
   await page(() => { window.__game.spawnAt('stalker', 12); });
   await until(() => window.__game.audio.mood === 'fight', 'the fight track');
@@ -98,8 +98,8 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await page(() => window.__game.resumeGame());
   await until(() => window.__game.audio.musicDuck === 1, 'the music to come back');
   await page(() => window.__game.die());
-  await until(() => window.__game.audio.mood === 'calm', 'the calm track');
-  check('the death screen plays the calm track', true);
+  await until(() => window.__game.audio.mood === 'dead', 'the death dirge');
+  check('the death screen plays the dirge', true);
   await page(() => window.__game.restartRun());
 
   // Becoming champion: the story comes before the results, and keys turn its pages.

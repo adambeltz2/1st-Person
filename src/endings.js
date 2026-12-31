@@ -85,6 +85,7 @@ export function createEndings({
     state.endedAt = performance.now();
     state.clock.active = false;
     state.mode = 'dead';
+    audio.deathSting();
     input.fireHeld = false;
     input.mouseFireHeld = false;
     input.fireJustPressed = false;
