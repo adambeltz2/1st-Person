@@ -45,6 +45,7 @@ import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBount
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
 import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
+import { createMarks } from './impacts.js';
 import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
@@ -521,6 +522,24 @@ function enemyScaling(wave) {
   return { hp: 1 + 0.16 * w + 0.012 * w * w, dmg: 1 + 0.085 * w, speed: 1 + Math.min(0.28, 0.012 * w) };
 }
 
+// A hit on an enemy: it flinches, remembers which way to fall, and bleeds on the floor.
+function onImpact(enemy, opts) {
+  if (enemy.info.prop) return;
+  let dx = enemy.x - player.pos.x, dz = enemy.z - player.pos.z;
+  const d = Math.hypot(dx, dz) || 1;
+  dx /= d; dz /= d;
+  const head = !!opts.isHead;
+  const across = opts.hitPoint ? (opts.hitPoint.x - enemy.x) * -dz + (opts.hitPoint.z - enemy.z) * dx : 0;
+  enemy.blow = { dx, dz, head, melee: !!opts.melee };
+  enemy.kick = Math.min(1, (enemy.kick || 0) + (opts.isCrit ? 0.9 : 0.55));
+  enemy.kickHead = head;
+  enemy.kickSide = Math.sign(across);
+  if (enemy.dummy || enemy.info.rig || sceneTime < (enemy.bledAt || 0) + 0.12) return;
+  enemy.bledAt = sceneTime;
+  const reach = 0.5 + Math.random() * 0.9;
+  marks.splat(enemy.x + dx * reach, enemy.z + dz * reach, (opts.isCrit ? 1.1 : 0.65) * (enemy.info.boss ? 2 : 1));
+}
+
 function spawnEnemy(kind, x, z) {
   const info = ENEMY_INFO[kind];
   if (!info) return null;
@@ -546,6 +565,7 @@ function spawnEnemy(kind, x, z) {
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
   group.scale.setScalar(0.01);
+  group.rotation.order = 'YXZ'; // so a fall tips forward, back or sideways from where it faces
   scene.add(group);
   for (const proxy of model.hitProxies) proxy.userData.enemy = enemy;
   enemies.push(enemy);
@@ -2364,7 +2384,7 @@ function registerEvents() {
 const {
   handleOnHit, applyLifesteal, applyDamage, tickStatuses,
 } = createDamage({
-  state, player, enemies, els, audio, tmpV1, randRange, spawnEnemy, killEnemy, addShake,
+  state, player, enemies, els, audio, tmpV1, randRange, spawnEnemy, killEnemy, addShake, onImpact,
   onBountyEvent: (...args) => bountyEvent(...args),
   // The particle systems are made just below.
   sparks: { burst: (...args) => sparks.burst(...args) }, dust: { burst: (...args) => dust.burst(...args) },
@@ -2385,6 +2405,7 @@ const {
 } = createEffects({
   scene, sparkTex, glowTex,
 });
+const marks = createMarks(scene);
 
 const {
   fireEnemyBolt, fireChoirBolt, updateBolts,
@@ -2397,7 +2418,7 @@ const {
 } = createFoes({
   audio, player, tmpV1, tmpV2, losRay, worldHitMeshes, world, enemies, dust, scene, disposeTree, state,
   rebuildRayTargets, tickStatuses, angleLerp, killEnemy, bossMoves: { update: (...args) => bossMoves.update(...args) }, // made below, from these
-  damagePlayer, addShake, sparks, fireChoirBolt,
+  damagePlayer, addShake, sparks, fireChoirBolt, settings, marks,
 });
 
 const {
@@ -2537,6 +2558,7 @@ const {
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
   activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt,
   lendAmmo: (...args) => lendAmmo(...args), updateCreditsHud: (...args) => updateCreditsHud(...args),
+  onWallHit: (point, normal) => marks.hole(point, normal),
 });
 
 const {
@@ -2557,7 +2579,7 @@ const {
 } = createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
-  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
+  clearTracers: () => { clearTracers(); marks.clear(); }, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
   championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
@@ -2579,7 +2601,7 @@ if (import.meta.env.DEV) window.__game = {
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateWeapon, generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
-  restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, upgradeBagGear, upgradeGun, renderBench,
+  restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, marks, openBench, closeBench, salvageBagGear, salvageGun, upgradeBagGear, upgradeGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.
   reloadMotion(type, calm = false) {
     const model = buildWeaponModel({ type, rarity: 'common', element: 'none' }, { arms: true });

@@ -2,10 +2,11 @@
 import { clamp, randRange, damp } from './render.js';
 import * as THREE from 'three';
 import { setEnemyFlash, animateEnemy } from './enemies.js';
+import { deathPose, fallTilt } from './impacts.js';
 
 export function createFoes({
   audio, player, tmpV1, tmpV2, losRay, worldHitMeshes, world, enemies, dust, scene, disposeTree, state,
-  rebuildRayTargets, tickStatuses, angleLerp, killEnemy, bossMoves, damagePlayer, addShake, sparks, fireChoirBolt,
+  rebuildRayTargets, tickStatuses, angleLerp, killEnemy, bossMoves, damagePlayer, addShake, sparks, fireChoirBolt, settings, marks,
 }) {
   let lastEnemyShotSound = 0;
 
@@ -74,6 +75,13 @@ export function createFoes({
     return [ax / l, az / l];
   }
 
+  // The flinch from the last hit, fading out. Big ones barely move.
+  function kickOf(e, dt) {
+    e.kick = Math.max(0, (e.kick || 0) - dt * 4.5);
+    const front = e.blow ? -Math.cos(Math.atan2(e.blow.dx, e.blow.dz) - e.group.rotation.y) : 1;
+    return { kick: e.kick * (e.info.boss ? 0.3 : 1), kickFront: front, kickHead: e.kickHead, kickSide: e.kickSide };
+  }
+
   function updateEnemyDeath(e, dt) {
     e.deathT += dt;
     // A burned supply pile slumps and keeps burning where it stood.
@@ -83,14 +91,46 @@ export function createFoes({
       if (Math.random() < dt * 14) sparks.burst(new THREE.Vector3(e.x + randRange(-0.8, 0.8), 0.6, e.z + randRange(-0.8, 0.8)), '#ff8a24', 3, { speedMin: 0.4, speedMax: 1.6, lifeMin: 0.3, lifeMax: 0.8, gravity: 2 });
       return;
     }
-    const k = clamp(e.deathT / 0.5, 0, 1);
-    e.group.rotation.x = -(k * k) * 1.35;
-    if (e.deathT > 0.62) {
-      const s = clamp(1 - (e.deathT - 0.62) / 0.38, 0, 1);
-      e.group.scale.setScalar(e.baseScale * Math.max(0.001, s));
-      if (Math.random() < 0.2) dust.burst(new THREE.Vector3(e.x + randRange(-0.4, 0.4), 0.3, e.z + randRange(-0.4, 0.4)), '#2c2029', 1, { speedMin: 0.2, speedMax: 1, lifeMin: 0.4, lifeMax: 0.8, gravity: 0, up: 0.4 });
+    // Fall the way the blow was going. Without one (fire, the boss's last breath) pick a way.
+    const info = e.info;
+    if (!e.fall) {
+      const way = e.blow ? Math.atan2(e.blow.dx, e.blow.dz) : Math.random() * Math.PI * 2;
+      const twist = (Math.random() - 0.5) * (e.blow?.head ? 0.35 : 0.9);
+      e.fall = {
+        rel: way + twist - e.group.rotation.y,
+        angle: 1.4 + Math.random() * 0.12,
+        push: info.boss || info.rig ? 0 : e.blow?.melee ? 1.1 : e.blow?.head ? 0.7 : 0.35,
+        dx: Math.sin(way), dz: Math.cos(way), slid: 0,
+        arms: [Math.random() * 2.4 - 1.8, Math.random() * 2.4 - 1.8],
+      };
+      setEnemyFlash(e.model, 0);
     }
-    if (e.deathT >= 1.02) e.removeMe = true;
+    const f = e.fall;
+    const slow = info.boss || info.rig ? 1.7 : e.blow?.head ? 0.8 : 1;
+    const pose = deathPose(e.deathT, slow);
+    const tilt = fallTilt(f.rel, f.angle * pose.tip * (info.rig ? 0.35 : 1));
+    e.group.rotation.x = tilt.x;
+    e.group.rotation.z = tilt.z;
+    const step = (pose.slide - f.slid) * f.push;
+    f.slid = pose.slide;
+    if (step > 0) {
+      e.x += f.dx * step;
+      e.z += f.dz * step;
+      resolveEnemyCircle(e, e.radius);
+    }
+    e.group.position.set(e.x, -pose.sink * 0.9, e.z);
+    const p = e.model.parts;
+    if (!info.rig) {
+      if (p.armL) p.armL.rotation.x = damp(p.armL.rotation.x, f.arms[0], 9, dt);
+      if (p.armR) p.armR.rotation.x = damp(p.armR.rotation.x, f.arms[1], 9, dt);
+    }
+    if (pose.landed && !f.landed) {
+      f.landed = true;
+      const at = new THREE.Vector3(e.x + f.dx, 0.15, e.z + f.dz);
+      dust.burst(at, '#4a3846', info.boss ? 34 : 12, { speedMin: 0.6, speedMax: 2.6, lifeMin: 0.4, lifeMax: 0.9, gravity: 0, up: 0.3 });
+      if (!info.rig) marks.splat(at.x, at.z, (info.boss ? 3.2 : 1.4) + Math.random() * 0.4);
+    }
+    if (pose.done) e.removeMe = true;
   }
 
   function removeEnemyAt(index) {
@@ -119,7 +159,7 @@ export function createFoes({
         continue;
       }
       e.flash = Math.max(0, e.flash - dt * 5.5);
-      setEnemyFlash(e.model, e.flash);
+      setEnemyFlash(e.model, e.flash * (settings.reduceFlash ? 0.35 : 1));
       e.staggerT = Math.max(0, e.staggerT - dt * 1.8);
       e.barVisibleTimer -= dt;
       e.slowTimer = Math.max(0, e.slowTimer - dt);
@@ -135,7 +175,7 @@ export function createFoes({
       if (e.dummy) {
         e.staggerT = Math.max(0, e.staggerT - dt * 2);
         e.group.rotation.y = Math.atan2(player.pos.x - e.x, player.pos.z - e.z);
-        animateEnemy(e.model, dt, t, { move: 0, phase: e.phase, stagger: e.staggerT });
+        animateEnemy(e.model, dt, t, { move: 0, phase: e.phase, stagger: e.staggerT, ...kickOf(e, dt) });
         e.group.position.set(e.x, 0, e.z);
         continue;
       }
@@ -167,7 +207,7 @@ export function createFoes({
         } else {
           // Planted and blinking: the warning to run, or to shoot it from range.
           e.flash = Math.sin(state.time * 38) > 0 ? 0.9 : 0;
-          setEnemyFlash(e.model, e.flash);
+          setEnemyFlash(e.model, e.flash * (settings.reduceFlash ? 0.35 : 1));
           if (state.time >= (e.beepAt || 0)) { e.beepAt = state.time + 0.16; audio.fuse(); }
           if (state.time >= e.lit) { killEnemy(e, {}); continue; }
         }
@@ -271,7 +311,7 @@ export function createFoes({
         e.aura.rotation.y = t * 0.7;
         e.auraMat.opacity = 0.3 + Math.sin(t * 2.6 + e.phase) * 0.1;
       }
-      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed });
+      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed, ...kickOf(e, dt) });
       e.group.position.set(e.x, 0, e.z);
     }
     for (let i = enemies.length - 1; i >= 0; i--) {

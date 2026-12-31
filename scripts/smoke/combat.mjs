@@ -288,6 +288,22 @@ export default async function combat({ page, send, sessionId, until, gameSeconds
   await page(() => { const g = window.__game; g.state.prep = false; g.beginFloor(2, 3, 'arena'); });
   check('a new floor removes the exit line', await page(() => !window.__game.exitLine.active && !window.__game.exitLine.mesh.visible));
 
+  // A killed enemy topples the way the blow went, bleeds on the floor and is cleared away.
+  await page(() => {
+    const g = window.__game; g.state.prep = false; g.beginFloor(1, 1); window.__quiet();
+    const { x, z } = g.player.pos;
+    const e = window.__still('stalker', x, z - 3);
+    e.group.rotation.y = 0; // facing the player, so the blow knocks it backwards
+    window.__fallen = e;
+    g.applyDamage(e, 999999, { hitPoint: e.group.position.clone().setY(1.2) });
+  });
+  await until(() => window.__fallen.group.rotation.x < -1, 'the enemy to fall');
+  const fell = await page(() => ({ x: window.__fallen.group.rotation.x, splats: window.__game.marks.count().splats }));
+  check('a shot enemy falls away from the shooter and leaves blood', fell.x < -1 && fell.splats > 0, JSON.stringify(fell));
+  await until(() => !window.__game.enemies.includes(window.__fallen), 'the body to sink away');
+  await page(() => window.__game.enterPrep());
+  check('leaving a floor clears the marks', await page(() => window.__game.marks.count().splats === 0));
+
   await page(() => window.__game.resetRun());
   const runReset = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,

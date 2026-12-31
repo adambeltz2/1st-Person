@@ -8,7 +8,7 @@ import { ARMOUR } from './rigmoves.js';
 
 export function createDamage({
   state, player, enemies, els, audio, sparks, dust, tmpV1, randRange, spawnEnemy, showBanner, spawnFloater, spawnTracer,
-  addShake, igniteBarrels, resolveEnemyCircle, hurtPreacher, rangeHit, killEnemy, onBountyEvent = null,
+  addShake, igniteBarrels, resolveEnemyCircle, hurtPreacher, rangeHit, killEnemy, onImpact = null, onBountyEvent = null,
 }) {
   function summonAdds(e) {
     const add = e.info.adds || 'stalker';
@@ -156,6 +156,7 @@ export function createDamage({
     if (opts.preacher && enemy.preacher?.hp > 0 && !(enemy.ward > 0)) return hurtPreacher(enemy, dmg, opts);
     damageHealth(enemy, dmg, opts.weapon, opts.element);
     enemy.flash = 1;
+    if (onImpact) onImpact(enemy, opts);
     enemy.barVisibleTimer = 4.5;
     enemy.staggerT = Math.min(1, enemy.staggerT + (opts.isCrit ? 0.4 : 0.16));
     if (!enemy.dummy) state.run.damageDealt += dmg;

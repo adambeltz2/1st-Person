@@ -543,8 +543,16 @@ export function animateEnemy(model, dt, time, opts = {}) {
 
   if (p.armL) p.armL.rotation.x = damp(p.armL.rotation.x, armLTarget, 15, dt);
   if (p.armR) p.armR.rotation.x = damp(p.armR.rotation.x, armRTarget, 15, dt);
-  p.body.rotation.x = damp(p.body.rotation.x, lean, 10, dt);
+  // The flinch sits on top of the eased pose, so it never builds up.
+  const kick = opts.kick || 0;
+  const back = kick * (opts.kickFront ?? 1);
+  p.leanNow = damp(p.leanNow ?? p.body.rotation.x, lean, 10, dt);
+  p.body.rotation.x = p.leanNow - back * 0.34;
+  p.body.rotation.y = -(opts.kickSide || 0) * kick * 0.4;
   const stagger = opts.stagger || 0;
   p.body.rotation.z = Math.sin(time * 48 + phase) * 0.13 * stagger;
-  if (p.head) p.head.rotation.x = damp(p.head.rotation.x, boss ? -0.05 : 0.02, 5, dt);
+  if (p.head) {
+    p.headNow = damp(p.headNow ?? p.head.rotation.x, boss ? -0.05 : 0.02, 5, dt);
+    p.head.rotation.x = p.headNow - back * (opts.kickHead ? 0.8 : 0.18);
+  }
 }
