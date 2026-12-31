@@ -4034,3 +4034,14 @@ textarea:focus-visible,
 /* The way out of the arsenal stays in view however far you scroll. */
 .arsenal-close { position: sticky; top: 4px; float: right; z-index: 5; margin: 0 0 6px 12px; min-height: 44px; font-size: 16px; }
 .ls-row b .cmp { margin-left: 8px; }
+
+/* Better and worse keep their own colours, whatever the card's rarity. */
+.ls-row b.better .cmp, .ls-row.dps b.better { color: #7dff8a; }
+.ls-row b.worse .cmp, .ls-row.dps b.worse { color: #ff6b5e; }
+.rarity-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; }
+.rk-chip { padding: 3px 9px; border: 2px solid var(--rk); color: var(--rk); }
+.rk-title { opacity: 0.65; }
+.rk-sep { opacity: 0.5; }
+.rk-note { flex-basis: 100%; font-weight: 500; letter-spacing: 0.02em; opacity: 0.85; }
+.rk-up { color: #7dff8a; }
+.rk-down { color: #ff6b5e; }

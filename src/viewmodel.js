@@ -5,6 +5,8 @@ import {
   roundedBoxMesh, capsuleMesh, torusMesh, sphereMesh,
 } from './render.js';
 import { rarityOf, elementOf } from './loot.js';
+import { addGunDetail } from './gundetail.js';
+import { mergeStatic } from './merge.js';
 
 // Hands, guns and weapon pickups stay clean: ground soot is for level geometry only.
 function cleanMaterial(color, options = {}) {
@@ -216,7 +218,6 @@ export function buildWeaponModel(weapon, options = {}) {
         rbox(0.014, 0.058, 0.012, mDark, 0.048, 0.056, z, 0, 0, 0, 0.004, false);
         rbox(0.014, 0.058, 0.012, mDark, -0.048, 0.056, z, 0, 0, 0, 0.004, false);
       });
-      rowZ(4, -0.17, -0.022, (z) => rbox(0.09, 0.05, 0.01, mDark, 0, -0.115, z + 0.035, -0.24, 0, 0, 0.004, false));
     }
     inside(mag, () => rbox(0.056, 0.2, 0.074, mSteel, 0, -0.14, 0.033, -0.24, 0, 0, 0.012));
     // Trigger guard and trigger.
@@ -279,7 +280,7 @@ export function buildWeaponModel(weapon, options = {}) {
     inside(mag, () => {
       rbox(0.062, 0.25, 0.1, mDark, 0, -0.17, -0.075, 0.15, 0, 0, 0.026);
       rbox(0.068, 0.032, 0.115, mSteel, 0, -0.3, -0.055, 0.15, 0, 0, 0.014);
-      if (hi) rowZ(4, -0.235, 0.04, (z) => rbox(0.064, 0.014, 0.014, mSteel, 0, -0.18, z - 0.01, 0.15, 0, 0, 0.005, false));
+      if (hi) rowZ(4, -0.245, 0.04, (y) => rbox(0.066, 0.008, 0.104, mSteel, 0, y, -0.075 - (y + 0.17) * 0.15, 0.15, 0, 0, 0.003, false));
     });
     // Angled fore-grip with wraps.
     cyl(0.031, 0.14, mGrip, 0, -0.095, -0.345, 0, 12);
@@ -393,7 +394,7 @@ export function buildWeaponModel(weapon, options = {}) {
     inside(mag, () => {
       rbox(0.066, 0.26, 0.115, mDark, 0, -0.16, -0.045, 0.2, 0, 0, 0.03);
       rbox(0.073, 0.034, 0.13, mSteel, 0, -0.302, 0.004, 0.2, 0, 0, 0.014);
-      if (hi) rowZ(4, -0.24, 0.05, (z) => rbox(0.068, 0.016, 0.016, mSteel, 0, -0.16, z - 0.013, 0.2, 0, 0, 0.005, false));
+      if (hi) rowZ(4, -0.25, 0.045, (y) => rbox(0.07, 0.008, 0.118, mSteel, 0, y, -0.045 - (y + 0.16) * 0.2, 0.2, 0, 0, 0.003, false));
     });
     // Scope with mounts, bells, turrets and a glowing lens.
     rbox(0.054, 0.03, 0.34, mDark, 0, 0.123, -0.08, 0, 0, 0, 0.01);
@@ -476,7 +477,7 @@ export function buildWeaponModel(weapon, options = {}) {
     for (const side of [-1, 1]) {
       const leg = cyl(0.012, 0.27, mSteel, side * 0.065, -0.035, -0.62, 0.55, 10);
       leg.rotation.z = side * 0.22;
-      sph(0.022, mDark, side * 0.095, -0.105, -0.735, 1, 1, 1.4);
+      sph(0.022, mDark, side * 0.092, -0.148, -0.692, 1, 1, 1.4);
     }
     // Rarity plates, element cell, lens glows and legendary muzzle energy.
     for (const side of [-1, 1]) rbox(0.014, 0.034, 0.2, mAccent, side * 0.046, 0.002, -0.1, 0, 0, 0, 0.007);
@@ -492,6 +493,16 @@ export function buildWeaponModel(weapon, options = {}) {
       rbox(0.04, 0.02, 0.04, mGlow, 0, 0.298, -0.07, 0, 0, 0, 0.006, false);
     }
     muzzlePos.set(0, 0.03, -1.23);
+  }
+
+  // Fine detail for the gun in your hands and its pictures; floor loot stays simple.
+  if (hi) {
+    addGunDetail(weapon.type, {
+      part, rbox, cyl, torus, body,
+      mats: { dark: mDark, steel: mSteel, brass: mBrass, light: mLight, wrap: mWrap, bone: cleanMaterial(0xd9cbaa), accent: mAccent, glow: mGlow },
+    });
+    // Many small parts, few draw calls. Each moving group is merged on its own.
+    for (const moving of [body, mag, action]) mergeStatic(moving);
   }
 
   // The gun spins about its grip on some reloads, apart from the hands.

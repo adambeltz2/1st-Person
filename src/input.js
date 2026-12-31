@@ -397,8 +397,10 @@ export function createInput({
     clearTimeout(lockTimer);
     state.pointerFallback = true;
     els.lookNote.classList.remove('hidden');
+    els.lookClick.classList.toggle('hidden', !input.clickToLook);
+    els.lookBlocked.classList.toggle('hidden', !!input.clickToLook);
     document.body.classList.add('playing-cursor');
-    showToast(`Mouse capture is blocked here. Move the mouse over the screen to aim. Press ${actionKeyLabel(settings, 'pause')} to pause.`, 3500);
+    if (!input.clickToLook) showToast(`Mouse capture is blocked here. Move the mouse over the screen to aim. Press ${actionKeyLabel(settings, 'pause')} to pause.`, 3500);
   }
 
   function requestLock() {
@@ -443,6 +445,7 @@ export function createInput({
       clearTimeout(lockTimer);
       state.pointerFallback = false;
       state.prevHadLock = true;
+      input.clickToLook = false;
       els.lookNote.classList.add('hidden');
       document.body.classList.add('playing-cursor');
     } else if (state.mode === 'playing' && state.prevHadLock) {
@@ -491,6 +494,14 @@ export function createInput({
     if (!active) {
       // A click on the game view takes the mouse back after controller play.
       if (onGui) requestLock();
+      return;
+    }
+    // After an Esc resume the first click only takes the mouse back: it does not shoot.
+    if (state.pointerFallback && onGui && input.clickToLook) {
+      input.clickToLook = false;
+      els.lookClick.classList.add('hidden');
+      els.lookBlocked.classList.remove('hidden');
+      retryPointerLock();
       return;
     }
     // A refused lock request (often just after Esc) must not turn capture off for good.
@@ -631,7 +642,14 @@ export function createInput({
     }
     if (state.mode === 'paused') {
       const action = actionForCode(settings.bindings, code);
-      if (code === 'Escape' || code === 'Backspace' || action === 'pause') { e.preventDefault(); resumeGame(); syncScreenFocus(true); return; }
+      if (code === 'Escape' || code === 'Backspace' || action === 'pause') {
+        e.preventDefault();
+        // Browsers will not hand over the mouse from an Esc press, so a click has to.
+        input.clickToLook = code === 'Escape';
+        resumeGame();
+        syncScreenFocus(true);
+        return;
+      }
       if (action === 'arsenal') { e.preventDefault(); openInventory(); return; }
       if (action === 'mute') { if (!e.repeat) toggleMute(); return; }
       return;

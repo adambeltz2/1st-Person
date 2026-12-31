@@ -1,5 +1,5 @@
 // The Arsenal (inventory) screen and the bench: comparing, swapping, dropping and salvage.
-import { rarityOf, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, upgradePrice, upgradeItem, UPGRADE_CAP } from './loot.js';
+import { rarityOf, RARITIES, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, setText, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, upgradePrice, upgradeItem, UPGRADE_CAP } from './loot.js';
 import { actionKeyLabel } from './keys.js';
 import { slotFor, GUN_SLOTS } from './slots.js';
 import { lootCardHTML, emptyCardHTML, gearCardHTML, emptyGearCardHTML } from './ui.js';
@@ -108,8 +108,7 @@ export function createInventory({
     renderCage();
     els.invGrid.innerHTML = player.weapons.map((w, i) => {
       if (!w) return emptyCardHTML(i, GUN_SLOTS[i].label);
-      const cmp = i !== player.slot ? player.weapons[player.slot] : null;
-      return lootCardHTML(w, { slot: i, selected: i === selected, active: i === player.slot, compare: cmp, lockKey: `gun:${i}` });
+      return lootCardHTML(w, { slot: i, selected: i === selected, active: i === player.slot, lockKey: `gun:${i}` });
     }).join('');
 
     const selW = player.weapons[selected];
@@ -122,7 +121,7 @@ export function createInventory({
         ? `<button id="inv-salvage" class="btn btn-ghost danger" type="button">CONFIRM SALVAGE $${salvageRefund(selW)}</button><button id="inv-salvage-cancel" class="btn btn-ghost" type="button">CANCEL</button>`
         : `<button id="inv-salvage" class="btn btn-ghost" type="button">SALVAGE $${salvageRefund(selW)}</button>`) : '';
     const upgradeBtn = state.prep && selW && !isActive ? upgradeButtonHTML(selW, 'id="inv-upgrade"', 'btn btn-ghost') : '';
-    els.invActions.innerHTML = `<span class="inv-hint">Stats are compared to your equipped gun.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">${state.touch ? 'CLOSE' : 'CLOSE [ESC]'}</button>`;
+    els.invActions.innerHTML = `<span class="inv-hint">One gun per slot. Gun Cage cards compare with the slot they would take.</span><button id="inv-equip" class="btn btn-primary" ${(!selW || isActive) ? 'disabled' : ''}>${isActive ? 'EQUIPPED' : 'EQUIP SELECTED'}</button>${upgradeBtn}${salvageBtn}<button id="inv-drop" class="btn btn-ghost danger" ${(!selW || n <= 1) ? 'disabled' : ''}>DROP</button><button id="inv-close" class="btn btn-ghost">${state.touch ? 'CLOSE' : 'CLOSE [ESC]'}</button>`;
   }
 
   // In the safe room the arsenal also lists every gun lying there: the gun cage.
@@ -133,6 +132,8 @@ export function createInventory({
     const guns = cageGuns();
     els.invCageBlock.classList.toggle('hidden', !state.prep);
     if (!state.prep) return;
+    // The cheat sheet: rarities from best to worst in their own colours.
+    els.invKey.innerHTML = `<span class="rk-title">BEST</span>${Object.values(RARITIES).sort((a, b) => b.tier - a.tier).map((r) => `<span class="rk-chip" style="--rk:${r.color}">${r.label.toUpperCase()}</span>`).join('<span class="rk-sep">›</span>')}<span class="rk-title">WORST</span><span class="rk-note">Colour is for guns and gear. LV: higher is stronger. For guns, DPS decides: <b class="rk-up">green</b> beats yours, <b class="rk-down">red</b> is weaker.</span>`;
     els.invCageHint.textContent = !guns.length
       ? 'Empty. Guns you find that are not your best are stored here.'
       : 'Take swaps it into its own slot. Scrap turns a gun into credits.';

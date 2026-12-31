@@ -279,7 +279,7 @@ export function createFloors({
     els.waveChip.classList.toggle('hidden', !!state.war);
     if (state.war) {
       showBanner('THE WAR CAMP', 'MARSHAL VEY IS WAITING', 'Try your guns, then take a mission from the war table.', 3000, false);
-    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Visit the Gun Cage, then take the gate down.', 3000, false);
+    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Gun Cage, powers to try, then the gate down.', 3000, false);
   }
 
   // A practice target: takes hits and shows damage, never fights back or dies.

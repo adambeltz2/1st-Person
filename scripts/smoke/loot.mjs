@@ -291,7 +291,11 @@ export default async function loot({ page, until, key, check, startRun }) {
     const g = window.__game;
     g.state.prep = false;
     g.beginFloor(1, 1);
+    // A stronger spare sidearm waits in the Gun Cage, to compare with the one in its slot.
+    const held = g.player.weapons[0] || g.generateWeapon({ type: 'pistol', level: 1 });
+    g.state.stash = [{ ...held, id: -1, name: 'Test gun', stats: { ...held.stats, damage: held.stats.damage + 20, fireRate: held.stats.fireRate + 1 }, dps: held.dps + 50 }];
     g.enterPrep();
+    g.player.weapons[0] = held;
     const gear = (slot, set) => { const item = g.generateGear({ slot, rarity: 'rare', level: 1 }); item.set = set; return item; };
     g.player.gear.plating = gear('plating', 'bone');
     g.player.gear.boots = gear('boots', 'ash');
@@ -302,9 +306,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     spare.stats.swap = (g.player.gear.mask.stats.swap || 0) + 12;
     g.player.bag.push(spare);
     g.player.slot = 0;
-    const base = g.player.weapons[0];
-    const spareGun = { ...base, id: -1, name: 'Test gun', durability: 0, stats: { ...base.stats, damage: base.stats.damage + 20, fireRate: base.stats.fireRate + 1 }, dps: base.dps + 50 };
-    g.player.weapons[1] = spareGun;
+    g.player.weapons[1] = g.generateWeapon({ type: 'shotgun', level: 1 });
     g.player.weapons[2] = g.player.weapons[3] = null;
     g.openInventory();
     const setNote = document.querySelector('#inv-bag .lc-set-change');
@@ -312,7 +314,7 @@ export default async function loot({ page, until, key, check, startRun }) {
       mode: g.state.mode,
       setText: setNote ? setNote.textContent : '',
       bagCmp: [...document.querySelectorAll('#inv-bag .ls-row b .cmp')].map((n) => n.textContent),
-      gunCmp: [...document.querySelectorAll('#inv-grid .ls-row b .cmp')].map((n) => n.textContent),
+      gunCmp: [...document.querySelectorAll('#inv-cage .ls-row b .cmp')].map((n) => n.textContent),
       wornText: document.querySelector('#inv-gear .lc-set-change')?.textContent || '',
     };
   });

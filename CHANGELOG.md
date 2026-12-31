@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Try the Spur Dash and the sigil powers in the safe room, even with nothing worn; a card explains each one.
+- The Gun Cage has a colour key to rarity, best to worst.
+- Guns have much finer detail: screws and seams, slatted colour plates, stippled grips, barrel clamps, a feed hose, stitched stocks and a bone charm.
+
+### Fixed
+
+- Better and worse stat changes show green and red. Loadout guns are no longer compared across different gun types.
+- Resuming with Esc no longer warns that mouse capture is blocked: one click takes the mouse back without firing.
+
 ## [1.58.0] - 2026-12-31
 
 ### Changed
