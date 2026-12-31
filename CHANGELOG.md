@@ -6,11 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Touch controls for phones and tablets: a stick under the left thumb, drag to look, and buttons for fire, aim, jump, reload, use, gun swap and more (#49).
+
 ## [1.51.0] - 2026-12-31
 
 ### Added
 
-- Touch controls for phones and tablets: a stick under the left thumb, drag to look, and buttons for fire, aim, jump, reload, use, gun swap and more (#49).
 - A Gun Cage in the safe room: the Field Arsenal lists every spare gun there, one click to take it. Press X to drop the gun in your hands.
 
 ### Changed
