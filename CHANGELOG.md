@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-31
+
 ### Changed
 
 - New walls for each depth: a rusted scrap fort on depths 1 to 5, gothic arches on 6 to 10 and broken ruins on 11 to 15. Deeper floors rotate through them.
