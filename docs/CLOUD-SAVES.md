@@ -57,7 +57,7 @@ Not synced: guns, gear, credits and anything else inside a run. Those reset on e
 5. **Firestore Database:** create a database (production mode).
 6. **Firestore → Rules:** paste the contents of [`firestore.rules`](../firestore.rules) and publish.
 
-   `firestore.rules` in the repo is the only copy of the rules. It accepts only the save fields the game writes, with type and range checks, and refuses deletes. `npm run check` fails if its settings list drifts from the game.
+   `firestore.rules` in the repo is the only copy of the rules. It accepts only the save fields the game writes, with type and range checks, and refuses deletes. Play stats are a second document, `stats/{account}`, with its own rule; if the published rules are older, saves still work and only the stats are refused. `npm run check` fails if its settings list drifts from the game.
 
 7. Set these environment variables:
 
