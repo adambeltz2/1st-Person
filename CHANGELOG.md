@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The first load is faster: enemy models build when a floor loads, and Google sign-in and cloud saves start after the title screen shows. The game looks and plays the same (#296).
+
 ## [1.52.0] - 2026-12-31
 
 ### Added
