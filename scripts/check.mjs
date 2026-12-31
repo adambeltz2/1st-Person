@@ -28,7 +28,7 @@ import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js'
 import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, runHTML, runCard, HISTORY_CAP } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
-import { stickInput } from '../src/touch.js';
+import { stickInput, dragGain, aimAssist } from '../src/touch.js';
 import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
@@ -356,6 +356,8 @@ check('old settings gain controller defaults', freshSettings.deadzone === 0.18 &
 check('a resting thumb does not move', JSON.stringify(stickInput(3, 4)) === JSON.stringify({ moveX: 0, moveY: 0, sprint: false }));
 check('a full push forward walks, and further sprints', stickInput(0, -56).moveY === -1 && !stickInput(0, -56).sprint && stickInput(0, -90).sprint && !stickInput(0, 90).sprint);
 check('the stick never moves faster than full', Math.abs(Math.hypot(stickInput(200, 200).moveX, stickInput(200, 200).moveY) - 1) < 1e-9);
+check('a quick flick turns further than a slow drag', dragGain(4, 16) < 1 && dragGain(60, 16) > 1.4 && dragGain(900, 16) === 1.8);
+check('aim assist pulls toward an enemy near the crosshair only', aimAssist(0, 0, -0.5, 0, -10, 0.1).yaw > 0 && aimAssist(0, 0, 0, 0.5, -10, 0.1).pitch > 0 && aimAssist(0, 0, 5, 0, -10, 0.1) === null && aimAssist(Math.PI - 0.01, 0, 0.05, 0, 10, 0.1) !== null);
 check('music starts at 0.6', freshSettings.music === 0.6);
 check('music stays between silence and full', normalizeSettings({ music: 9 }).music === 1 && normalizeSettings({ music: -1 }).music === 0 && normalizeSettings({ music: 0.35 }).music === 0.35);
 const musicAt = (music, updatedAt) => ({ record: { bestWave: 1 }, settings: { volume: 0.5, muted: false, music }, updatedAt });
