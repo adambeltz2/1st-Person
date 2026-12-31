@@ -33,7 +33,7 @@ export function bestiaryHTML(page) {
   const kicker = page.boss ? 'CHAMPION' : 'ENEMY';
   if (!page.unlocked) return `<article class="codex-page locked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>NOT MET</h3><p class="codex-hint">${page.hint}</p></article>`;
   const stats = `Health ${page.hp}${page.damage ? ` · Damage ${page.damage}` : ''} at depth 1`;
-  return `<article class="codex-page unlocked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>${page.name.toUpperCase()}</h3><p>${page.note}</p><p class="codex-hint">${stats}</p></article>`;
+  return `<article class="codex-page unlocked" data-enemy="${page.kind}"><div class="codex-kicker">${kicker}</div><h3>${page.name.toUpperCase()}</h3><div class="codex-art" data-art="${page.kind}"></div><p>${page.note}</p><p class="codex-hint">${stats}</p></article>`;
 }
 
 export const FOUND_KEY = 'dust-and-bone-found-v1';

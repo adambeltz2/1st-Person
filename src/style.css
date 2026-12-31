@@ -3933,6 +3933,8 @@ html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 .codex-page.locked h3 { color: #9a8a7c; }
 .codex-page p { margin: 0; font-size: calc(13.5px * var(--text-scale, 1)); font-weight: 500; line-height: 1.5; color: #d8c7b3; }
 .codex-page .codex-hint { color: #b8a594; font-style: italic; }
+.codex-art { display: flex; align-items: center; justify-content: center; height: 172px; margin: 2px 0 10px; background: radial-gradient(ellipse at 50% 62%, rgba(214, 178, 94, 0.22), rgba(92, 62, 62, 0.14) 46%, transparent 72%); }
+.codex-portrait { display: block; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.5)); }
 @media (max-width: 760px) {
   .codex-wrap { padding-left: 16px; padding-right: 16px; }
   .codex-grid { grid-template-columns: 1fr; }

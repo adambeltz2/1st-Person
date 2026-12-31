@@ -29,6 +29,7 @@ import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { createGunArt } from './gunart.js';
+import { createEnemyArt } from './enemyart.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
 import { BOOT_DASH_TIME, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from './dash.js';
 import { createExitLine, EXIT_LINE_SPEED } from './exitline.js';
@@ -142,6 +143,7 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 const world = createWorld(scene, renderer);
 setWeaponArt(createGunArt(renderer));
+const enemyArt = createEnemyArt(renderer);
 const exitLine = createExitLine(scene);
 
 // Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
@@ -2500,7 +2502,7 @@ const whatsNew = createWhatsNew({
 });
 
 const codex = createCodex({
-  els, state, champion, warWins: () => war.won(), audio, readStorage, writeStorage,
+  els, state, champion, warWins: () => war.won(), audio, readStorage, writeStorage, enemyArt,
   ensurePadFocus: (...args) => ensurePadFocus(...args),
 });
 

@@ -172,6 +172,26 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
   });
   check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 9 MET$/.test(shown.count), JSON.stringify(shown));
 
+  // A met enemy page draws its model picture in idle time; only met pages hold a picture frame.
+  // Earlier floors may have met every enemy, so this does not assume a locked page is left.
+  const art = await page(() => new Promise((done) => {
+    const end = Date.now() + 8000;
+    const tick = () => {
+      const img = document.querySelector('[data-enemy="husk"] .codex-art img');
+      const pages = document.querySelector('#bestiary-pages');
+      const counts = {
+        unlocked: pages.querySelectorAll('.codex-page.unlocked').length,
+        frames: pages.querySelectorAll('.codex-art').length,
+        lockedFrames: pages.querySelectorAll('.codex-page.locked .codex-art').length,
+      };
+      if (img && img.src.startsWith('data:image/png') && img.naturalWidth > 0) done({ ok: true, ...counts });
+      else if (Date.now() > end) done({ ok: false, timedOut: true, ...counts });
+      else setTimeout(tick, 100);
+    };
+    tick();
+  }));
+  check('a met enemy shows its model picture in the codex and only met pages hold pictures', art.ok && art.unlocked > 0 && art.frames === art.unlocked && art.lockedFrames === 0, JSON.stringify(art));
+
   // Picking up a legendary unlocks its page.
   const legendary = await page(() => {
     const g = window.__game;
