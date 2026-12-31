@@ -825,7 +825,12 @@ export function generateGear(options = {}) {
 }
 
 // Bold cel-shaded icons for gear cards and the field arsenal.
+let gearArt = null; // set once the renderer exists; the flat shapes are the fallback
+export function setGearArt(draw) { gearArt = draw; }
+
 export function gearIcon(gear, extraClass = '') {
+  const art = gearArt && gearArt(gear);
+  if (art) return `<svg class="g-icon-svg gear-art ${extraClass}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><image href="${art}" x="0" y="0" width="64" height="64"/></svg>`;
   const rc = rarityOf(gear).color;
   const body = '#3a333d';
   const light = '#5b505f';

@@ -27,7 +27,7 @@ import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
-import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
+import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, setGearArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { createGunArt } from './gunart.js';
 import { createEnemyArt } from './enemyart.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
@@ -144,6 +144,7 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 const world = createWorld(scene, renderer);
 setWeaponArt(createGunArt(renderer));
+setGearArt(createGunArt(renderer, { gear: true }));
 const enemyArt = createEnemyArt(renderer);
 const exitLine = createExitLine(scene);
 
@@ -2292,6 +2293,7 @@ function registerEvents() {
     else if (btn.dataset.presetDelete !== undefined) presets.remove(Number(btn.dataset.presetDelete));
     ensurePadFocus();
   });
+  $('inv-x').addEventListener('click', () => handleInventoryAction('inv-close'));
   els.invActions.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn || btn.disabled) return;
