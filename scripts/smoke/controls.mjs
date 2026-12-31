@@ -216,6 +216,21 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   await finger('touchEnd', []);
   const after = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z, mag: window.__game.player.weapons[window.__game.player.slot].mag }));
   check('on a phone the stick walks and fire shoots', Math.hypot(after.x - from.x, after.z - from.z) > 0.5 && after.mag < from.mag, JSON.stringify({ from, after }));
+  // With no thumb on fire, an enemy under the crosshair is shot.
+  await page(() => {
+    const g = window.__game;
+    // A practice target in the safe room, five metres ahead with nothing in between.
+    g.enterPrep();
+    g.player.weapons[g.player.slot].mag = 8;
+    g.player.yaw = 0;
+    g.player.pitch = -0.08;
+    const target = g.enemies.find((e) => e.dummy);
+    target.x = g.player.pos.x;
+    target.z = g.player.pos.z - 5;
+    target.group.position.set(target.x, 0, target.z);
+  });
+  await until(() => window.__game.player.weapons[window.__game.player.slot].mag < 8, 'the gun to fire by itself');
+  check('on a phone the gun fires when the crosshair is on an enemy', true);
   await send('Emulation.setTouchEmulationEnabled', { enabled: false }, sessionId);
   await send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
   await reload();

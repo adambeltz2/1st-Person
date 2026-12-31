@@ -48,7 +48,7 @@ CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high`, `npm r
 
 ## Touch (phones and tablets)
 
-On a touch-only device the game shows its own controls during a run: a stick under the left thumb (push further to sprint), drag on the right to look, and buttons for fire (with ammo; drag from it to aim while shooting), sights, jump, reload, use, swap gun, strike, bomb, boot dash, sigil power, the Field Arsenal and pause. Play sideways. A run asks for full screen. There is no aim assist yet.
+On a touch-only device the game shows its own controls during a run: a stick under the left thumb (push further to sprint), drag on the right to look, and buttons for fire (with ammo; drag from it to aim while shooting), sights, jump, reload, use, swap gun, strike, bomb, boot dash, sigil power, the Field Arsenal and pause. Play sideways. A run asks for full screen. The gun fires by itself while the crosshair is on an enemy (turn AUTO FIRE off on the pause screen), a light aim assist helps you stay on them, and dragging from any button aims. Buttons such as reload, strike, bomb and the Field Arsenal (safe room only; it is also on the pause screen) show only when they are useful.
 
 ## How to play
 

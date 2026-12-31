@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Easier aiming on phones: the gun fires by itself when the crosshair is on an enemy (can be turned off on the pause screen), a light aim assist, dragging from any button aims, and fewer buttons on screen (#49).
 - The first load is faster: enemy models build when a floor loads, and Google sign-in and cloud saves start after the title screen shows. The game looks and plays the same (#296).
 
 ## [1.52.0] - 2026-12-31
