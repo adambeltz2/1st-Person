@@ -6,11 +6,12 @@ export default async function loot({ page, until, key, check, startRun }) {
     const g = window.__game;
     g.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60);
     g.player.weapons[2] = g.player.weapons[3] = null;
-    window.__guns = g.player.weapons.filter(Boolean).length;
+    g.state.stash = [];
     const drop = g.give({ legendary: false });
+    window.__walked = drop.weapon;
     Object.assign(drop, { x: g.player.pos.x, z: g.player.pos.z, y: 0, vx: 0, vz: 0, vy: 0, settled: true });
   });
-  await until(() => window.__game.player.weapons.filter(Boolean).length > window.__guns, 'a gun to be picked up');
+  await until(() => window.__game.player.weapons.includes(window.__walked) || window.__game.state.stash.includes(window.__walked), 'a gun to be picked up');
   check('walking over a gun picks it up', true);
 
   const chest = await page(() => {
