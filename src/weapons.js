@@ -9,7 +9,7 @@ import { clamp } from './render.js';
 export function createWeapons({
   tutorial, camera, tmpV1, vm, player, aimStats, state, shotRay, spawnTracer, applyDamage, handleOnHit, sparks,
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
-  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, updateCreditsHud,
+  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, updateCreditsHud, onWallHit,
 }) {
   function fireWeapon(w) {
     if (!w) return;
@@ -75,6 +75,7 @@ export function createWeapons({
       } else if (hit.object.userData.barrel) {
         explodeBarrel(hit.object.userData.barrel);
       } else {
+        onWallHit(hit.point, normal);
         sparks.burst(hit.point, '#ffd9a6', 4, { speedMin: 1, speedMax: 3.5, lifeMin: 0.15, lifeMax: 0.32, gravity: -8, dir: normal.clone().multiplyScalar(0.7), spread: 2.2 });
       }
     }

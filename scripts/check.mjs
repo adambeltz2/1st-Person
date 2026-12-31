@@ -29,6 +29,7 @@ import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, ru
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { slotFor, isBetter, arrange } from '../src/slots.js';
+import { deathPose, fallTilt } from '../src/impacts.js';
 import { stickInput, dragGain, aimAssist } from '../src/touch.js';
 import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
@@ -359,6 +360,9 @@ check('a full push forward walks, and further sprints', stickInput(0, -56).moveY
 check('the stick never moves faster than full', Math.abs(Math.hypot(stickInput(200, 200).moveX, stickInput(200, 200).moveY) - 1) < 1e-9);
 check('a quick flick turns further than a slow drag', dragGain(4, 16) < 1 && dragGain(60, 16) > 1.4 && dragGain(900, 16) === 1.8);
 check('aim assist pulls toward an enemy near the crosshair only', aimAssist(0, 0, -0.5, 0, -10, 0.1).yaw > 0 && aimAssist(0, 0, 0, 0.5, -10, 0.1).pitch > 0 && aimAssist(0, 0, 5, 0, -10, 0.1) === null && aimAssist(Math.PI - 0.01, 0, 0.05, 0, 10, 0.1) !== null);
+const tiltBack = fallTilt(Math.PI, 1), tiltSide = fallTilt(Math.PI / 2, 1);
+check('a body tips the way the blow was going', tiltBack.x < -0.99 && Math.abs(tiltBack.z) < 1e-9 && tiltSide.z < -0.99 && Math.abs(tiltSide.x) < 1e-9);
+check('a body falls, lies, sinks and is gone; big ones take longer', deathPose(0).tip === 0 && deathPose(1).tip === 1 && deathPose(1).sink === 0 && !deathPose(2.7).done && deathPose(2.9).done && !deathPose(2.9, 1.7).done);
 const slotGun = (type, dps, extra = {}) => ({ type, dps, rarity: 'common', ...extra });
 check('each kind of gun has its own slot', ['pistol', 'shotgun', 'smg', 'rifle', 'sniper'].map(slotFor).join() === '0,1,2,2,3');
 check('a stronger gun takes the slot, a weaker or locked one stays out', isBetter(slotGun('smg', 120), slotGun('rifle', 100)) && !isBetter(slotGun('smg', 101), slotGun('rifle', 100)) && !isBetter(slotGun('smg', 500), slotGun('rifle', 100, { locked: true })));
