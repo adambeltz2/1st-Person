@@ -44,36 +44,22 @@ service cloud.firestore {
           && wholeNumber(c.rankRewards, 0, 4)
         );
       }
-      function keyCode(v) {
-        return v is string && v.size() > 0 && v.size() <= 32;
-      }
+      // Firestore stops a rule after 1000 expressions and refuses the write, so each set
+      // of bindings is checked as a whole list, never one binding at a time.
       function validBindings(b) {
         return b is map
           && b.keys().hasOnly([
             'forward', 'back', 'left', 'right', 'sprint', 'jump', 'reload',
             'interact', 'melee', 'bomb', 'relic', 'dash', 'arsenal', 'mute', 'pause'
           ])
-          && keyCode(b.get('forward', '')) && keyCode(b.get('back', ''))
-          && keyCode(b.get('left', '')) && keyCode(b.get('right', ''))
-          && keyCode(b.get('sprint', '')) && keyCode(b.get('jump', ''))
-          && keyCode(b.get('reload', '')) && keyCode(b.get('interact', ''))
-          && keyCode(b.get('melee', '')) && keyCode(b.get('bomb', ''))
-          && keyCode(b.get('relic', '')) && keyCode(b.get('dash', ''))
-          && keyCode(b.get('arsenal', '')) && keyCode(b.get('mute', ''))
-          && keyCode(b.get('pause', ''));
-      }
-      function padButton(v) {
-        return v is int && v >= 0 && v <= 15;
+          && b.values().join(' ').matches('^[A-Z][A-Za-z0-9]{1,31}( [A-Z][A-Za-z0-9]{1,31})*$');
       }
       function validPadBindings(b) {
         return b is map
           && b.keys().hasOnly([
             'jump', 'reload', 'interact', 'melee', 'bomb', 'relic', 'dash', 'aim', 'arsenal', 'pause'
           ])
-          && padButton(b.get('jump', 99)) && padButton(b.get('reload', 99))
-          && padButton(b.get('interact', 99)) && padButton(b.get('melee', 99))
-          && padButton(b.get('bomb', 99)) && padButton(b.get('relic', 99)) && padButton(b.get('dash', 99)) && padButton(b.get('aim', 99))
-          && padButton(b.get('arsenal', 99)) && padButton(b.get('pause', 99));
+          && b.values().hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
       }
       function validSettings(s) {
         return s is map

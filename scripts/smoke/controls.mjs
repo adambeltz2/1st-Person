@@ -179,4 +179,20 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   }));
   check('controller D-pad down uses the sigil power', padRelic.cooldown > 0 && padRelic.name === 'HOLD THE BELL' && !padRelic.hidden, JSON.stringify(padRelic));
   await page(() => { navigator.getGamepads = () => []; });
+
+  // Without mouse capture, a cursor resting at either side keeps turning that way.
+  const turns = await page(async () => {
+    const g = window.__game;
+    g.resumeGame();
+    const at = async (x) => {
+      g.state.locked = false;
+      g.state.pointerFallback = true;
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: 300 }));
+      const before = g.player.yaw;
+      await new Promise((done) => setTimeout(done, 600));
+      return g.player.yaw - before;
+    };
+    return { right: await at(window.innerWidth - 1), middle: await at(window.innerWidth / 2), left: await at(0) };
+  });
+  check('a cursor at a screen edge keeps turning, both ways', turns.right < -0.05 && turns.left > 0.05 && Math.abs(turns.middle) < 0.001, JSON.stringify(turns));
 }

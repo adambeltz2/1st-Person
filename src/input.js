@@ -459,7 +459,22 @@ export function createInput({
     }
   }
 
+  // Without mouse capture the cursor stops at the screen edge, and turning would stop
+  // with it. A cursor resting near a side keeps turning that way.
+  let cursorX = null;
+  function edgeTurn(dt) {
+    if (state.mode !== 'playing' || state.locked || !state.pointerFallback || cursorX === null) return;
+    const width = window.innerWidth;
+    const margin = Math.min(100, width * 0.1);
+    const push = cursorX > width - margin ? (cursorX - (width - margin)) / margin
+      : cursorX < margin ? (cursorX - margin) / margin : 0;
+    player.yaw -= Math.max(-1, Math.min(1, push)) * 2.6 * dt * settings.sensitivity * lookScale();
+  }
+
+  function forgetCursor() { cursorX = null; }
+
   function onMouseMove(e) {
+    cursorX = e.clientX;
     if (Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0) > 0.5) padModeOff();
     if (state.mode !== 'playing') return;
     if (!state.locked && !state.pointerFallback) return;
@@ -694,5 +709,5 @@ export function createInput({
     delete input.keys[keyCodeOf(e)];
   }
 
-  return { ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel };
+  return { ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor };
 }

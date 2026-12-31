@@ -8,6 +8,8 @@ export default async function start({ page, until, key, check, reload, sleep }) 
     version: document.querySelector('#menu-version').textContent.replace(/^v/, ''),
   }));
   check('a first-time player sees no what-is-new note', firstVisit.hidden && firstVisit.marker === firstVisit.version, JSON.stringify(firstVisit));
+  await until(() => window.__game.audio.musicDuck === 0, 'the music to be off on the title screen');
+  check('no music plays on the title screen', true);
   await page(() => document.querySelector('#btn-start').click());
   await until(() => window.__game.state.mode === 'playing', 'a run to start');
   check('a run starts', true);

@@ -2115,13 +2115,16 @@ const animate = guardLoop((now) => {
   // Menus, pause and death screens drop the sights.
   if (state.mode !== 'playing') dropAim();
   if (state.mode === 'playing') {
+    edgeTurn(dt);
     updatePlaying(dt, t);
   } else if (state.mode === 'menu' || state.mode === 'manual') {
     updateMenuCamera(sceneTime, dt);
   }
   tutorial.update(dt);
   audio.setMood(musicMood());
-  audio.setMusicDuck(state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
+  // No music on the title screen; it starts with the run.
+  const titleScreen = state.mode === 'menu' || state.mode === 'manual';
+  audio.setMusicDuck(titleScreen ? 0 : state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
   exitLine.update(dt, sceneTime, settings.reduceFlash);
@@ -2328,6 +2331,9 @@ function registerEvents() {
   document.addEventListener('pointerlockchange', handlePointerLockChange);
   document.addEventListener('pointerlockerror', lockUnavailable);
   document.addEventListener('mousemove', onMouseMove);
+  // A cursor that leaves the window, or a window that loses focus, stops edge turning.
+  document.addEventListener('mouseleave', forgetCursor);
+  window.addEventListener('blur', forgetCursor);
   document.addEventListener('mousedown', onMouseDown);
   document.addEventListener('contextmenu', (e) => { if (state.mode === 'playing') e.preventDefault(); });
   document.addEventListener('wheel', onWheel, { passive: false });
@@ -2487,7 +2493,7 @@ const bossMoves = createBossMoves({
 });
 
 const {
-  ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel,
+  ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
   els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
