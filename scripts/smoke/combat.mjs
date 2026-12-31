@@ -304,6 +304,17 @@ export default async function combat({ page, send, sessionId, until, gameSeconds
   await page(() => window.__game.enterPrep());
   check('leaving a floor clears the marks', await page(() => window.__game.marks.count().splats === 0));
 
+  // Both powers can be tried in the safe room with nothing worn.
+  const tried = await page(() => {
+    const g = window.__game; g.enterPrep(); g.player.gear.boots = null; g.player.gear.sigil = null;
+    g.player.gearMods.sigilPower = null;
+    g.useBootDash();
+    const dash = { moving: g.player.dash.timer > 0, cooldown: g.player.dash.cooldown, card: document.querySelector('#wave-banner').textContent };
+    g.useRelic();
+    return { dash, power: document.querySelector('#wave-banner').textContent };
+  });
+  check('the safe room lets you try the dash and the sigil power', tried.dash.moving && tried.dash.cooldown === 0 && /SPUR DASH/.test(tried.dash.card) && /HOLD THE BELL|HARE/.test(tried.power), JSON.stringify(tried));
+
   await page(() => window.__game.resetRun());
   const runReset = await page(() => ({
     cooldown: window.__game.player.relic.cooldown,

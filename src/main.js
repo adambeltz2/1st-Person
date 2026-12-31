@@ -107,7 +107,7 @@ const els = {
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   padbindGrid: $('padbind-grid'), btnPadReset: $('btn-pad-reset'), padbindNote: $('padbind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
-  invStats: $('inv-stats'), invGear: $('inv-gear'), invGrid: $('inv-grid'), invCage: $('inv-cage'), invCageBlock: $('inv-cage-block'), invCageHint: $('inv-cage-hint'), invActions: $('inv-actions'),
+  invStats: $('inv-stats'), invGear: $('inv-gear'), invGrid: $('inv-grid'), invCage: $('inv-cage'), invCageBlock: $('inv-cage-block'), invCageHint: $('inv-cage-hint'), invKey: $('inv-key'), lookClick: $('look-click'), lookBlocked: $('look-blocked'), invActions: $('inv-actions'),
   echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
   btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'), practiceTimer: $('practice-timer'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
@@ -1125,8 +1125,21 @@ function updatePlayer(dt, t) {
 // Sigil active power
 // ---------------------------------------------------------------------------
 // Use the worn sigil's power once, then start its cooldown.
+// In the safe room both powers can be tried, worn or not, with a card saying what they do.
+let demoPower = 0;
+function tryRelic() {
+  const worn = SIGIL_POWERS[player.gearMods.sigilPower];
+  // With no sigil on, take turns showing the two powers there are.
+  const power = worn || Object.values(SIGIL_POWERS)[demoPower++ % 2];
+  if (power.id === 'hare') player.relic.speedTimer = RELIC_HARE_SPEED_TIME;
+  showBanner(worn ? 'YOUR SIGIL POWER' : 'SIGIL POWER · TRY IT', power.name.toUpperCase(),
+    `${power.desc} In a fight: once every ${power.cooldown}s.${worn ? '' : ' Wear a sigil to get one.'}`, 4200, false);
+  audio.sigilPower(power.id);
+}
+
 function useRelic() {
-  if (state.mode !== 'playing' || state.prep) return;
+  if (state.mode !== 'playing') return;
+  if (state.prep) { tryRelic(); return; }
   const power = SIGIL_POWERS[player.gearMods.sigilPower];
   if (!power || player.relic.cooldown > 0) return; // no sigil: no prompt and no action
   const c = state.clock;
@@ -1189,17 +1202,21 @@ function updateRelicHud() {
 // ---------------------------------------------------------------------------
 // Dash along the way you are moving, or along your view when standing still.
 function useBootDash() {
-  if (state.mode !== 'playing' || state.prep) return;
-  if (!player.gear.boots) return;
+  if (state.mode !== 'playing') return;
+  if (!player.gear.boots && !state.prep) return;
   const d = player.dash;
-  if (d.cooldown > 0 || d.timer > 0) return;
+  if ((d.cooldown > 0 && !state.prep) || d.timer > 0) return; // no waiting while you practise
   let dx = player.moveDirX, dz = player.moveDirZ;
   if (Math.hypot(dx, dz) < 0.1) { dx = -Math.sin(player.yaw); dz = -Math.cos(player.yaw); }
   const len = Math.hypot(dx, dz) || 1;
   d.dirX = dx / len;
   d.dirZ = dz / len;
   d.timer = BOOT_DASH_TIME;
-  d.cooldown = BOOT_DASH_COOLDOWN;
+  d.cooldown = state.prep ? 0 : BOOT_DASH_COOLDOWN;
+  if (state.prep) {
+    showBanner(player.gear.boots ? 'YOUR BOOTS' : 'BOOT POWER · TRY IT', 'SPUR DASH',
+      `A burst the way you are moving. In a fight: once every ${BOOT_DASH_COOLDOWN}s.${player.gear.boots ? '' : ' Wear boots to get it.'}`, 3200, false);
+  }
   player.vel.x = d.dirX * BOOT_DASH_SPEED;
   player.vel.z = d.dirZ * BOOT_DASH_SPEED;
   audio.swing();
@@ -2000,7 +2017,10 @@ function updateHudDynamic(dt) {
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
   else if (state.war) objective = war.objective();
-  else if (state.prep) objective = 'PREP ROOM · VISIT THE GUN CAGE · GOLD GATE WHEN READY';
+  else if (state.prep) {
+    const keys = state.touch ? 'DASH AND POWER' : `${actionKeyLabel(settings, 'dash')} DASH AND ${actionKeyLabel(settings, 'relic')} POWER`;
+    objective = `PREP ROOM · GUN CAGE · TRY ${keys} · GOLD GATE WHEN READY`;
+  }
   else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
@@ -2717,8 +2737,8 @@ function setupTouch() {
     ammo: () => { const w = activeWeapon(); return !w ? '' : w.infinite ? '∞' : w.mag; },
     available: {
       use: () => !!state.nearestPickup,
-      dash: () => !!player.gear.boots && player.dash.cooldown <= 0,
-      power: () => !!player.gear.sigil && player.relic.cooldown <= 0 && state.clock.active,
+      dash: () => state.prep || (!!player.gear.boots && player.dash.cooldown <= 0),
+      power: () => state.prep || (!!player.gear.sigil && player.relic.cooldown <= 0 && state.clock.active),
       next: () => ownedCount() > 1,
       bomb: () => player.bombCooldown <= 0 && !state.prep && state.waveInProgress,
       strike: enemyInReach,
