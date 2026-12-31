@@ -1,6 +1,6 @@
 // Loot on the floor, walking over it, and the Ash Market stall.
 import * as THREE from 'three';
-import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf } from './loot.js';
+import { rarityOf, RARITIES, GEAR_SLOTS, generateGear, generateWeapon, gearStatText, GEAR_SETS, elementOf, statDelta } from './loot.js';
 import { colorblindOn, RARITY_SHAPES } from './palette.js';
 import { buildWeaponModel } from './viewmodel.js';
 import { mergeStatic } from './merge.js';
@@ -383,7 +383,7 @@ export function createPickups({
 
   function updateInteractPrompt(nearest) {
     const gearHere = nearest && nearest.kind === 'gear' ? nearest.gear : null;
-    const key = nearest ? `${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : ownedCount()}` : 'none';
+    const key = nearest ? `${nearest.id}:${state.waveInProgress}:${gearHere ? (player.gear[gearHere.slot] ? player.gear[gearHere.slot].id : 'none') : `${ownedCount()}:${player.slot}`}` : 'none';
     if (state.promptKey === key) return;
     state.promptKey = key;
     if (!nearest) {
@@ -436,8 +436,19 @@ export function createPickups({
     const w = nearest.weapon;
     const rc = rarityOf(w);
     const el = elementOf(w);
+    // Set the gun on the ground beside the one in your hands.
+    const held = player.weapons[player.slot];
+    const full = ownedCount() >= 4;
+    const versus = held ? [
+      ['DPS', w.dps, held.dps],
+      ['DMG', w.stats.damage * w.stats.pellets, held.stats.damage * held.stats.pellets],
+      ['MAG', w.infinite ? Infinity : w.stats.mag, held.infinite ? Infinity : held.stats.mag],
+    ].map(([label, now, was]) => {
+      const { cls, arrow } = statDelta(now, was);
+      return `${label} ${now === Infinity ? '∞' : now} <span class="cmp ${cls}">${arrow}</span>`;
+    }).join(' · ') : '';
     els.interactPrompt.style.setProperty('--rc', rc.color);
-    els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div></div><span class="ip-hint">${ownedCount() >= 4 ? 'SWAP' : 'PICK UP'}</span>`;
+    els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${rc.label} ${w.typeName.toUpperCase()}</span><span class="ip-meta">LV ${w.level}${w.element !== 'none' ? ` · ${el.label}` : ''}${w.legendary ? ' · RED TEXT' : ''}</span></div><div class="ip-name">${w.name}</div>${versus ? `<div class="ip-gear">${versus}</div><div class="ip-gear">${full ? 'Drops' : 'You hold'} ${held.name}</div>` : ''}</div><span class="ip-hint">${full ? 'SWAP' : 'PICK UP'}</span>`;
     els.interactPrompt.classList.remove('hidden');
   }
 

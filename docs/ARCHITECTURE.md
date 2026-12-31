@@ -60,7 +60,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/gamepad.js` | Pure gamepad helper: deadzones, stick aim curve, trigger and button mapping, controller button bindings and just-pressed edges. No DOM dependency, checked by `npm run check`. |
 | `src/dungeon.js` | `generateLayout()` (rooms, corridors, arena pits, props, spawns, waves, rune gate, floor metrics), `floorKind()`, `CHAMPIONS` and `championFor()`, Ash Clock limit/grade/carry helpers, `buildDungeon()` meshes and portal animation. |
 | `src/loot.js` | Rarity, element, weapon type and manufacturer tables; `generateWeapon()`; gun legendaries; `generateGear()`, gear slots, stat info, affix pools, gear sets, gear legendaries; salvage and bench upgrade helpers (`upgradePrice`, `upgradeItem`); SVG icons for guns and gear. |
-| `src/ui.js` | HTML builders for gun cards, incoming-swap cards, menu cards, gear cards and empty slots. |
+| `src/ui.js` | HTML builders for gun cards, menu cards, gear cards and empty slots. |
 | `src/grit.js` | The look: `GrittyToonMaterial` (procedural grime sheet, projected in object space; used by `toonMaterial()`; ground soot is on for level geometry and off with `soot: false` for creatures, viewmodels and loot) and `createInkPass()` (depth-based ink lines, shadow hatching, grade and film grain; `uGrain` and `uHatch` turn grain and hatching off; reads the depth texture from the scene render target passed to it). |
 | `src/enemies.js` | Enemy stat table, layered procedural models built from lathe profiles, rounded plates, torus trim and swept tubes (coats, masks, respirators, horns, antlers, halo, core, weapons), animation, hit flash. Models face +Z; limb pivots sit at the joints and `parts.head` marks headshots. Each kind is built and merged once, then cloned (see Enemy models and hit testing). |
 | `src/world.js` | Ground, walls, props, lighting, collision `resolve()`, hit meshes pushed into `world` for shooting. |
@@ -175,7 +175,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 
 - `fireWeapon()` raycasts `state.rayTargets` (world hit meshes + living enemy meshes) with spread, crit and element logic; hits go through `applyDamage()`. All health loss, including damage over time, goes through `damageHealth()`, which applies the champion ward, lifesteal and summon thresholds. Add new on-damage rules there.
 - `killEnemy()` adds kills, credits and XP, applies on-kill gear effects, drops loot (`spawnDrops`) and calls `maybeEndFloor()`.
-- Weapon pickups (`kind: 'weapon'`) need `E`; if all four gun slots are full the Field Arsenal opens in swap mode. Gear, health and ammo use other pickup kinds. Weapon and gear pickups use the same "nearest lootable" prompt; health and ammo are auto-collected on contact.
+- Weapon pickups (`kind: 'weapon'`) need `E`; if all four gun slots are full, `E` swaps it with the held gun, which takes its place on the ground. Gear, health and ammo use other pickup kinds. Weapon and gear pickups use the same "nearest lootable" prompt; health and ammo are auto-collected on contact.
 - `addXp()` levels the player (drop level only; refills health/shield) and never changes max stats.
 
 ## Enemy models and hit testing

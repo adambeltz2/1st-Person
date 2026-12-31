@@ -5,7 +5,7 @@
   "start_url": "/1st-Person/",
   "scope": "/1st-Person/",
   "display": "standalone",
-  "orientation": "any",
+  "orientation": "landscape",
   "background_color": "#0b070c",
   "theme_color": "#0b070c",
   "icons": [
