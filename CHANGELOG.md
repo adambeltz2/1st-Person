@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+
+### Changed
+
+- The exit line to the gate is much easier to follow: a wider band of arrows on a dark strip, with small arrows floating above it. Reduce flash stops its pulsing (#337).
+
 ## [1.49.0] - 2026-12-30
 
 ### Added
