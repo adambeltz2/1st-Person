@@ -3955,7 +3955,8 @@ textarea:focus-visible,
 /* A phone held sideways is very short: shrink the HUD and drop the keyboard reminder. */
 @media (max-height: 500px) and (orientation: landscape) {
   .hud-top-left, .hud-top-center, .hud-top-right, .hud-bottom-right, .tutorial-card, .interact-prompt { zoom: 0.62; }
-  .hud-bottom-left, .minimap { display: none; }
+  .hud-bottom-left { display: none; }
+  .minimap { left: 10px; top: 66px; width: 96px; height: 96px; }
 }
 
 /* Touch controls. They sit above the HUD and below the menus. */

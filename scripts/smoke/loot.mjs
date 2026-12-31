@@ -332,6 +332,28 @@ export default async function loot({ page, until, key, check, startRun }) {
   check('each Field Arsenal card has a lock toggle and a locked item cannot be salvaged', lockArsenal.locked && lockArsenal.salvageDisabled && lockArsenal.gunLocks === 2 && lockArsenal.wornLocks === 4, JSON.stringify(lockArsenal));
   await key('Escape', 'Escape');
 
+  // Stepping into a room draws its doorways on the minimap.
+  const exits = await page(() => {
+    const g = window.__game;
+    g.state.prep = false;
+    g.beginFloor(1, 1);
+    window.__quiet();
+    g.drawMinimap(1);
+    const layout = g.state.layout;
+    const ctx = document.getElementById('minimap').getContext('2d');
+    // Sample with the arrow and every other mark out of the way of the doorways.
+    g.player.pos.x = -999; g.player.pos.z = -999;
+    g.enemies.splice(0, g.enemies.length);
+    for (let i = g.pickups.length - 1; i >= 0; i--) g.pickups.splice(i, 1)[0].group.removeFromParent();
+    g.drawMinimap(1);
+    return layout.roomDoors[0].map((d) => {
+      const p = g.minimapPoint(d.x, d.z);
+      const px = ctx.getImageData(Math.floor(p.x), Math.floor(p.y), 1, 1).data;
+      return [px[0], px[1], px[2]].join();
+    });
+  });
+  check('entering a room draws its exits on the minimap', exits.length > 0 && exits.every((c) => c === '255,241,176'), JSON.stringify(exits));
+
   // The minimap marks the seen bench, market and gear, and drops each mark when it is gone.
   const mapMarks = await page(() => {
     const g = window.__game;
