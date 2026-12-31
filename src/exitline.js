@@ -4,8 +4,8 @@ import * as THREE from 'three';
 
 export const EXIT_LINE_SPEED = 1.35;     // speed multiplier while on the line
 export const EXIT_LINE_REACH = 1.25;     // how close to the line counts, in metres
-export const EXIT_LINE_WIDTH = 0.62;     // band width, in metres
-const TILE = 1.6;                        // metres of line per chevron tile
+export const EXIT_LINE_WIDTH = 0.82;     // band width, in metres
+const TILE = 1.25;                       // metres of line per arrow tile
 const NAV = 0.7;                         // navigation node spacing, in metres
 const PROP_PAD = 0.35;                   // gap kept from props along the line
 const SAMPLE = 0.4;                      // step used to test a straight run of floor
@@ -182,36 +182,71 @@ export function exitLineNear(path, x, z, reach = EXIT_LINE_REACH) {
   return false;
 }
 
-// A tile with one chevron pointing toward the gate (increasing u).
+// One tile of the band: bright edge rails and a bold arrow pointing toward the gate
+// (increasing u), outlined in black so it reads on pale floors too.
 function makeLineTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 64;
+  c.width = c.height = 128;
   const k = c.getContext('2d');
-  k.lineCap = 'round';
+  k.fillStyle = 'rgba(190, 110, 20, 0.2)';
+  k.fillRect(0, 0, 128, 128);
+  for (const y of [4, 112]) {
+    k.fillStyle = '#c9801a';
+    k.fillRect(0, y, 128, 12);
+  }
+  k.beginPath();
+  k.moveTo(22, 24);
+  k.lineTo(66, 24);
+  k.lineTo(114, 64);
+  k.lineTo(66, 104);
+  k.lineTo(22, 104);
+  k.lineTo(70, 64);
+  k.closePath();
   k.lineJoin = 'round';
-  k.strokeStyle = 'rgba(255, 196, 100, 0.8)';
-  k.lineWidth = 4;
-  k.beginPath();
-  k.moveTo(0, 32);
-  k.lineTo(64, 32);
+  k.strokeStyle = '#1a0c02';
+  k.lineWidth = 10;
   k.stroke();
-  k.strokeStyle = 'rgba(255, 224, 150, 1)';
-  k.lineWidth = 11;
-  k.beginPath();
-  k.moveTo(16, 9);
-  k.lineTo(46, 32);
-  k.lineTo(16, 55);
-  k.stroke();
+  k.fillStyle = '#e9a92c';
+  k.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
+// A small solid arrow, flat, pointing along +x. It floats above the line.
+function arrowGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.2, 0.22);
+  shape.lineTo(0, 0.22);
+  shape.lineTo(0.24, 0);
+  shape.lineTo(0, -0.22);
+  shape.lineTo(-0.2, -0.22);
+  shape.lineTo(0.04, 0);
+  shape.closePath();
+  // Flat, then nose-up, so it is not seen edge-on from eye height.
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateZ(0.75);
+}
+
+// Where a distance along the path lands, and which way the path runs there.
+function pointAt(points, distance) {
+  let left = distance;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (left <= len || i === points.length - 1) {
+      const t = len ? Math.min(1, left / len) : 0;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(-(b.z - a.z), b.x - a.x) };
+    }
+    left -= len;
+  }
+  return null;
+}
+
 // A flat ribbon along the path, at floor height.
-function ribbonGeometry(points) {
-  const y = 0.065;
+function ribbonGeometry(points, width, y) {
   const pos = [], uv = [], index = [];
   let run = 0;
   for (let i = 0; i < points.length; i++) {
@@ -229,7 +264,7 @@ function ribbonGeometry(points) {
       scale = Math.min(2.2, 1 / Math.max(0.35, Math.sqrt(Math.max(0.06, (1 + dot) / 2))));
       run += Math.hypot(p.x - prev.x, p.z - prev.z);
     }
-    const w = (EXIT_LINE_WIDTH / 2) * scale;
+    const w = (width / 2) * scale;
     const nx = -az, nz = ax;
     pos.push(p.x + nx * w, y, p.z + nz * w, p.x - nx * w, y, p.z - nz * w);
     const u = run / TILE;
@@ -246,28 +281,45 @@ function ribbonGeometry(points) {
   return geo;
 }
 
-// The line mesh and its state. Lives outside the floor group so it can change
-// whenever a floor is cleared, and is hidden on every floor change.
+// The line and its state. Lives outside the floor group so it can change whenever a
+// floor is cleared, and is hidden on every floor change. Four cheap layers: a dark strip
+// for contrast, a soft glow, the arrow band, and small arrows floating above it.
+const MAX_ARROWS = 48;
+const ARROW_GAP = 3.2;    // metres between floating arrows
+const ARROW_START = 2.2;  // none right under the player
+const ARROW_HEIGHT = 0.55; // knee height, so enemies and loot stay in view
+
 export function createExitLine(scene) {
   const tex = makeLineTexture();
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex, color: 0xffc24a, transparent: true, opacity: 0.92,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  const flat = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false };
+  const shadeMat = new THREE.MeshBasicMaterial({ ...flat, color: 0x100703, opacity: 0.6 });
+  const glowMat = new THREE.MeshBasicMaterial({ ...flat, color: 0xff9a1f, opacity: 0.08, blending: THREE.AdditiveBlending });
+  const bandMat = new THREE.MeshBasicMaterial({ ...flat, map: tex });
+  const arrowMat = new THREE.MeshBasicMaterial({ ...flat, color: 0xffd86a });
+  const shade = new THREE.Mesh(new THREE.BufferGeometry(), shadeMat);
+  const glow = new THREE.Mesh(new THREE.BufferGeometry(), glowMat);
+  const band = new THREE.Mesh(new THREE.BufferGeometry(), bandMat);
+  const arrows = new THREE.InstancedMesh(arrowGeometry(), arrowMat, MAX_ARROWS);
+  const layers = [[shade, 1.15, 0.05], [glow, 1.7, 0.056], [band, EXIT_LINE_WIDTH, 0.065]];
+  const group = new THREE.Group();
+  group.name = 'exit-line';
+  group.visible = false;
+  [shade, glow, band, arrows].forEach((m, i) => {
+    m.frustumCulled = false;
+    m.renderOrder = 1 + i;
+    m.userData.noHit = true; // light on the ground, not a solid object
+    m.raycast = () => {};
+    group.add(m);
   });
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-  mesh.name = 'exit-line';
-  mesh.visible = false;
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
-  mesh.userData.noHit = true; // light on the ground, not a solid object
-  scene.add(mesh);
+  scene.add(group);
+  const dummy = new THREE.Object3D();
   let path = [];
   let length = 0;
 
   function hide() {
     path = [];
     length = 0;
-    mesh.visible = false;
+    group.visible = false;
   }
 
   // Draw the line from the player's current spot to the gate. Returns true when it is shown.
@@ -278,23 +330,45 @@ export function createExitLine(scene) {
     let total = 0;
     for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     if (pts.length < 2 || total < 0.6) return false;
-    mesh.geometry.dispose();
-    mesh.geometry = ribbonGeometry(pts);
-    mesh.visible = true;
+    for (const [mesh, width, y] of layers) {
+      mesh.geometry.dispose();
+      mesh.geometry = ribbonGeometry(pts, width, y);
+    }
+    group.visible = true;
     path = pts;
     length = total;
+    placeArrows(0, false);
     return true;
   }
 
-  function update(dt, time) {
-    if (!mesh.visible) return;
-    tex.offset.x -= dt * 1.1; // chevrons march toward the gate
-    mat.opacity = 0.8 + 0.14 * Math.sin(time * 4.2);
+  // Arrows drift toward the gate. Unless `calm`, a swell of size runs along them.
+  function placeArrows(time, calm) {
+    const drift = (time * 1.4) % ARROW_GAP;
+    let n = 0;
+    for (let d = ARROW_START + drift; d < length - 0.5 && n < MAX_ARROWS; d += ARROW_GAP) {
+      const p = pointAt(path, d);
+      const wave = calm ? 0 : Math.max(0, Math.sin(d * 0.55 - time * 5)) ** 4;
+      dummy.position.set(p.x, ARROW_HEIGHT + (calm ? 0 : Math.sin(time * 3 + d) * 0.05), p.z);
+      dummy.rotation.set(0, p.yaw, 0);
+      dummy.scale.setScalar(1 + wave * 0.6);
+      dummy.updateMatrix();
+      arrows.setMatrixAt(n++, dummy.matrix);
+    }
+    arrows.count = n;
+    arrows.instanceMatrix.needsUpdate = true;
+  }
+
+  // `calm` (the reduce flash setting) stops the pulsing; the arrows still march.
+  function update(dt, time, calm = false) {
+    if (!group.visible) return;
+    tex.offset.x -= dt * 1.1; // the band's arrows march toward the gate
+    glowMat.opacity = calm ? 0.08 : 0.08 + 0.05 * Math.sin(time * 4.2);
+    placeArrows(time, calm);
   }
 
   return {
-    show, hide, update, near: (x, z) => exitLineNear(path, x, z), mesh,
-    get active() { return mesh.visible; },
+    show, hide, update, near: (x, z) => exitLineNear(path, x, z), mesh: group,
+    get active() { return group.visible; },
     get path() { return path; },
     get length() { return length; },
   };

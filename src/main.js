@@ -2124,7 +2124,7 @@ const animate = guardLoop((now) => {
   audio.setMusicDuck(state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
   world.update(dt, sceneTime);
-  exitLine.update(dt, sceneTime);
+  exitLine.update(dt, sceneTime, settings.reduceFlash);
   sparks.update(dt);
   dust.update(dt);
   updateTracers(dt);
