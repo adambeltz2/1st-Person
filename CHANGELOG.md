@@ -4,12 +4,18 @@ All notable changes to DUST & BONE are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project uses [semantic versioning](https://semver.org/): `vX.Y.Z` tags on GitHub match the `version` in `package.json`.
 
-## [1.59.0] - 2026-12-31
+## [Unreleased]
 
 ### Added
 
 - The title and death screens warn you when you are not signed in and could lose progress.
 - Lifetime stats (play-throughs, deaths, wins, floors, deepest depth, level, kills) are kept, and saved to your Google account when you are signed in. The database rules must be published again for this.
+
+### Fixed
+
+- Red barrels now stand in front of most packs and out in the arena, so you can shoot them.
+
+## [1.59.0] - 2026-12-31
 
 ### Changed
 
@@ -21,7 +27,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
-- Red barrels now stand in front of most packs and out in the arena, so you can shoot them.
 - Better and worse stat changes show green and red. Loadout guns are no longer compared across different gun types.
 - Resuming with Esc no longer warns that mouse capture is blocked: one click takes the mouse back without firing.
 
