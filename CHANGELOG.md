@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-31
+
 ### Added
 
 - Field Codex enemy pages now show a picture of each enemy you have met. Unmet enemies stay hidden (#297).
