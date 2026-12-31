@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { softBox, toonMaterial, ink, boxMesh, cylMesh, mesh, glowMaterial, clamp, makeGlowTexture, makeFlameTexture, latheMesh, roundedBoxMesh } from './render.js';
 import { saltTexture, crag, rockMaterials } from './saltflats.js';
 import { mergeStatic } from './merge.js';
+import { buildWalls } from './walls.js';
 import { THEMES } from './themes.js';
 
 // ---------------------------------------------------------------------------
@@ -1192,9 +1193,8 @@ export function buildDungeon(layout, renderer) {
   hitMeshes.push(floorMesh);
 
   // --- Walls (merged edge segments) ----------------------------------------
-  const baseH = WALL_H - 1.05;
-  for (const w of layout.walls) {
-    if (salt) {
+  if (salt) {
+    for (const w of layout.walls) {
       // A solid footing stops shots; the crags on top give the ridge its shape.
       const footing = new THREE.Mesh(softBox(w.w, 2.4, w.d, 1), rocks[2]);
       footing.position.set(w.x, 1.2, w.z);
@@ -1208,54 +1208,12 @@ export function buildDungeon(layout, renderer) {
         const rock = crag(rockRnd, 2.6 + rockRnd() * 1.4, 2.6 + rockRnd() * 3.4, rocks[i % 2]);
         stand(w.x + (alongX ? at : 0), w.z + (alongX ? 0 : at), rock);
       }
-      continue;
     }
-    const base = new THREE.Mesh(softBox(w.w, baseH, w.d, 1), stoneMat);
-    base.position.set(w.x, baseH / 2, w.z);
-    base.receiveShadow = true;
-    ink(base, 1.016);
-    group.add(base);
-    // Plinth, carved course lines and a cornice break up the long wall faces.
-    const plinth = new THREE.Mesh(softBox(w.w + 0.16, 0.6, w.d + 0.16, 1), darkStone);
-    plinth.position.set(w.x, 0.3, w.z);
-    plinth.receiveShadow = true;
-    ink(plinth, 1.03);
-    group.add(plinth);
-    const courseA = new THREE.Mesh(softBox(w.w + 0.06, 0.055, w.d + 0.06, 1), darkStone);
-    courseA.position.set(w.x, 1.52, w.z);
-    group.add(courseA);
-    const courseB = new THREE.Mesh(softBox(w.w + 0.06, 0.055, w.d + 0.06, 1), darkStone);
-    courseB.position.set(w.x, 2.78, w.z);
-    group.add(courseB);
-    const top = new THREE.Mesh(softBox(w.w + 0.3, 1.05, w.d + 0.3, 1), stoneTopMat);
-    top.position.set(w.x, baseH + 0.525, w.z);
-    top.receiveShadow = true;
-    ink(top, 1.035);
-    group.add(top);
-    const cornice = new THREE.Mesh(softBox(w.w + 0.24, 0.2, w.d + 0.24, 1), darkStone);
-    cornice.position.set(w.x, baseH - 0.02, w.z);
-    cornice.receiveShadow = true;
-    ink(cornice, 1.035);
-    group.add(cornice);
-    // A thin ochre line under the cap gives the walls a worn painted band.
-    const band = new THREE.Mesh(softBox(w.w + 0.1, 0.16, w.d + 0.1, 1), ochreMat);
-    band.position.set(w.x, baseH - 0.28, w.z);
-    group.add(band);
-    // Carved pilasters along long walls give scale and a rhythm of light and shade.
-    const alongX = w.w >= w.d;
-    const span = alongX ? w.w : w.d;
-    if (span >= 9) {
-      const count = Math.min(10, Math.floor((span - 3) / 4.6));
-      for (let i = 0; i < count; i++) {
-        const offset = -span / 2 + 2.3 + i * ((span - 4.6) / Math.max(1, count - 1));
-        const pil = roundedBoxMesh(alongX ? 0.46 : w.w + 0.17, baseH - 0.35, alongX ? w.d + 0.17 : 0.46, 0.075, stoneTopMat, {
-          pos: [w.x + (alongX ? offset : 0), (baseH - 0.35) / 2, w.z + (alongX ? 0 : offset)],
-          receiveShadow: true, ink: 1.028,
-        });
-        group.add(pil);
-      }
-    }
-    hitMeshes.push(base, top);
+  } else {
+    buildWalls({
+      style: theme.walls, layout, group, hits: hitMeshes, rnd: makeRng((layout.seed ^ 0x3a11) >>> 0),
+      mats: { stone: stoneMat, stoneTop: stoneTopMat, dark: darkStone, trim: ochreMat, iron: ironMat },
+    });
   }
 
   // --- Pillars --------------------------------------------------------------

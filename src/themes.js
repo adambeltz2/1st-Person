@@ -6,6 +6,7 @@ export const THEMES = {
   // Depths 1 to 5: the ash crypts, the look the Pit has always had.
   ash: {
     name: 'ASH CRYPTS',
+    walls: 'scrap',
     decor: null,
     stone: 0x3a2c35, stoneTop: 0x54404a, trim: 0x8a5a2c, dark: 0x241c25, pillar: 0x4c3c46, pillarLight: 0x6c5962, band: 0x8a5629,
     rune: 0xffa13a, ground: 0xffffff, flame: 0xffffff, lamp: 0xff7c35, glow: 0xff7b2a, mist: null, mood: null,
@@ -13,6 +14,7 @@ export const THEMES = {
   // Depths 6 to 10: the ember workshops, soot-black brick, rust and red heat.
   ember: {
     name: 'EMBER WORKS',
+    walls: 'arches',
     decor: 'forge',
     stone: 0x4a2a22, stoneTop: 0x6a3a2a, trim: 0xb8621e, dark: 0x221816, pillar: 0x553029, pillarLight: 0x7a4634, band: 0xb46a2a,
     rune: 0xff5a1e, ground: 0xffd2b4, flame: 0xffc8a0, lamp: 0xff5c22, glow: 0xff5a1a, mist: 0x8a3a22,
@@ -21,6 +23,7 @@ export const THEMES = {
   // Depths 11 to 15: the bone choir halls, pale stone under a cold green sky.
   bone: {
     name: 'BONE CHOIR',
+    walls: 'ruins',
     decor: 'ossuary',
     stone: 0x5e5a50, stoneTop: 0x8c8674, trim: 0xc8bc98, dark: 0x302e2a, pillar: 0x6e6a5c, pillarLight: 0xa8a18a, band: 0xc0b490,
     rune: 0x8cf0c8, ground: 0xc8dcd0, flame: 0xc8ffe0, lamp: 0x9ae8c0, glow: 0x70d8a8, mist: 0x4a7a68,
