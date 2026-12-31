@@ -48,6 +48,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/pilgrim.js` | The Fuse Pilgrim model. |
 | `src/foes.js` | Enemy behaviour: chasing, attacking, the Fuse Pilgrim's fuse and dying. |
 | `src/bestiary.js` | The enemy pages of the Field Codex. |
+| `src/enemyart.js` | Codex pictures: draws each enemy model once into a small off-screen image, one kind per idle slice. |
 | `src/bolts.js` | Enemy shots: making, flying and hitting. |
 | `src/clock.js` | The Ash Clock: timer, grades, rewards and its HUD. |
 | `src/relic.js` | Active sigil powers: the power for each worn sigil, the cooldown helper and the tuning constants. No DOM dependency, checked by `npm run check`. |

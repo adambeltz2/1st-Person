@@ -177,6 +177,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/quality.js` | The Low / High / Max graphics levels. |
 | `src/bestiary.js` | The enemy pages of the Field Codex. |
+| `src/enemyart.js` | Enemy pictures for the Field Codex. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
 | `src/damage.js` | Damage to enemies, elemental and legendary effects, damage over time. |
 | `src/options.js` | The pause screen's settings, key bindings and accessibility switches. |

@@ -56,7 +56,7 @@ export function pageHTML(page) {
   return `<article class="codex-page unlocked" data-page="${page.id}">${head}<p>${esc(page.text)}</p></article>`;
 }
 
-export function createCodex({ els, state, champion, warWins, audio, ensurePadFocus, readStorage, writeStorage }) {
+export function createCodex({ els, state, champion, warWins, audio, ensurePadFocus, readStorage, writeStorage, enemyArt }) {
   let from = 'menu'; // the screen that comes back when the codex closes
   let met = null; // enemy kinds met on this device
   const seen = () => (met ||= metKinds(readStorage(BESTIARY_KEY)));
@@ -84,7 +84,11 @@ export function createCodex({ els, state, champion, warWins, audio, ensurePadFoc
     if (els.codexPages) els.codexPages.innerHTML = pages.map(pageHTML).join('');
     const foes = bestiaryPages(seen());
     if (els.bestiaryCount) els.bestiaryCount.textContent = `${foes.filter((p) => p.unlocked).length} / ${foes.length} MET`;
-    if (els.bestiaryPages) els.bestiaryPages.innerHTML = foes.map(bestiaryHTML).join('');
+    if (els.bestiaryPages) {
+      els.bestiaryPages.innerHTML = foes.map(bestiaryHTML).join('');
+      // Met enemies show their model picture; it is drawn in idle time after the page opens.
+      if (enemyArt) for (const p of foes) if (p.unlocked) enemyArt.paint(els.bestiaryPages.querySelector(`.codex-art[data-art="${p.kind}"]`), p.kind);
+    }
     const loot = legendaryPages(collected());
     if (els.legendaryCount) els.legendaryCount.textContent = `${loot.filter((p) => p.unlocked).length} / ${loot.length} FOUND`;
     if (els.legendaryPages) els.legendaryPages.innerHTML = loot.map(legendaryHTML).join('');

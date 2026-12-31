@@ -491,6 +491,8 @@ check('the Field Manual lists the boot dash control and effect', manualBlock.inc
 check('every enemy has one codex page', BESTIARY.map((b) => b.kind).sort().join() === Object.keys(ENEMY_INFO).filter((k) => !ENEMY_INFO[k].prop).sort().join());
 const foePages = bestiaryPages(metKinds(['husk', 'nonsense']));
 check('enemy pages hide the name until met', foePages.filter((p) => p.unlocked).map((p) => p.kind).join() === 'husk' && foePages.every((p) => bestiaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked) && metKinds('broken').size === 0);
+const huskPage = foePages.find((p) => p.kind === 'husk'), stalkerPage = foePages.find((p) => p.kind === 'stalker');
+check('met enemy pages hold a picture frame and unmet pages stay text only', bestiaryHTML(huskPage).includes('class="codex-art" data-art="husk"') && !bestiaryHTML(stalkerPage).includes('codex-art') && foePages.filter((p) => p.unlocked).every((p) => bestiaryHTML(p).includes(`data-art="${p.kind}"`)));
 
 const lootPages = legendaryPages(foundNames(['Leech', 'Windstep', 'nonsense']));
 check('every legendary has a codex page that hides its name until found', lootPages.length === 17 && lootPages.filter((p) => p.unlocked).map((p) => p.name).join() === 'Leech,Windstep' && lootPages.every((p) => p.desc && p.quote && p.kind && legendaryHTML(p).includes(p.name.toUpperCase()) === p.unlocked));

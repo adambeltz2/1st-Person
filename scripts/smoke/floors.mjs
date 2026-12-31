@@ -172,6 +172,19 @@ export default async function floors({ page, until, gameSeconds, check, errors, 
   });
   check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 9 MET$/.test(shown.count), JSON.stringify(shown));
 
+  // A met enemy page draws its model picture in idle time; unmet pages have no picture frame.
+  const art = await page(() => new Promise((done) => {
+    const end = Date.now() + 8000;
+    const tick = () => {
+      const img = document.querySelector('[data-enemy="husk"] .codex-art img');
+      if (img && img.src.startsWith('data:image/png') && img.naturalWidth > 0) done({ ok: true, locked: !!document.querySelector('[data-enemy="stalker"] .codex-art') });
+      else if (Date.now() > end) done({ ok: false, timedOut: true });
+      else setTimeout(tick, 100);
+    };
+    tick();
+  }));
+  check('a met enemy shows its model picture in the codex and an unmet one does not', art.ok && !art.locked, JSON.stringify(art));
+
   // Picking up a legendary unlocks its page.
   const legendary = await page(() => {
     const g = window.__game;
