@@ -48,6 +48,7 @@ import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
+import { createTouch } from './touch.js';
 import { createResume } from './resume.js';
 import { createPresets } from './presets.js';
 import { createCombat } from './combat.js';
@@ -1028,6 +1029,7 @@ function updatePlayer(dt, t) {
   let str = (isActionDown(keys, settings.bindings, 'right') ? 1 : 0) - (isActionDown(keys, settings.bindings, 'left') ? 1 : 0);
   const pad = input.pad;
   if (pad) { fwd += -pad.moveY; str += pad.moveX; }
+  if (input.touch) { fwd += -input.touch.moveY; str += input.touch.moveX; }
   const len = Math.hypot(fwd, str);
   if (len > 1) { fwd /= len; str /= len; }
   const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
@@ -1036,7 +1038,7 @@ function updatePlayer(dt, t) {
   const mlen = Math.hypot(moveX, moveZ);
   if (mlen > 0.05) { player.moveDirX = moveX / mlen; player.moveDirZ = moveZ / mlen; }
   player.strafeAmt = str;
-  const sprintHeld = isActionDown(keys, settings.bindings, 'sprint') || (settings.toggleSprint && input.sprintToggle) || (pad && pad.sprint);
+  const sprintHeld = isActionDown(keys, settings.bindings, 'sprint') || (settings.toggleSprint && input.sprintToggle) || (pad && pad.sprint) || input.touch?.sprint;
   const wantSprint = sprintHeld && fwd > 0.1 && player.grounded && !player.reloading && !input.fireHeld && !wantsAim();
   if (player.sprinting && !wantSprint) player.sprinting = false;
   else if (wantSprint) player.sprinting = true;
@@ -2109,6 +2111,7 @@ const animate = guardLoop((now) => {
   if (state.mode !== 'paused' && state.mode !== 'inventory' && state.mode !== 'market') state.time += dt;
   sceneTime += dt;
   pollGamepad(dt);
+  touch?.update();
   const t = state.time;
   // Menus, pause and death screens drop the sights.
   if (state.mode !== 'playing') dropAim();
@@ -2435,7 +2438,7 @@ function enterFromTitle() {
 const {
   spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => actionKeyLabel(settings, 'interact'),
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (...args) => pickupWeapon(...args), pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')),
   onBountyEvent: (...args) => bountyEvent(...args),
 });
 
@@ -2621,6 +2624,37 @@ if (import.meta.env.DEV) window.__game = {
 };
 
 // Phones and tablets have no way to aim or move yet, so the title screen says so.
+// Phones and tablets get on-screen controls. They never capture the mouse.
+let touch = null;
+function setupTouch() {
+  if (!touchOnlyDevice((q) => !!(window.matchMedia && window.matchMedia(q).matches))) return;
+  state.touch = true;
+  document.body.classList.add('touch');
+  touch = createTouch({
+    root: document.querySelector('#touch-controls'), state, input, player, settings, lookScale, clamp,
+    actions: {
+      jump: () => tryJump(),
+      reload: () => startReload(),
+      use: () => tryInteract(),
+      next: () => cycleWeapon(1),
+      bomb: () => throwBomb(),
+      strike: () => meleeStrike(),
+      dash: () => useBootDash(),
+      power: () => useRelic(),
+      aim: () => { input.mouseAim = !input.mouseAim; },
+      bag: () => openInventory(),
+      pause: () => openPause(),
+    },
+    ammo: () => { const w = activeWeapon(); return !w ? '' : w.infinite ? '∞' : w.mag; },
+    available: {
+      use: () => !!state.nearestPickup,
+      dash: () => !!player.gear.boots,
+      power: () => !!player.gear.sigil,
+      next: () => ownedCount() > 1,
+    },
+  });
+}
+
 function showTouchNote() {
   if (!els.touchNote) return;
   const touchOnly = touchOnlyDevice((q) => !!(window.matchMedia && window.matchMedia(q).matches));
@@ -2645,6 +2679,7 @@ function boot() {
   syncSettingsUI(false);
   renderKeybinds();
   tutorial.refreshSkipButton();
+  setupTouch();
   showTouchNote();
   registerEvents();
   applySeedLink();

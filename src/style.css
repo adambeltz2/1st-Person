@@ -3955,3 +3955,33 @@ textarea:focus-visible,
   .hud-top-left, .hud-top-center, .hud-top-right, .hud-bottom-right, .tutorial-card, .interact-prompt { zoom: 0.62; }
   .hud-bottom-left, .minimap { display: none; }
 }
+
+/* Touch controls. They sit above the HUD and below the menus. */
+.touch-controls { position: absolute; inset: 0; z-index: 6; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch-btn {
+  position: absolute; width: 54px; height: 54px; border-radius: 50%; padding: 0;
+  border: 2px solid rgba(255, 226, 184, 0.55); background: rgba(11, 8, 13, 0.5); color: #ffe9c6;
+  font: 700 10px/1.1 inherit; letter-spacing: 0.08em; touch-action: none;
+}
+.touch-btn.down { background: rgba(255, 168, 45, 0.6); }
+.tb-fire { right: 22px; bottom: 56px; width: 84px; height: 84px; font-size: 13px; }
+.tb-fire small { display: block; margin-top: 3px; font-size: 16px; letter-spacing: 0; }
+.tb-jump { right: 120px; bottom: 16px; }
+.tb-aim { right: 118px; bottom: 84px; }
+.tb-reload { right: 182px; bottom: 16px; }
+.tb-strike { right: 20px; bottom: 154px; }
+.tb-bomb { right: 82px; bottom: 154px; }
+.tb-use { right: 150px; bottom: 140px; width: 66px; height: 66px; border-color: #ffc24a; }
+.tb-next { right: 248px; bottom: 16px; }
+.tb-dash { left: 14px; bottom: 14px; }
+.tb-power { left: 76px; bottom: 14px; }
+.tb-pause { right: 27%; top: 8px; width: 40px; height: 40px; }
+.tb-bag { right: calc(27% + 48px); top: 8px; width: 40px; height: 40px; }
+.touch-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255, 226, 184, 0.45); background: rgba(11, 8, 13, 0.3); pointer-events: none; }
+.touch-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 226, 184, 0.6); }
+.touch-turn { display: none; position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 10px 16px; background: rgba(11, 8, 13, 0.9); color: #ffe9c6; font-weight: 700; white-space: nowrap; pointer-events: none; }
+@media (orientation: portrait) { .touch-turn { display: block; } }
+/* Keyboard reminders mean nothing on a phone, and the fire button needs the corner. */
+.touch .hud-bottom-left, .touch .tutorial-card { display: none; }
+.touch .hud-bottom-right { right: auto; left: 50%; bottom: 4px; transform: translateX(-70%) scale(0.55); transform-origin: bottom center; }
+.touch .hud-bottom-right .weapon-panel { display: none; }

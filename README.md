@@ -46,6 +46,10 @@ npm run dev -- --port 3000 --strictPort
 
 CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high`, `npm run test:rules` and `npm run smoke` on pull requests and on pushes to `main`.
 
+## Touch (phones and tablets)
+
+On a touch-only device the game shows its own controls during a run: a stick under the left thumb (push further to sprint), drag on the right to look, and buttons for fire (with ammo; drag from it to aim while shooting), sights, jump, reload, use, swap gun, strike, bomb, boot dash, sigil power, the Field Arsenal and pause. Play sideways. A run asks for full screen. There is no aim assist yet.
+
 ## How to play
 
 - **Enter the Pit.** Every depth is a fresh random floor: a dungeon of rooms and corridors, an open arena of waves, or every fifth depth a champion arena with the Bell Tyrant or The Pulpit. Clear it and the rune gate opens. A gold line on the ground leads to the gate, and walking on the line moves you 35% faster. Walk into the gate to reach the **prep room**: try your guns on targets (they show total damage and damage per second) and look over your loot with no clock, then take its gate down. Depth 10 ends the story; endless floors continue after it.
@@ -180,6 +184,7 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/themes.js` | Depth themes: stone, light, fog and wall decoration for each block of five depths. |
 | `src/tutorial.js` | First-run tips: step rules, the HUD card and the saved skip flag. |
 | `src/keys.js` | Keyboard actions, default keys, bindings and key labels. |
+| `src/touch.js` | On-screen controls for phones and tablets: move stick, drag to look, buttons. |
 | `src/gamepad.js` | Gamepad helper: deadzones, triggers, buttons, controller button bindings and touch-only detection. |
 | `src/world.js` | Floor meshes, lights, collision helpers. |
 | `src/viewmodel.js` | First-person weapon models. |
