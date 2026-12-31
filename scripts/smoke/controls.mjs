@@ -1,5 +1,5 @@
 // Keyboard, changing keys, mouse aim and a stand-in controller.
-export default async function controls({ page, send, sessionId, until, gameSeconds, key, check, startRun, reload }) {
+export default async function controls({ page, send, sessionId, until, gameSeconds, key, check, startRun, reload, sleep }) {
   await startRun();
   // Keyboard, mouse and controller.
   await page(() => { window.__game.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60); window.__from = window.__game.player.pos.clone(); });
@@ -195,4 +195,28 @@ export default async function controls({ page, send, sessionId, until, gameSecon
     return { right: await at(window.innerWidth - 1), middle: await at(window.innerWidth / 2), left: await at(0) };
   });
   check('a cursor at a screen edge keeps turning, both ways', turns.right < -0.05 && turns.left > 0.05 && Math.abs(turns.middle) < 0.001, JSON.stringify(turns));
+
+  // A phone gets on-screen controls: the left stick walks and fire shoots.
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true }, sessionId);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 3 }, sessionId);
+  await reload();
+  await page(() => { document.querySelector('#seed-input').value = 'TOUCH'; document.querySelector('#btn-start').click(); });
+  await until(() => window.__game.state.mode !== 'menu', 'a run on a phone');
+  await page(() => { const g = window.__game; g.state.slowHint = true; if (g.state.mode !== 'playing') g.resumeGame(); });
+  await until(() => !document.querySelector('#touch-controls').classList.contains('hidden'), 'the touch controls');
+  const finger = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points }, sessionId);
+  const from = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z, mag: window.__game.player.weapons[window.__game.player.slot].mag }));
+  await finger('touchStart', [{ x: 130, y: 260, id: 1 }]);
+  await finger('touchMove', [{ x: 130, y: 200, id: 1 }]);
+  await sleep(1200);
+  await finger('touchEnd', []);
+  const fire = await page(() => { const r = document.querySelector('.tb-fire').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await finger('touchStart', [{ ...fire, id: 2 }]);
+  await sleep(800);
+  await finger('touchEnd', []);
+  const after = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z, mag: window.__game.player.weapons[window.__game.player.slot].mag }));
+  check('on a phone the stick walks and fire shoots', Math.hypot(after.x - from.x, after.z - from.z) > 0.5 && after.mag < from.mag, JSON.stringify({ from, after }));
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false }, sessionId);
+  await send('Emulation.clearDeviceMetricsOverride', {}, sessionId);
+  await reload();
 }

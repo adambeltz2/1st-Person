@@ -181,7 +181,7 @@
           <h1 class="logo" aria-label="Dust and Bone">
             <span class="logo-dust">DUST</span><span class="logo-amp">&amp;</span><span class="logo-bone">BONE</span>
           </h1>
-          <div id="touch-note" class="touch-note hidden" role="note">This game needs a keyboard and mouse, or a gamepad. Touch controls are not built yet.</div>
+          <div id="touch-note" class="touch-note hidden" role="note">Touch controls are new: move with your left thumb, drag on the right to look. Turn your phone sideways. A keyboard or gamepad still plays best.</div>
           <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. You are only human: gear is your power. Beat the Ash Clock. Break the Ashen Choir. Steal their guns.</p>
           <div class="menu-actions">
             <button id="btn-continue" class="btn btn-ghost hidden" type="button">CONTINUE RUN</button>
@@ -257,7 +257,7 @@
             <span><kbd data-key="jump">SPACE</kbd> Jump</span>
             <span><kbd>PAD</kbd> Plug in and play</span>
           </div>
-          <div class="menu-note">KEYBOARD + MOUSE OR GAMEPAD · HEADPHONES RECOMMENDED</div>
+          <div class="menu-note">KEYBOARD + MOUSE, GAMEPAD OR TOUCH · HEADPHONES RECOMMENDED</div>
         </div>
       </section>
 
@@ -407,6 +407,23 @@
           </div>
         </div>
       </section>
+
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-stick" class="touch-stick hidden"><i></i></div>
+        <button type="button" class="touch-btn tb-pause" data-touch="pause">II</button>
+        <button type="button" class="touch-btn tb-bag" data-touch="bag">BAG</button>
+        <button type="button" class="touch-btn tb-next" data-touch="next" data-when="next">SWAP GUN</button>
+        <button type="button" class="touch-btn tb-use" data-touch="use" data-when="use">USE</button>
+        <button type="button" class="touch-btn tb-jump" data-touch="jump">JUMP</button>
+        <button type="button" class="touch-btn tb-reload" data-touch="reload">RELOAD</button>
+        <button type="button" class="touch-btn tb-aim" data-touch="aim">AIM</button>
+        <button type="button" class="touch-btn tb-strike" data-touch="strike">STRIKE</button>
+        <button type="button" class="touch-btn tb-bomb" data-touch="bomb">BOMB</button>
+        <button type="button" class="touch-btn tb-dash" data-touch="dash" data-when="dash">DASH</button>
+        <button type="button" class="touch-btn tb-power" data-touch="power" data-when="power">POWER</button>
+        <button type="button" class="touch-btn tb-fire" data-touch="fire">FIRE<small id="touch-ammo"></small></button>
+        <div class="touch-turn">Turn your phone sideways</div>
+      </div>
 
       <!-- Field arsenal -->
       <section id="inventory" class="screen overlay hidden">

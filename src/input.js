@@ -402,7 +402,7 @@ export function createInput({
   }
 
   function requestLock() {
-    if (state.mode !== 'playing' || input.mode === 'gamepad') return;
+    if (state.mode !== 'playing' || input.mode === 'gamepad' || state.touch) return;
     state.pointerFallback = false;
     els.lookNote.classList.add('hidden');
     let promise = null;
