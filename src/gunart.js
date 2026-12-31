@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { buildWeaponModel, disposeModel } from './viewmodel.js';
 import { rarityOf, elementOf } from './loot.js';
 
-const WIDTH = 400;
-const HEIGHT = 160;
+const WIDTH = 800;
+const HEIGHT = 320;
 // Linear light to screen colour, since an off-screen image is not converted for us.
 const SRGB = Uint8ClampedArray.from({ length: 256 }, (_, i) => {
   const v = i / 255;

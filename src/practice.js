@@ -2,6 +2,7 @@
 // No records, no saved run, no echo and no champion title; main.js checks
 // `state.practice` wherever one of those would be written. Best times stay on
 // this device under their own key, apart from records and cloud saves.
+import { arrange } from './slots.js';
 import { generateWeapon, generateGear } from './loot.js';
 
 export const PRACTICE = {
@@ -61,7 +62,7 @@ export function createPractice({ els, state, player, beginFloor, clearFloorEntit
     const full = (w) => { w.mag = w.stats.mag; w.reserve = w.reserveMax; return w; };
     const gun = (type, r) => full(generateWeapon({ type, rarity: r, level: depth }));
     player.level = depth;
-    player.weapons = [gun('rifle', rarity), gun('shotgun', rarity), gun('pistol', 'uncommon'), null];
+    player.weapons = arrange([gun('rifle', rarity), gun('shotgun', rarity), gun('pistol', 'uncommon')]).weapons;
     for (const slot of ['plating', 'boots', 'mask']) player.gear[slot] = generateGear({ slot, rarity: 'rare', level: depth });
     state.credits = 0;
     refreshGearMods();

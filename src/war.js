@@ -1,6 +1,7 @@
 // The war camp and its missions (see docs/CAMPAIGN.md). The camp is the prep room
 // with Marshal Vey's war table. The war party has its own gear and save, apart from
 // the Pit run. A failed mission puts you back in camp with what you left with.
+import { arrange } from './slots.js';
 import * as THREE from 'three';
 import { generateWeapon, generateGear } from './loot.js';
 import { ashClockLimit } from './dungeon.js';
@@ -100,7 +101,7 @@ export function createWar({
   function issueKit() {
     const full = (w) => { w.mag = w.stats.mag; w.reserve = w.reserveMax; return w; };
     player.level = 6;
-    player.weapons = [full(generateWeapon({ type: 'rifle', rarity: 'rare', level: 6 })), full(generateWeapon({ type: 'pistol', rarity: 'uncommon', level: 6 })), null, null];
+    player.weapons = arrange([full(generateWeapon({ type: 'pistol', rarity: 'uncommon', level: 6 })), full(generateWeapon({ type: 'rifle', rarity: 'rare', level: 6 }))]).weapons;
     player.gear.plating = generateGear({ slot: 'plating', rarity: 'uncommon', level: 6 });
     player.gear.boots = generateGear({ slot: 'boots', rarity: 'uncommon', level: 6 });
     state.credits = 150;

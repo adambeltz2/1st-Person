@@ -40,7 +40,7 @@ export default async function war({ page, until, key, check, gameSeconds, reload
     const g = window.__game;
     return { guns: g.player.weapons.filter(Boolean).map((w) => w.type), kinds: ['wartable', 'market', 'bench'].map((k) => g.pickups.some((p) => p.kind === k)) };
   });
-  check('the champion arrives in camp with a war kit, table, market and bench', camp.guns.join() === 'rifle,pistol' && camp.kinds.every(Boolean), JSON.stringify(camp));
+  check('the champion arrives in camp with a war kit, table, market and bench', camp.guns.join() === 'pistol,rifle' && camp.kinds.every(Boolean), JSON.stringify(camp));
   await draw();
 
   const openMap = async () => {

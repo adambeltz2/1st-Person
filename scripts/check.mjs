@@ -28,6 +28,7 @@ import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js'
 import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, runHTML, runCard, HISTORY_CAP } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
+import { slotFor, isBetter, arrange } from '../src/slots.js';
 import { stickInput, dragGain, aimAssist } from '../src/touch.js';
 import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
@@ -358,6 +359,12 @@ check('a full push forward walks, and further sprints', stickInput(0, -56).moveY
 check('the stick never moves faster than full', Math.abs(Math.hypot(stickInput(200, 200).moveX, stickInput(200, 200).moveY) - 1) < 1e-9);
 check('a quick flick turns further than a slow drag', dragGain(4, 16) < 1 && dragGain(60, 16) > 1.4 && dragGain(900, 16) === 1.8);
 check('aim assist pulls toward an enemy near the crosshair only', aimAssist(0, 0, -0.5, 0, -10, 0.1).yaw > 0 && aimAssist(0, 0, 0, 0.5, -10, 0.1).pitch > 0 && aimAssist(0, 0, 5, 0, -10, 0.1) === null && aimAssist(Math.PI - 0.01, 0, 0.05, 0, 10, 0.1) !== null);
+const slotGun = (type, dps, extra = {}) => ({ type, dps, rarity: 'common', ...extra });
+check('each kind of gun has its own slot', ['pistol', 'shotgun', 'smg', 'rifle', 'sniper'].map(slotFor).join() === '0,1,2,2,3');
+check('a stronger gun takes the slot, a weaker or locked one stays out', isBetter(slotGun('smg', 120), slotGun('rifle', 100)) && !isBetter(slotGun('smg', 101), slotGun('rifle', 100)) && !isBetter(slotGun('smg', 500), slotGun('rifle', 100, { locked: true })));
+check('a legendary is not traded away for damage', !isBetter(slotGun('smg', 300), slotGun('smg', 100, { rarity: 'legendary' })) && isBetter(slotGun('smg', 80, { rarity: 'legendary' }), slotGun('smg', 100)));
+const sorted = arrange([slotGun('rifle', 10), slotGun('pistol', 5), slotGun('smg', 20)]);
+check('a list of guns sorts into slots and stores the rest', sorted.weapons.map((g) => g?.type || '-').join() === 'pistol,-,smg,-' && sorted.extra.length === 1 && sorted.extra[0].type === 'rifle');
 check('music starts at 0.6', freshSettings.music === 0.6);
 check('music stays between silence and full', normalizeSettings({ music: 9 }).music === 1 && normalizeSettings({ music: -1 }).music === 0 && normalizeSettings({ music: 0.35 }).music === 0.35);
 const musicAt = (music, updatedAt) => ({ record: { bestWave: 1 }, settings: { volume: 0.5, muted: false, music }, updatedAt });

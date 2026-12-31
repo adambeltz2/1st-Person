@@ -2,6 +2,7 @@
 import { randRange, clamp } from './render.js';
 import * as THREE from 'three';
 import { rarityOf, elementOf, weaponIcon } from './loot.js';
+import { GUN_SLOTS } from './slots.js';
 import { actionKeyLabel } from './keys.js';
 
 export function createHud({
@@ -124,7 +125,7 @@ export function createHud({
     }
     els.weaponSlots.innerHTML = player.weapons.map((slotW, i) => {
       if (!slotW) {
-        return `<div class="wslot empty"><span class="wslot-num">${i + 1}</span>EMPTY</div>`;
+        return `<div class="wslot empty"><span class="wslot-num">${i + 1}</span>${GUN_SLOTS[i].label}</div>`;
       }
       const rc = rarityOf(slotW).color;
       return `<div class="wslot ${i === player.slot ? 'active' : ''}" style="--rc:${rc}" title="${slotW.name}"><span class="wslot-num">${i + 1}</span>${weaponIconMarkup(slotW)}<span class="wslot-ammo">${slotW.infinite ? '∞' : slotW.mag}</span></div>`;

@@ -370,45 +370,70 @@ export default async function loot({ page, until, key, check, startRun }) {
   check('the market and gear marks vanish when the stall sells out or the gear is taken', mapMarks.marketSold.join() !== '255,194,74' && !coinShade(mapMarks.marketSold) && mapMarks.gear.join() === '66,184,255' && mapMarks.gearTaken.join() !== '66,184,255', JSON.stringify(mapMarks));
   check('the minimap marks practice targets with a pale bullseye, not an enemy dot', mapMarks.target && mapMarks.target.join() === '223,233,245', JSON.stringify(mapMarks));
 
-  // With four guns, take loot swaps the held gun for the one on the ground, and back.
+  // Walking over a gun: the better one takes its own slot, the other is stored.
   await page(() => {
     const g = window.__game;
     if (g.state.mode !== 'playing') g.resumeGame();
     g.state.prep = false;
     g.beginFloor(1, 1);
-    g.enterPrep();
-    g.pickups.forEach((p) => { if (p.kind === 'weapon') p.weapon = null; });
-    for (let i = g.pickups.length - 1; i >= 0; i--) if (g.pickups[i].kind === 'weapon') g.pickups.splice(i, 1)[0].group.removeFromParent();
-    for (let i = 0; i < 4; i++) g.player.weapons[i] = g.generateWeapon({ level: 1 });
-    g.equipWeapon(1, false);
-    const found = g.generateWeapon({ level: 3, minRarity: 'rare' });
-    window.__swap = { held: g.player.weapons[1].name, found: found.name };
-    g.spawnWeaponPickup(found, g.player.pos.x + 2, g.player.pos.z, { arc: false, silent: true });
+    window.__quiet();
+    for (let i = g.pickups.length - 1; i >= 0; i--) g.pickups.splice(i, 1)[0].group.removeFromParent();
+    g.state.stash = [];
+    const weak = g.generateWeapon({ type: 'shotgun', level: 1, rarity: 'common' });
+    g.player.weapons = [g.generateWeapon({ type: 'pistol', level: 1 }), weak, null, null];
+    g.equipWeapon(0, false);
+    const strong = g.generateWeapon({ type: 'shotgun', level: 8, rarity: 'epic' });
+    window.__swap = { weak: weak.name, strong: strong.name };
+    g.spawnWeaponPickup(strong, g.player.pos.x, g.player.pos.z, { arc: false, silent: true });
   });
-  await until(() => document.querySelector('#interact-prompt').textContent.includes(`Drops ${window.__swap.held}`), 'the swap prompt');
+  await until(() => window.__game.player.weapons[1].name === window.__swap.strong, 'the better gun to take its slot');
+  const up = await page(() => ({ held: window.__game.player.slot, stored: window.__game.state.stash.map((w) => w.name), want: window.__swap }));
+  check('a better gun takes its own slot and the old one is stored', up.held === 0 && up.stored.join() === up.want.weak, JSON.stringify(up));
+  await page(() => {
+    const g = window.__game;
+    const poor = g.generateWeapon({ type: 'shotgun', level: 1, rarity: 'common' });
+    window.__swap.poor = poor.name;
+    g.spawnWeaponPickup(poor, g.player.pos.x, g.player.pos.z, { arc: false, silent: true });
+  });
+  await until(() => window.__game.state.stash.length === 2, 'the weaker gun to be stored');
+  check('a weaker gun is stored without touching the slot', await page(() => window.__game.player.weapons[1].name === window.__swap.strong));
   const swapState = () => page(() => ({
     mode: window.__game.state.mode,
-    held: window.__game.player.weapons[window.__game.player.slot].name,
+    held: window.__game.player.weapons[1]?.name,
     ground: window.__game.pickups.filter((p) => p.kind === 'weapon').map((p) => p.weapon.name),
     want: window.__swap,
   }));
+  // The gun cage in the safe room gives stored guns back and scraps them.
+  await page(() => {
+    const g = window.__game;
+    g.enterPrep();
+    const cage = g.pickups.find((p) => p.kind === 'cage');
+    g.player.pos.x = cage.x;
+    g.player.pos.z = cage.z + 2;
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Gun Cage'), 'the cage prompt');
   await key('KeyE', 'e');
-  const swapped = await swapState();
-  check('take loot swaps the held gun in place', swapped.mode === 'playing' && swapped.held === swapped.want.found && swapped.ground.join() === swapped.want.held, JSON.stringify(swapped));
-  await until(() => document.querySelector('#interact-prompt').textContent.includes(`Drops ${window.__swap.found}`), 'the prompt for the old gun');
-  await key('KeyE', 'e');
-  const back = await swapState();
-  check('pressing again swaps back', back.held === back.want.held && back.ground.join() === back.want.found, JSON.stringify(back));
-
-  // The gun cage in the safe room takes a spare gun, and X drops the held one.
-  await key('Tab', 'Tab');
   const cage = await page(() => ({ mode: window.__game.state.mode, take: document.querySelectorAll('#inv-cage [data-take]').length }));
   await page(() => document.querySelector('#inv-cage [data-take="0"]').click());
   const taken = await swapState();
-  check('the gun cage swaps a spare gun into your loadout', cage.mode === 'inventory' && cage.take === 1 && taken.held === taken.want.found && taken.ground.join() === taken.want.held, JSON.stringify({ cage, taken }));
+  check('the gun cage gives a stored gun back into its slot', cage.mode === 'inventory' && cage.take === 2 && taken.held === taken.want.weak && taken.ground.length === 2 && taken.ground.includes(taken.want.strong), JSON.stringify({ cage, taken }));
+  const before = await page(() => window.__game.state.credits);
+  await page(() => document.querySelector('#inv-cage [data-scrap="0"]').click());
+  const scrapped = await page(() => ({ credits: window.__game.state.credits, left: window.__game.pickups.filter((p) => p.kind === 'weapon').length }));
+  check('a stored gun can be scrapped for credits', scrapped.credits > before && scrapped.left === 1, JSON.stringify({ before, scrapped }));
   await key('Escape', 'Escape');
   await page(() => { if (window.__game.state.mode !== 'playing') window.__game.resumeGame(); });
   await key('KeyX', 'x');
   const dropped = await page(() => ({ guns: window.__game.player.weapons.filter(Boolean).length, ground: window.__game.pickups.filter((p) => p.kind === 'weapon').length }));
-  check('X drops the held gun', dropped.guns === 3 && dropped.ground === 2, JSON.stringify(dropped));
+  check('X stores the held gun in the cage', dropped.guns === 1 && dropped.ground === 2, JSON.stringify(dropped));
+  // What is left in the cage is still there after the next level.
+  const kept = await page(() => {
+    const g = window.__game;
+    const stored = g.pickups.filter((p) => p.kind === 'weapon').map((p) => p.weapon.name).sort().join();
+    g.beginFloor(2);
+    window.__quiet();
+    g.enterPrep();
+    return { stored, after: g.pickups.filter((p) => p.kind === 'weapon' && p.caged).map((p) => p.weapon.name).sort().join() };
+  });
+  check('the gun cage keeps guns for the next safe room', kept.stored.length > 0 && kept.after === kept.stored, JSON.stringify(kept));
 }

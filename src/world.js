@@ -201,7 +201,9 @@ export function createWorld(scene, renderer) {
   scene.add(skyline);
 
   // --- Lighting --------------------------------------------------------------
-  const hemi = new THREE.HemisphereLight(0xa987e0, 0x4a2520, 1.3);
+  const HEMI = 1.3;
+  const BOSS_HEMI = 2.3; // boss arenas must stay readable while you move and aim
+  const hemi = new THREE.HemisphereLight(0xa987e0, 0x4a2520, HEMI);
   scene.add(hemi);
 
   const keyLight = new THREE.DirectionalLight(0xffcb9c, 2.9);
@@ -283,6 +285,7 @@ export function createWorld(scene, renderer) {
   }
 
   function setFloor(nextLayout) {
+    hemi.intensity = nextLayout?.kind === 'boss' ? BOSS_HEMI : HEMI;
     clearFloor();
     layout = nextLayout;
     const salt = nextLayout.land === 'salt';
