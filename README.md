@@ -39,11 +39,12 @@ npm run dev -- --port 3000 --strictPort
 | --- | --- |
 | `npm run dev` | Start the Vite dev server with hot reload. |
 | `npm run check` | Headless checks for floor generation, the Ash Clock and gear rolls (no browser needed). |
+| `npm run test:rules` | Run `firestore.rules` in the Firestore emulator and check good saves pass and bad saves are refused. Needs Java 25. |
 | `npm run smoke` | Play scripted moments in a headless Chrome and fail on any page error. Add `-- loot bosses` to run only some areas. |
 | `npm run build` | Build the static site into `dist/`. |
 | `npm run preview` | Serve the built `dist/` locally. |
 
-CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high` and `npm run smoke` on pull requests and on pushes to `main`.
+CI runs `npm run check`, `npm run build`, `npm audit --audit-level=high`, `npm run test:rules` and `npm run smoke` on pull requests and on pushes to `main`.
 
 ## How to play
 
@@ -196,8 +197,10 @@ Publish [firestore.rules](firestore.rules) in the Firebase console. The account 
 | `src/cloud.js` | Google sign-in, save merge and Firestore sync (lazy loaded). |
 | `src/style.css` | All UI styling, including the Ash Clock and gear cards. |
 | `scripts/check.mjs` | Headless sanity checks used by `npm run check` and CI. |
+| `scripts/rules-test.mjs` | Runs the database rules in the Firestore emulator for `npm run test:rules` and CI. |
 | `scripts/release-notes.mjs` | Pulls a version's section from the changelog for GitHub Releases. |
 | `firestore.rules` | Firestore security rules: each player can only touch their own document. |
+| `firebase.json` | Firebase tool settings for the Firestore emulator used by `npm run test:rules`. |
 | `vite.config.js` | Vite build settings. Sets the base path `/1st-Person/` for GitHub Pages and writes `dist/sw.js`, the offline service worker. |
 | `public/manifest.webmanifest` | Web app manifest: name, icons, colours, standalone display and start URL. |
 | `public/icons/` | App icons (192 and 512 px) for install and the home screen. |

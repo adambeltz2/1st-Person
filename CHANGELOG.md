@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- For developers: `npm run test:rules` runs the database rules in the Firestore emulator, and CI runs it on every change. A rules change that refuses a normal save fails the required check (#341).
+
 ## [1.50.0] - 2026-12-31
 
 ### Changed

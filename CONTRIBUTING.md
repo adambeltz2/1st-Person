@@ -53,6 +53,7 @@ Optional cloud sync needs the four `VITE_FIREBASE_*` variables (in GitHub reposi
 npm run check                  # floors, Ash Clock, gear, champions, seeds, market, settings, gamepad, cloud merge
 npm audit --audit-level=high   # known high or critical dependency problems fail; low and moderate are listed
 npm run build                  # production build
+npm run test:rules             # real firestore.rules in the Firestore emulator (needs Java 25)
 npm run smoke                  # headless Chrome: scripted play on the dev server and the built game (set CHROME_BIN if it is not found)
 ```
 
@@ -126,7 +127,7 @@ Useful seeds: depth 2 seed 3 is an arena with two waves of five; depth 5 seed 12
 | Melee, bomb and barrels | `src/combat.js` |
 | Keys, mouse, controller and pointer lock | `src/input.js`, `src/gamepad.js` |
 | HUD, menus, manual copy | `index.html`, `src/style.css` |
-| Cloud saves | `src/cloud.js`, `firestore.rules`, `docs/CLOUD-SAVES.md` |
+| Cloud saves | `src/cloud.js`, `firestore.rules`, `scripts/rules-test.mjs`, `docs/CLOUD-SAVES.md` |
 | Release flow, CI and Pages deploy | `.github/workflows/`, `vite.config.js`, `docs/RELEASING.md` |
 
 ## Style notes for code
