@@ -119,6 +119,7 @@
             <span><kbd>RMB</kbd> Aim</span>
             <span><kbd data-key="reload">R</kbd> Reload</span>
             <span><kbd data-key="interact">E</kbd> Loot</span>
+            <span><kbd>X</kbd> Drop gun</span>
             <span><kbd data-key="melee">V</kbd> Strike</span>
             <span><kbd data-key="bomb">G</kbd> Bomb</span>
             <span class="relic-hint hidden"><kbd data-key="relic">Q</kbd> Sigil power</span>
@@ -407,7 +408,7 @@
         </div>
       </section>
 
-      <!-- Field arsenal / backpack swap -->
+      <!-- Field arsenal -->
       <section id="inventory" class="screen overlay hidden">
         <div class="arsenal-wrap">
           <header class="arsenal-head">
@@ -418,7 +419,12 @@
             </div>
             <div class="arsenal-stats" id="inv-stats"></div>
           </header>
-          <div id="inv-incoming"></div>
+          <div class="arsenal-grid" id="inv-grid"></div>
+          <footer class="arsenal-actions" id="inv-actions"></footer>
+          <div class="gear-block hidden" id="inv-cage-block">
+            <div class="gear-head"><span class="gear-title">GUN CAGE</span><span class="gear-hint" id="inv-cage-hint"></span></div>
+            <div id="inv-cage" class="gear-grid"></div>
+          </div>
           <div class="gear-block">
             <div class="gear-head"><span class="gear-title">WORN GEAR</span><span class="gear-hint">Guns kill faster. Gear keeps you alive and on time.</span></div>
             <div id="inv-gear" class="gear-grid"></div>
@@ -428,8 +434,6 @@
             <div class="gear-head"><span class="gear-title">LOADOUT PRESETS</span><span class="gear-hint">Save your worn gear as a preset. Switch when no enemy is awake.</span></div>
             <div id="inv-presets" class="preset-list"></div>
           </div>
-          <div class="arsenal-grid" id="inv-grid"></div>
-          <footer class="arsenal-actions" id="inv-actions"></footer>
         </div>
       </section>
 
@@ -654,6 +658,7 @@
               <p>A stall waits in the prep room between depths. Press <kbd data-key="interact">E</kbd> to spend credits on healing, a gun, gear or 15 more seconds for the next floor. You can walk past it.</p>
               <p>At the prep room bench, or in the Field Arsenal gear bag while you are in a prep room, you can upgrade or salvage spare gear or a gun you do not hold. UPGRADE raises an item one level for credits and shows its price. The price rises with the item's level and rarity. Stats and value go up, while rarity, set, affixes and legendary effect stay the same. You can make 2 upgrades per floor. Legendary items, worn gear and the held gun cannot be upgraded. Salvage pays 30% of the item's value. Legendary items pay 50%. Rare and better items ask first. Worn gear and the held gun stay with you. Use LOCK on a gun or gear card in the Field Arsenal or at the bench to keep that item safe from salvage. A locked item cannot be salvaged and bulk salvage skips it. The bench also has a SALVAGE ALL COMMON button: it takes only common spares that are not locked, shows the credits it will pay, and asks you to confirm before it pays. There is no undo.</p>
               <h3>GEAR</h3>
+              <p><b>Guns.</b> You carry four. With all four full, <kbd data-key="interact">E</kbd> swaps the gun on the ground with the one in your hands, and <kbd>X</kbd> drops the one you hold. In the safe room, open the arsenal with <kbd data-key="arsenal">Tab</kbd>: the <b>Gun Cage</b> lists every spare gun there, and Take puts one in your loadout.</p>
               <p>Gear comes in four slots: <b>plating</b> (shield), <b>boots</b> (speed), <b>mask</b> (reload and swap speed) and <b>sigil</b> (extra time, luck and credits). Walking over gear wears it if that slot is empty; otherwise press <kbd data-key="interact">E</kbd> to swap. The old piece goes into your gear bag, which holds four spares; with a full bag it drops. Swap spares from the field arsenal when no enemy is awake. Two pieces of one set add a bonus: Ash (+3s clock), Bone (+20 health), Choir (+10% reload speed), Gale (+10% sprint and +3% move speed), Lodestone (+50% pickup reach), Toll (+25% credits and +1 luck). The Aegis set needs all four pieces for a bigger bonus (+25 health, +25 shield, +4s clock and +10% reload speed). Save up to three loadout presets in the field arsenal: a preset stores your worn gear, and wearing it later puts what you take off into your bag, or drops it when the bag is full. Switch presets only when no enemy is awake. Depth 1 gives you a plating and boots. Legendary gear is orange with red text and a real effect. Sigil cards, bench rows and loot prompts name the sigil's power and cooldown. Worn boots also give <b>Spur Dash</b>: press <kbd data-key="dash">F</kbd> or <kbd data-pad="dash">UP</kbd> to dash 4.5 metres in 0.2 seconds in the way you move, or the way you look when standing still. It stops at walls and has a 10 second cooldown. The HUD shows SPUR DASH and its cooldown; no boots means no dash and no HUD prompt. The cooldown stops while paused, in the Field Arsenal and in the Ash Market, and resets when a floor starts and on a new run.</p>
               <h3>SIGIL POWERS</h3>
               <p>A worn sigil gives one active power. Press <kbd data-key="relic">Q</kbd> or <kbd data-pad="relic">DOWN</kbd> to use it while the Ash Clock is running. The HUD shows the power and its cooldown; no sigil means no power and no HUD prompt. The cooldown stops while paused, in the Field Arsenal and in the Ash Market, and resets when a floor starts and on a new run. Sigil cards, bench rows and loot prompts show the power and its cooldown. A plain sigil or Toll Keeper gives <b>Hold the Bell</b>: the Ash Clock stops for 3 seconds. Its cooldown is 45 seconds. While the clock is stopped, the HUD label shows <b>ASH CLOCK · STOPPED</b> and clears when the stop ends. Hare's Heart gives <b>Hare's Leap</b>: add 4 seconds to the clock and +20% move speed for 2 seconds. Its cooldown is 60 seconds. A power makes a sound when it fires, and a short chime plays when its cooldown ends; both follow the effects volume and mute.</p>

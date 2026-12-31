@@ -27,7 +27,8 @@ import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createRange } from './range.js';
-import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
+import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
+import { createGunArt } from './gunart.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
 import { BOOT_DASH_TIME, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from './dash.js';
 import { createExitLine, EXIT_LINE_SPEED } from './exitline.js';
@@ -103,7 +104,7 @@ const els = {
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
   padbindGrid: $('padbind-grid'), btnPadReset: $('btn-pad-reset'), padbindNote: $('padbind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
-  invStats: $('inv-stats'), invGear: $('inv-gear'), invIncoming: $('inv-incoming'), invGrid: $('inv-grid'), invActions: $('inv-actions'),
+  invStats: $('inv-stats'), invGear: $('inv-gear'), invGrid: $('inv-grid'), invCage: $('inv-cage'), invCageBlock: $('inv-cage-block'), invCageHint: $('inv-cage-hint'), invActions: $('inv-actions'),
   echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
   btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'), practiceTimer: $('practice-timer'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
@@ -139,6 +140,7 @@ const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const world = createWorld(scene, renderer);
+setWeaponArt(createGunArt(renderer));
 const exitLine = createExitLine(scene);
 
 // Soft bloom makes embers, flames, runes and muzzle flashes glow without washing out the ink lines.
@@ -289,9 +291,7 @@ const state = {
   // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
   clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
-  inventoryMode: 'manage',
   inventoryReturn: 'playing',
-  pendingDrop: null,
   salvageConfirm: null,
   upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
   bounty: null, // the current floor's optional bounty and its progress
@@ -1753,9 +1753,7 @@ function resetRun() {
   state.runRecorded = false;
   state.boughtTime = 0;
   state.stall = null;
-  state.inventoryMode = 'manage';
   state.inventoryReturn = 'playing';
-  state.pendingDrop = null;
   state.salvageConfirm = null;
   state.upgradesFloor = 0;
   state.selectedSlot = 0;
@@ -1973,7 +1971,7 @@ function updateHudDynamic(dt) {
   const layoutHud = state.layout;
   if (state.victoryPending) objective = 'THE PIT FALLS SILENT';
   else if (state.war) objective = war.objective();
-  else if (state.prep) objective = 'PREP ROOM · TAKE THE GOLD GATE WHEN READY';
+  else if (state.prep) objective = `PREP ROOM · ${actionKeyLabel(settings, 'arsenal')}: GUN CAGE · GOLD GATE WHEN READY`;
   else if (state.floorCleared) objective = layoutHud && layoutHud.waves ? 'THE PIT IS EMPTY · WALK INTO THE GOLD GATE' : 'THE GATE IS OPEN · WALK INTO IT TO GO DOWN';
   else if (state.waveInProgress) {
     let alive = 0;
@@ -2186,7 +2184,7 @@ function registerEvents() {
   els.btnResume.addEventListener('click', () => { resumeGame(); });
   els.btnLowqOn.addEventListener('click', () => { finishSlowHint(true); });
   els.btnLowqLater.addEventListener('click', () => { finishSlowHint(false); });
-  els.btnPauseInventory.addEventListener('click', () => { openInventory('manage'); });
+  els.btnPauseInventory.addEventListener('click', () => { openInventory(); });
   els.btnPauseRestart.addEventListener('click', () => { restartRun(); });
   els.btnPauseQuit.addEventListener('click', () => { quitToTitle(); });
   if (els.btnTutorialSkip) els.btnTutorialSkip.addEventListener('click', () => { tutorial.skip(); audio.ui(); });
@@ -2231,6 +2229,10 @@ function registerEvents() {
     state.selectedSlot = slot;
     renderInventory();
     audio.ui();
+  });
+  if (els.invCage) els.invCage.addEventListener('click', (e) => {
+    const take = e.target.closest('button[data-take]');
+    if (take) takeFromCage(Number(take.dataset.take));
   });
   if (els.invGear) els.invGear.addEventListener('click', (e) => {
     const lock = e.target.closest('button[data-lock]');
@@ -2413,7 +2415,18 @@ const resume = createResume({
   updateVitalsHud: () => updateVitalsHud(), updateCreditsHud: () => updateCreditsHud(), updateKillsHud: () => updateKillsHud(), showToast: (...args) => showToast(...args),
 });
 // Enter on the title screen carries on a saved run, so one key press cannot replace it.
+// On a phone, the browser's bars take much of a sideways screen. Ask for the whole
+// screen and hold it sideways; where the browser says no, the game carries on as it is.
+function fillPhoneScreen() {
+  if (!window.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches) return;
+  if (document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.()
+    .then(() => screen.orientation?.lock?.('landscape'))
+    .catch(() => {});
+}
+
 function enterFromTitle() {
+  fillPhoneScreen();
   const saved = els.seedInput.value.trim() ? null : resume.read(); // a typed seed asks for a new run
   startGame(saved ? { saved } : {});
 }
@@ -2495,7 +2508,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), doSwap: (...args) => doSwap(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 const tutorial = createTutorial({
@@ -2511,17 +2524,18 @@ const {
   tutorial, camera, tmpV1, vm, player, aimStats, state, shotRay, spawnTracer, applyDamage, handleOnHit, sparks,
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
   activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt,
-  lendAmmo: (...args) => lendAmmo(...args), openInventory: (...args) => openInventory(...args),
+  lendAmmo: (...args) => lendAmmo(...args), spawnWeaponPickup: (...args) => spawnWeaponPickup(...args),
 });
 
 const {
-  openInventory, closeInventory, renderInventory, doSwap, handleInventoryAction, cancelSalvage, salvageBagGear,
+  openInventory, closeInventory, renderInventory, takeFromCage, dropHeld, handleInventoryAction, cancelSalvage, salvageBagGear,
   salvageGun, upgradeBagGear, upgradeGun, toggleItemLock, salvageAllCommon, openBench, closeBench, renderBench,
 } = createInventory({
   state, tutorial, player, input, clearKeys, els, ensurePadFocus, audio, requestLock, settings, inCombat,
   GEAR_BAG_SIZE, ownedCount, spawnWeaponPickup, cancelReload, equipWeapon, updateHudWeapons, showToast,
   removePickupAt, lendAmmo: (...args) => lendAmmo(...args), onWeaponPicked, updateCreditsHud, releaseControls,
   saveRun: () => resume.save(),
+  pickups,
 });
 
 const {
@@ -2551,7 +2565,7 @@ if (import.meta.env.DEV) window.__game = {
   renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
-  generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
+  generateWeapon, generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,
   updateHudWeapons, renderInventory, renderEndStats, showVictory, die, continueEndless,
   restartRun, quitToTitle, openPause, resumeGame, offerLowQuality, fireWeapon, startReload, updateFloor, updateEnemies, drawMinimap, minimapPoint: mapPoint, openBench, closeBench, salvageBagGear, salvageGun, upgradeBagGear, upgradeGun, renderBench,
   // How far a gun's reload moves it, halfway through and once finished; `calm` uses the reduce-motion pose.

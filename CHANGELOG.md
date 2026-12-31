@@ -6,10 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
-## [1.50.1] - 2026-12-31
+## [1.51.0] - 2026-12-31
+
+### Added
+
+- A Gun Cage in the safe room: the Field Arsenal lists every spare gun there, one click to take it. Press X to drop the gun in your hands.
 
 ### Changed
 
+- On a phone, a run takes the whole screen and turns sideways, the installed app opens sideways, and the HUD is smaller on short screens. Touch controls are still not built.
+- Swapping guns is instant: take loot swaps the gun on the ground with the one in your hands, and the prompt compares the two. The old swap screen is gone.
+- The Field Arsenal lists your guns and their buttons first, with gear below.
+- Gun pictures on the title screen, weapon panel and cards are now drawn from the game's 3D gun models.
 - For developers: `npm run test:rules` runs the database rules in the Firestore emulator, and CI runs it on every change. A rules change that refuses a normal save fails the required check (#341).
 
 ## [1.50.0] - 2026-12-31

@@ -467,7 +467,14 @@ export function statDelta(newValue, oldValue, lowerIsBetter = false) {
 // ---------------------------------------------------------------------------
 // Bold, cel-shaded weapon silhouettes for menu/HUD/inventory cards.
 // ---------------------------------------------------------------------------
+// Set by the game once it can draw in 3D: returns a picture of a gun model. Without it,
+// as in the checks that run outside a browser, the flat drawing below is used.
+let gunArt = null;
+export function setWeaponArt(draw) { gunArt = draw; }
+
 export function weaponIcon(weapon, extraClass = '') {
+  const picture = gunArt?.(weapon);
+  if (picture) return `<svg class="w-icon-svg gun-art ${extraClass}" viewBox="0 0 160 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><image href="${picture}" width="160" height="64"/></svg>`;
   const rc = rarityOf(weapon).color;
   const ec = elementOf(weapon).color;
   const body = '#3a333d';

@@ -8,7 +8,7 @@ import { clamp } from './render.js';
 export function createWeapons({
   tutorial, camera, tmpV1, vm, player, aimStats, state, shotRay, spawnTracer, applyDamage, handleOnHit, sparks,
   explodeBarrel, triggerHitmarker, input, settings, BLOOM_PER_SHOT, RECOIL, addShake, audio, updateHudWeapons,
-  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, openInventory,
+  activeWeapon, showToast, setViewmodel, countLegendary, pickups, removePickupAt, lendAmmo, spawnWeaponPickup,
 }) {
   function fireWeapon(w) {
     if (!w) return;
@@ -233,9 +233,20 @@ export function createWeapons({
       else updateHudWeapons();
       onWeaponPicked(w);
       state.promptKey = '';
-    } else {
-      openInventory('swap', pickup);
+      return;
     }
+    // Full: swap with the gun in your hands, there and then. The old one takes its place
+    // on the ground, so pressing again swaps back.
+    const idx = player.slot;
+    const old = player.weapons[idx];
+    const { x, z } = pickup;
+    removePickupAt(pickup);
+    player.weapons[idx] = w;
+    lendAmmo(w);
+    equipWeapon(idx, true);
+    onWeaponPicked(w);
+    spawnWeaponPickup(old, x, z, { arc: false, silent: true, manual: true });
+    state.promptKey = '';
   }
 
   return {
