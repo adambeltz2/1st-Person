@@ -6,6 +6,7 @@
 import { normalizeSettings } from './settings.js';
 import { betterDaily } from './run.js';
 import { RANKS } from './glory.js';
+import { mergeCareer } from './career.js';
 
 const env = import.meta.env || {};
 
@@ -18,6 +19,8 @@ export const cloudConfig = {
 export const cloudReady = !!(cloudConfig.apiKey && cloudConfig.authDomain && cloudConfig.projectId && cloudConfig.appId);
 
 const SAVE_COLLECTION = 'players';
+// Play stats live in their own document, so database rules that lack them never block a save.
+const STATS_COLLECTION = 'stats';
 
 const num = (v, fallback, min, max) => {
   const n = Number(v);
@@ -118,7 +121,7 @@ export function mergeSave(localSave, cloudSave) {
 // ---------------------------------------------------------------------------
 // Runtime state
 // ---------------------------------------------------------------------------
-const status = { user: null, phase: 'signed-out', message: '' };
+const status = { user: null, phase: 'signed-out', message: '', stats: '' };
 let fb = null; // { auth, db, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithGoogle... }
 let handlers = { getLocalSave: () => null, applySave: () => {} };
 const listeners = new Set();
@@ -143,6 +146,7 @@ function publicStatus() {
     user: status.user ? { uid: status.user.uid, email: status.user.email || '', name: status.user.displayName || '' } : null,
     status: status.phase,
     message: status.message,
+    stats: status.stats,
   };
 }
 
@@ -207,6 +211,29 @@ export function mergeIntoCloud(store, ref, localSave) {
   });
 }
 
+export function mergeCareerIntoCloud(store, ref, localCareer) {
+  return store.runTransaction(store.db, async (tx) => {
+    const snap = await tx.get(ref);
+    const merged = mergeCareer(localCareer, snap.exists() ? snap.data() : null);
+    tx.set(ref, merged);
+    return merged;
+  });
+}
+
+async function syncCareer(uid, career) {
+  if (!career) return;
+  try {
+    const merged = await mergeCareerIntoCloud(fb, fb.doc(fb.db, STATS_COLLECTION, uid), career);
+    if (status.user?.uid !== uid) return;
+    handlers.applyCareer(merged);
+    status.stats = 'synced';
+  } catch (err) {
+    if (status.user?.uid !== uid) return;
+    status.stats = 'failed';
+  }
+  emit();
+}
+
 function scheduleSync() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(syncNow, 1000);
@@ -232,6 +259,8 @@ function syncNow(phase = 'saving') {
   setPhase(phase);
   inFlight = (async () => {
     let ok = false;
+    // Read before the save is applied: that ties this browser to the account.
+    const career = handlers.getLocalCareer?.();
     try {
       const ref = fb.doc(fb.db, SAVE_COLLECTION, uid);
       const merged = await mergeIntoCloud(fb, ref, handlers.getLocalSave());
@@ -240,6 +269,7 @@ function syncNow(phase = 'saving') {
         // Merge again: settings may have changed while the transaction ran.
         handlers.applySave(mergeSave(handlers.getLocalSave(), merged));
         setPhase(pending ? 'saving' : 'synced');
+        await syncCareer(uid, career);
       }
     } catch (err) {
       pending = true;
@@ -272,6 +302,8 @@ export function pushCloudSave() {
 export function initCloud(callbacks = {}) {
   if (callbacks.getLocalSave) handlers.getLocalSave = callbacks.getLocalSave;
   if (callbacks.applySave) handlers.applySave = callbacks.applySave;
+  if (callbacks.getLocalCareer) handlers.getLocalCareer = callbacks.getLocalCareer;
+  if (callbacks.applyCareer) handlers.applyCareer = callbacks.applyCareer;
   if (!cloudReady) return Promise.resolve(false);
   if (initPromise) return initPromise;
   initPromise = (async () => {
@@ -300,6 +332,7 @@ export function initCloud(callbacks = {}) {
       };
       authMod.onAuthStateChanged(auth, (user) => {
         status.user = user || null;
+        status.stats = '';
         if (user) {
           syncNow('syncing');
         } else {

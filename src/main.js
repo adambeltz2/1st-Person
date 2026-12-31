@@ -46,7 +46,8 @@ import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly
 import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
-import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount } from './cloud.js';
+import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount, recordIsForeign } from './cloud.js';
+import { CAREER_KEY, addToCareer, mergeCareer, careerLine } from './career.js';
 import { createMarks } from './impacts.js';
 import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
@@ -100,7 +101,7 @@ const els = {
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchUpgrades: $('bench-upgrades'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
   menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
-  accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
+  endAccounts: document.querySelectorAll('.end-account'), accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
   lowqHint: $('lowq-hint'), btnLowqOn: $('btn-lowq-on'), btnLowqLater: $('btn-lowq-later'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
@@ -1339,6 +1340,20 @@ function applyCloudSave(save) {
   renderKeybinds();
   updateHudWeapons();
 }
+// Play stats. A browser that has run history but no stats yet starts from that history.
+function localCareer() {
+  const stored = readStorage(CAREER_KEY, null);
+  if (stored) return stored;
+  return (readStorage('dust-and-bone-history-v1', []) || []).slice().reverse().reduce((c, run) => addToCareer(c, run), {});
+}
+// As with records, another account's stats never follow into this one.
+function careerForAccount() {
+  return recordIsForeign(recordOwner, getCloudStatus().user?.uid || '') ? {} : localCareer();
+}
+function applyCareer(merged) {
+  writeStorage(CAREER_KEY, { ...merged, last: localCareer().last || null });
+  renderAccountUI();
+}
 function saveRecord() {
   writeStorage(RECORD_KEY, record);
   pushCloudSave();
@@ -1420,13 +1435,18 @@ function commitRunRecord(final = true) {
   }
   // Mission depths are not Pit depths.
   if (!state.war) {
-    if (final) history.record();
+    if (final) {
+      const stored = localCareer(); // read first, so a fresh browser does not count this run twice
+      const run = history.record();
+      if (run) writeStorage(CAREER_KEY, addToCareer(stored, run, player.level));
+    }
     record.bestWave = Math.max(record.bestWave, state.wave);
     saveDailyResult();
     saveWeeklyResult();
   }
   saveRecord();
   refreshRecordUI();
+  if (final) renderAccountUI();
   refreshDailyUI();
 }
 
@@ -1486,6 +1506,7 @@ function applyGraphicsSettings() {
 function renderAccountUI(snapshot) {
   if (!els.accountBar) return;
   const s = snapshot || getCloudStatus();
+  renderEndAccount(s);
   if (!s.ready) {
     els.accountBar.classList.add('hidden');
     return;
@@ -1494,6 +1515,7 @@ function renderAccountUI(snapshot) {
   const signedIn = !!s.user;
   const isError = s.status === 'error';
   els.accountBar.classList.toggle('signed-in', signedIn);
+  els.accountBar.classList.toggle('is-guest', !signedIn && s.status !== 'connecting');
   els.accountBar.classList.toggle('is-error', isError);
   els.accountDot.classList.toggle('on', signedIn && !isError);
   let text, btn, disabled = false;
@@ -1508,17 +1530,33 @@ function renderAccountUI(snapshot) {
   } else {
     if (s.status === 'connecting') { text = 'CHECKING GOOGLE SIGN-IN…'; btn = 'SIGN IN WITH GOOGLE'; disabled = true; }
     else if (s.message) { text = s.message; btn = 'TRY GOOGLE SIGN-IN AGAIN'; }
-    else { text = 'PLAYING AS A GUEST · SIGN IN TO KEEP RECORDS ON EVERY DEVICE'; btn = 'SIGN IN WITH GOOGLE'; }
+    else { text = 'NOT SIGNED IN · YOU MAY LOSE YOUR PROGRESS'; btn = 'SIGN IN WITH GOOGLE'; }
   }
   if (els.accountText.textContent !== text) els.accountText.textContent = text;
   if (els.accountBtn.textContent !== btn) els.accountBtn.textContent = btn;
   els.accountBtn.disabled = disabled;
 }
+// The death and sealed screens: a warning for guests, lifetime stats for a signed-in player.
+function renderEndAccount(s) {
+  const show = s.ready && s.status !== 'connecting';
+  for (const box of els.endAccounts) {
+    box.classList.toggle('hidden', !show);
+    if (!show) continue;
+    box.classList.toggle('is-guest', !s.user);
+    box.querySelector('.ea-title').textContent = s.user
+      ? (s.stats === 'synced' ? 'SAVED TO YOUR ACCOUNT' : s.stats === 'failed' ? 'ON THIS DEVICE · ACCOUNT STATS COULD NOT SAVE' : 'SAVING TO YOUR ACCOUNT…')
+      : 'NOT SIGNED IN · YOU MAY LOSE YOUR PROGRESS';
+    box.querySelector('.ea-text').textContent = s.user
+      ? careerLine(localCareer())
+      : 'Your records and stats are kept only in this browser. Sign in to keep them.';
+    box.querySelector('button').classList.toggle('hidden', !!s.user);
+  }
+}
 function initAccount() {
   if (!cloudReady) return;
   renderAccountUI();
   onCloudChange(renderAccountUI);
-  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave });
+  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer });
 }
 
 function renderPauseStats() {
@@ -2284,6 +2322,7 @@ function registerEvents() {
   if (els.btnPadReset) els.btnPadReset.addEventListener('click', resetPadbindings);
   document.addEventListener('keydown', onKeyCapture, true);
   registerSettingControls();
+  for (const box of els.endAccounts) box.querySelector('button').addEventListener('click', () => { signInWithGoogle(); });
   if (els.accountBtn) {
     els.accountBtn.addEventListener('click', () => {
       audio.init();
@@ -2650,7 +2689,7 @@ if (import.meta.env.DEV) window.__game = {
   audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
-  renderAccountUI, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
+  renderAccountUI, localCareer, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
   startPitWave, updatePitFloor, bossStanding, pitPending, war, echoes, history, whatsNew, trophies, champion, presets, savePreset: (i) => presets.save(i), wearPreset: (i) => presets.wear(i), deletePreset: (i) => presets.remove(i),
   enterPrep, openInventory, closeInventory, equipWeapon, pickupWeapon, spawnWeaponPickup, spawnPickup,
   generateWeapon, generateGear, equipGear, pickupGear, spawnGearPickup, spawnDrops, addXp, sealFloor, startFloorClock, updateClock, settleClockOnClear, refreshGearMods, updateClockHud, clockGrade, clockCarry,

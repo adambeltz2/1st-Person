@@ -4068,3 +4068,12 @@ textarea:focus-visible,
 .rk-note { flex-basis: 100%; font-weight: 500; letter-spacing: 0.02em; opacity: 0.85; }
 .rk-up { color: #7dff8a; }
 .rk-down { color: #ff6b5e; }
+
+/* Guests are told plainly that progress can be lost. */
+.account-bar.is-guest { padding: 8px 12px; border: 2px solid #ffa82d; background: rgba(60, 30, 8, 0.82); }
+.account-bar.is-guest .account-text { color: #ffd071; font-size: calc(12.5px * var(--text-scale, 1)); }
+.end-account { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 640px; margin: 0 auto 12px; padding: 10px 16px; border: 2px solid rgba(240, 225, 200, 0.3); text-align: center; }
+.end-account.hidden { display: none; }
+.end-account.is-guest { border-color: #ffa82d; background: rgba(60, 30, 8, 0.82); }
+.end-account .ea-title { color: #ffd071; letter-spacing: 0.12em; font-size: calc(13px * var(--text-scale, 1)); }
+.end-account .ea-text { font-weight: 600; font-size: calc(12px * var(--text-scale, 1)); }

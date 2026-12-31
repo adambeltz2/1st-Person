@@ -552,12 +552,15 @@ export function generateLayout(opts = {}) {
       addObstacle(x, z, 1.35);
       c++;
     }
-    // Barrels near the rim.
+    // Barrels: the first three are red ones out in the pit, where the waves pass them;
+    // the rest sit near the rim.
     for (let i = 0, b = 0, target = randInt(4, 7); i < 50 && b < target; i++) {
-      const a = rng() * Math.PI * 2, rr = (0.72 + rng() * 0.16) * R;
+      const inner = b < 3;
+      const a = rng() * Math.PI * 2, rr = (inner ? 0.42 + rng() * 0.14 : 0.72 + rng() * 0.16) * R;
       const x = AC.cx + Math.cos(a) * rr, z = AC.cz + Math.sin(a) * rr;
       if (!okSpot(x, z, 0.82, 1.0)) continue;
-      barrels.push({ x, z, kind: randInt(0, 2), ry: rng() * Math.PI });
+      const look = randInt(0, 2);
+      barrels.push({ x, z, kind: inner ? 0 : look, ry: rng() * Math.PI });
       addObstacle(x, z, 0.82);
       b++;
     }
@@ -749,6 +752,32 @@ export function generateLayout(opts = {}) {
       }
       if (spot) spawns.push({ kind: enemyKind, boss: false, x: spot.x, z: spot.z, room: spot.room });
     }
+
+    // A red barrel in front of most packs, between the sleepers and the way in, so there is
+    // a clear shot at it before they close. Its own dice keep the rest of the floor as it was.
+    const brng = makeRng((seed ^ 0x2b7a11e5) >>> 0);
+    rooms.forEach((room, ri) => {
+      const pack = spawns.filter((s) => s.room === ri);
+      const doors = roomDoors[ri] || [];
+      if (pack.length < 2 || !doors.length || brng() > 0.75) return;
+      const cx = pack.reduce((n, s) => n + s.x, 0) / pack.length, cz = pack.reduce((n, s) => n + s.z, 0) / pack.length;
+      // The doorway the player most likely uses: the one nearest the entry pad.
+      const door = doors.reduce((a, b) => (dist2(b.x, b.z, entry.x, entry.z) < dist2(a.x, a.z, entry.x, entry.z) ? b : a));
+      const len = dist2(cx, cz, door.x, door.z) || 1, ux = (door.x - cx) / len, uz = (door.z - cz) / len;
+      for (const [ahead, side] of [[1.9, 0], [1.9, 1.2], [1.9, -1.2], [2.6, 0], [1.4, 1.8], [1.4, -1.8]]) {
+        const x = cx + ux * ahead - uz * side, z = cz + uz * ahead + ux * side;
+        if (!insideRoom(room, x, z, 1.1) || dist2(x, z, portal.x, portal.z) < 3.2 || dist2(x, z, entry.x, entry.z) < 5) continue;
+        if (doors.some((d) => dist2(x, z, d.x, d.z) < 2.6)) continue;
+        if (obstacles.some((o) => dist2(x, z, o.x, o.z) < o.r + 1.1)) continue;
+        if (pack.some((s) => dist2(x, z, s.x, s.z) < (s.kind === 'husk' ? 2 : 1.5))) continue;
+        addObstacle(x, z, 0.82);
+        if (pack.every((s) => walkableFrom(room, ri, s.x, s.z, s.kind === 'husk' ? 1.08 : 0.52))) {
+          barrels.push({ x, z, kind: 0, ry: brng() * Math.PI });
+          return;
+        }
+        obstacles.pop();
+      }
+    });
   }
   for (const s of spawns) rooms[s.room].spawns++;
 

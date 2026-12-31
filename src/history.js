@@ -229,11 +229,13 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     // Leaving before doing anything is not worth a line.
     if (outcome === 'quit' && state.wave <= 1 && !state.run.kills) return;
     state.run.id ||= Date.now();
-    writeStorage(KEY, addRun(list(), {
+    const runs = addRun(list(), {
       id: state.run.id, seed: state.seed.label, daily: state.seed.kind === 'daily', weekly: state.seed.kind === 'weekly', outcome, won: state.victoryShown,
       depth: state.wave, kills: state.run.kills, seconds: (performance.now() - state.run.startedAt) / 1000,
       grades: state.run.grades, gun: bestGun()?.name, floors: state.run.floors,
-    }));
+    });
+    writeStorage(KEY, runs);
+    return runs[0];
   }
 
   function render() {

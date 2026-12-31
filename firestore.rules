@@ -99,5 +99,23 @@ service cloud.firestore {
       allow create, update: if isOwner() && validSave(request.resource.data);
       allow delete: if false;
     }
+    // Play stats (src/career.js): each player reads and writes only their own numbers.
+    match /stats/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function count(v) {
+        return v is int && v >= 0 && v <= 1000000000;
+      }
+      function validStats(d) {
+        return d.keys().hasOnly(['runs', 'deaths', 'wins', 'floors', 'kills', 'deepest', 'level', 'seconds'])
+          && d.keys().hasAll(['runs', 'deaths', 'wins', 'floors', 'kills', 'deepest', 'level', 'seconds'])
+          && count(d.runs) && count(d.deaths) && count(d.wins) && count(d.floors)
+          && count(d.kills) && count(d.deepest) && count(d.level) && count(d.seconds);
+      }
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validStats(request.resource.data);
+      allow delete: if false;
+    }
   }
 }

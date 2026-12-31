@@ -1,6 +1,6 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
-import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH, isExplosiveBarrel } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
 import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, WAR_BOUNTY_GLORY, chooseBounty, chooseWarBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
@@ -43,6 +43,7 @@ import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.
 import { createEnemyModel } from '../src/enemies.js';
 import { dressEnemy } from '../src/variants.js';
 import { SONGS, riffFor } from '../src/music.js';
+import { addToCareer, mergeCareer, CAREER_FIELDS } from '../src/career.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
@@ -880,6 +881,24 @@ const look = dressEnemy(worn, rolls([0.2, 0.2, 0.3]));
 const other = dressEnemy(createEnemyModel('stalker'), rolls([0.9, 0.9, 0.9]));
 check('enemies get their own dye and trophies, hits are unchanged and bosses stay as they are', !!look && !!other && JSON.stringify(look) !== JSON.stringify(other) && worn.hitProxies.length === plain.hitProxies.length && dressEnemy(createEnemyModel('tyrant')) === null);
 check('fights, bosses and cleared floors each have more than one song', ['fight', 'boss', 'cleared'].every((m) => SONGS[m].length > 1 && SONGS[m].every((song) => song.length === 4 && song.every((bar) => bar.length === 16)) && riffFor(m, 0, 0) !== riffFor(m, 1, 0)));
+// Lifetime play stats count each run once, even when a champion ends it twice.
+const finished = { id: 1, outcome: 'won', won: true, depth: 10, kills: 50, seconds: 600, grades: { swift: 6, steady: 3, scraped: 1 } };
+const once = addToCareer({}, finished, 7);
+const twice = addToCareer(once, { ...finished, outcome: 'fell', depth: 13, kills: 70, seconds: 800, grades: { swift: 8, steady: 4, scraped: 1 } }, 9);
+check('play stats count runs, deaths, wins and floors once each', once.runs === 1 && once.deaths === 0 && twice.runs === 1 && twice.deaths === 1 && twice.wins === 1 && twice.floors === 13 && twice.kills === 70 && twice.deepest === 13 && twice.level === 9 && addToCareer(twice, { ...finished, id: 2, outcome: 'quit', won: false }).runs === 2, JSON.stringify(twice));
+check('two copies of the play stats keep the higher numbers, and the rules name every field', mergeCareer({ runs: 3, deaths: 1 }, { runs: 2, deaths: 5 }).runs === 3 && mergeCareer({ runs: 3, deaths: 1 }, { runs: 2, deaths: 5 }).deaths === 5 && CAREER_FIELDS.every((k) => readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8').includes(`count(d.${k})`)));
+// Most packs have a red barrel close to them, so there is something worth shooting.
+let packs = 0, armed = 0;
+for (let seed = 1; seed <= 80; seed++) {
+  const floor = generateLayout({ depth: 3, seed, kind: 'dungeon' });
+  for (let ri = 0; ri < floor.rooms.length; ri++) {
+    const pack = floor.spawns.filter((s) => s.room === ri);
+    if (pack.length < 2) continue;
+    packs++;
+    if (floor.barrels.some((b) => isExplosiveBarrel(b) && pack.some((s) => Math.hypot(s.x - b.x, s.z - b.z) < 4.5))) armed++;
+  }
+}
+check('at least half of all packs stand near a red barrel', armed / packs >= 0.5, `${armed} of ${packs}`);
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));
