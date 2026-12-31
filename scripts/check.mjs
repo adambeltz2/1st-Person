@@ -43,6 +43,7 @@ import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.
 import { createEnemyModel } from '../src/enemies.js';
 import { dressEnemy } from '../src/variants.js';
 import { SONGS, riffFor } from '../src/music.js';
+import { buildWalls } from '../src/walls.js';
 import { addToCareer, mergeCareer, CAREER_FIELDS } from '../src/career.js';
 import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
@@ -899,6 +900,26 @@ for (let seed = 1; seed <= 80; seed++) {
   }
 }
 check('at least half of all packs stand near a red barrel', armed / packs >= 0.5, `${armed} of ${packs}`);
+// Each depth theme has its own walls, and every wall still stops shots along its length.
+const wallMats = Object.fromEntries(['stone', 'stoneTop', 'dark', 'trim', 'iron'].map((k) => [k, new THREE.MeshBasicMaterial()]));
+const wallLayout = generateLayout({ depth: 3, seed: 11, kind: 'dungeon' });
+const caster = new THREE.Raycaster();
+const holes = Object.values(THEMES).map((theme) => {
+  const hits = [];
+  let n = 0;
+  buildWalls({ style: theme.walls, layout: wallLayout, rnd: () => (n = (n * 997 + 0.137) % 1), group: new THREE.Group(), hits, mats: wallMats });
+  let missed = 0;
+  for (const w of wallLayout.walls) {
+    const alongX = w.w >= w.d, span = alongX ? w.w : w.d;
+    for (let o = -span / 2 + 0.05; o < span / 2; o += 0.4) {
+      const x = w.x + (alongX ? o : 0), z = w.z + (alongX ? 0 : o);
+      caster.set(new THREE.Vector3(x + (alongX ? 0 : -3), 1.7, z + (alongX ? -3 : 0)), new THREE.Vector3(alongX ? 0 : 1, 0, alongX ? 1 : 0));
+      if (!caster.intersectObjects(hits, false).length) missed++;
+    }
+  }
+  return missed;
+});
+check('the three depth themes have different walls with no gaps at eye height', new Set(Object.values(THEMES).map((t) => t.walls)).size === 3 && holes.every((n) => n === 0), JSON.stringify(holes));
 const blocks = (seed) => Array.from({ length: 30 }, (_, b) => themeFor(b * 5 + 1, seed));
 check('each block of five depths has one theme, and the first three are fixed', [1, 5].every((d) => themeFor(d, 7) === 'ash') && [6, 10].every((d) => themeFor(d, 7) === 'ember') && [11, 15].every((d) => themeFor(d, 7) === 'bone') && themeFor(16, 7) === themeFor(20, 7));
 check('endless themes follow the seed, never repeat back to back and use every theme', blocks(1234).join() === blocks(1234).join() && blocks(1234).join() !== blocks(99).join() && blocks(1234).every((k, i, a) => !i || k !== a[i - 1]) && new Set(blocks(1234)).size === THEME_KEYS.length && THEME_KEYS.every((k) => THEMES[k]));

@@ -28,6 +28,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/warmap.js` | Paints the war map on a canvas. |
 | `src/gundetail.js` | Fine detail laid over the gun models in your hands and in pictures. |
 | `src/career.js` | Lifetime play stats: counting runs, merging copies and the line on the death screen. |
+| `src/walls.js` | The three wall styles by depth theme: scrap fort, gothic arches and ruins. |
 | `src/variants.js` | Gives each ordinary enemy its own dye and trophies (looks only) |
 | `src/gearmodels.js` | The 3D models for the four gear slots, used on the floor and for loot pictures. |
 | `src/impacts.js` | Flinch, death fall and the marks shots leave. Looks only; the poses are checked by `npm run check`. |

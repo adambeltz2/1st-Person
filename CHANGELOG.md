@@ -4,6 +4,12 @@ All notable changes to DUST & BONE are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project uses [semantic versioning](https://semver.org/): `vX.Y.Z` tags on GitHub match the `version` in `package.json`.
 
+## [Unreleased]
+
+### Changed
+
+- New walls for each depth: a rusted scrap fort on depths 1 to 5, gothic arches on 6 to 10 and broken ruins on 11 to 15. Deeper floors rotate through them.
+
 ## [1.60.0] - 2026-12-31
 
 ### Added
