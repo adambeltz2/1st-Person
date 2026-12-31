@@ -1,8 +1,10 @@
-// The corner map: explored rooms, the gate, seen loot and stations, practice targets, awake enemies and you.
+// The corner map: explored rooms and their exits, the gate, seen loot and stations, practice targets, awake enemies and you.
 import { RULES } from './rules.js';
 import { colorblindOn, mapColors, RARITY_SHAPES } from './palette.js';
 import { GRID, ORIGIN, CELL } from './dungeon.js';
 import { RARITIES } from './loot.js';
+
+const EXIT_COLOR = '#fff1b0';
 
 export function createMinimap({
   els, state, enemies, player, pickups,
@@ -62,6 +64,30 @@ export function createMinimap({
       if (!seen || r.isArena) continue;
       ctx.strokeStyle = 'rgba(225, 190, 150, 0.4)';
       ctx.strokeRect(ox + r.x * s + 0.5, oz + r.z * s + 0.5, r.w * s - 1, r.h * s - 1);
+    }
+
+    // The exits of every room you have set foot in: a bright line across each doorway with
+    // a short arm pointing the way out.
+    const [hereX, hereZ] = layout.cellOf(player.pos.x, player.pos.z);
+    const here = layout.floorAt(hereX, hereZ) ? layout.roomAt[layout.index(hereX, hereZ)] : -1;
+    layout.entered ||= new Set();
+    if (here >= 0) layout.entered.add(here);
+    ctx.strokeStyle = EXIT_COLOR;
+    ctx.lineWidth = 3;
+    for (const ri of dark ? [] : layout.entered) {
+      const room = layout.rooms[ri];
+      for (const d of layout.roomDoors[ri] || []) {
+        const x = mx(d.x), z = mz(d.z);
+        // A door sits on one edge of its room, so the edge it is on gives the way out.
+        const side = Math.abs(Math.abs(d.x - room.cx) - room.halfW) < 0.1;
+        const out = side ? Math.sign(d.x - room.cx) : Math.sign(d.z - room.cz);
+        ctx.beginPath();
+        ctx.moveTo(side ? x : x - s / 2, side ? z - s / 2 : z);
+        ctx.lineTo(side ? x : x + s / 2, side ? z + s / 2 : z);
+        ctx.moveTo(x, z);
+        ctx.lineTo(side ? x + out * s * 0.8 : x, side ? z : z + out * s * 0.8);
+        ctx.stroke();
+      }
     }
 
     // Rune gate marker.

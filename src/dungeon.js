@@ -861,7 +861,7 @@ export function generateLayout(opts = {}) {
 
   return {
     depth, seed, kind, isArena, isBoss, grid: GRID, cell: CELL, origin: ORIGIN, span: FLOOR_SPAN,
-    floor, roomAt, rooms, entryIdx: 0, exitIdx, bossIdx,
+    floor, roomAt, rooms, roomDoors, entryIdx: 0, exitIdx, bossIdx,
     entry, exit,
     portal, walls, obstacles, pillars, crates, barrels, braziers, bones,
     spawns, waves, roomCount: rooms.length, connections, clockLimit, champion, chest,

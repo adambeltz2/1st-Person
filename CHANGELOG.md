@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+
+### Added
+
+- The minimap draws the exits of each room as bright lines once you step into it.
+
+### Fixed
+
+- The minimap is back on phones.
+
 ## [1.55.0] - 2026-12-31
 
 ### Added
