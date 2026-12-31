@@ -16,7 +16,7 @@ How changes move from a branch to a GitHub Release, and how a team coordinates a
 - `main` always reflects the latest released (or release-ready) state. It is protected: no direct pushes.
 - Work happens on short-lived branches: `feat/...`, `fix/...`, `docs/...`, `chore/...`.
 - Every change lands through a pull request using `.github/PULL_REQUEST_TEMPLATE.md`.
-- CI (`.github/workflows/ci.yml`) runs `npm run check`, `npm run build`, `npm run smoke` and `npm audit --audit-level=high` on every PR and on pushes to `main`. A PR needs green CI before merge.
+- CI (`.github/workflows/ci.yml`) runs `npm run check`, `npm run build`, `npm run smoke`, `npm run test:rules` and `npm audit --audit-level=high` on every PR and on pushes to `main`. A PR needs green CI before merge.
 
 ## Dependency security checks
 

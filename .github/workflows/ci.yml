@@ -69,13 +69,42 @@ jobs:
         run: npm run smoke -- --shard=${{ matrix.shard }}/3
         timeout-minutes: 10
 
+  # The real database rules in the Firestore emulator, in its own job so the other
+  # jobs do not wait for Java and the emulator download. Needs Java 25 for
+  # firebase-tools 14 and later. It catches a rules change that refuses good saves.
+  rules:
+    name: Database rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test the database rules in the Firestore emulator
+        run: npm run test:rules
+        timeout-minutes: 10
+
   # The one result the branch rules ask for. It passes only if everything above did.
   check:
     name: Check and build
-    needs: [build, smoke]
+    needs: [build, smoke, rules]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any part failed
-        if: needs.build.result != 'success' || needs.smoke.result != 'success'
+        if: needs.build.result != 'success' || needs.smoke.result != 'success' || needs.rules.result != 'success'
         run: exit 1
