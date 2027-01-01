@@ -301,14 +301,16 @@
             <p class="overlay-sub" id="pause-sub">Catch your breath. They will not.</p>
             <p class="overlay-sub hidden" id="pause-echo"></p>
             <div class="pause-stats" id="pause-stats"></div>
+            <p class="overlay-sub hidden" id="pause-confirm-note" role="status">This ends the run. Your records so far are kept.</p>
             <div class="pause-actions">
               <button id="btn-resume" class="btn btn-primary">RESUME <span class="btn-arrow">→</span></button>
               <button id="btn-pause-inventory" class="btn btn-ghost" type="button">FIELD ARSENAL</button>
               <button id="btn-auto-fire" class="btn btn-ghost hidden" type="button">AUTO FIRE: ON</button>
               <button id="btn-pause-codex" class="btn btn-ghost" type="button">FIELD CODEX</button>
               <button id="btn-tutorial-skip" class="btn btn-ghost" type="button">SKIP TUTORIAL</button>
-              <button id="btn-pause-restart" class="btn btn-ghost">RESTART RUN</button>
-              <button id="btn-pause-quit" class="btn btn-ghost danger">ABANDON RUN</button>
+              <button id="btn-pause-restart" class="btn btn-ghost" type="button">RESTART RUN</button>
+              <button id="btn-pause-quit" class="btn btn-ghost danger" type="button">ABANDON RUN</button>
+              <button id="btn-pause-confirm-cancel" class="btn btn-ghost hidden" type="button">CANCEL</button>
             </div>
             <div class="volume-row">
               <label for="volume-slider">VOLUME</label>

@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, closeTrophies, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon, dropHeld, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, closeTrophies, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon, dropHeld, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -325,7 +325,7 @@ export function createInput({
       return;
     }
     if (state.mode === 'paused') {
-      if (pad && (pad.pause || pad.back)) { resumeGame(); return; }
+      if (pad && (pad.pause || pad.back)) { if (!cancelPauseConfirm()) resumeGame(); return; }
       if (pad && pad.confirm) padActivate();
       return;
     }
@@ -646,6 +646,8 @@ export function createInput({
       const action = actionForCode(settings.bindings, code);
       if (code === 'Escape' || code === 'Backspace' || action === 'pause') {
         e.preventDefault();
+        // Back first cancels the confirm on RESTART RUN or ABANDON RUN.
+        if (cancelPauseConfirm()) { syncScreenFocus(true); return; }
         // Browsers will not hand over the mouse from an Esc press, so a click has to.
         input.clickToLook = code === 'Escape';
         resumeGame();

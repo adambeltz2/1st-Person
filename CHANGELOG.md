@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Signed in, your trophies, unfinished run and war party now follow your Google account to other devices (#385, #163, #231). Needs the new database rules published.
 
+### Changed
+
+- RESTART RUN and ABANDON RUN on the pause screen ask you to confirm first. Esc, Backspace or CANCEL goes back to the pause buttons.
+
 ## [1.63.0] - 2027-01-01
 
 ### Added

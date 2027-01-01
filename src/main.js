@@ -108,6 +108,7 @@ const els = {
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
   lowqHint: $('lowq-hint'), btnLowqOn: $('btn-lowq-on'), btnLowqLater: $('btn-lowq-later'),
   btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
+  btnPauseCancel: $('btn-pause-confirm-cancel'), pauseConfirmNote: $('pause-confirm-note'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
   btnFullscreen: $('btn-fullscreen'), hintFullscreen: $('hint-fullscreen'), fullscreenLabel: $('fullscreen-label'),
   keybindGrid: $('keybind-grid'), btnKeyReset: $('btn-key-reset'), keybindNote: $('keybind-note'),
@@ -310,6 +311,7 @@ const state = {
   graceUntil: 0,
   inventoryReturn: 'playing',
   salvageConfirm: null,
+  pauseConfirm: null, // 'restart' | 'quit' while the pause screen waits for a second press
   upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
   bounty: null, // the current floor's optional bounty and its progress
   selectedSlot: 0,
@@ -1641,11 +1643,47 @@ function releaseControls() {
   state.promptKey = '';
 }
 
+// RESTART RUN and ABANDON RUN end the run, so both ask for a second press first.
+// A war mission, boss practice and training keep their single-press labels.
+const pauseAsksToConfirm = () => !state.war && !state.practice;
+
+function renderPauseActions() {
+  const restartLabel = state.war ? 'ABANDON MISSION' : state.practice === LESSON ? 'RESTART TRAINING' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
+  const quitLabel = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
+  const armed = pauseAsksToConfirm() ? state.pauseConfirm : null;
+  els.btnPauseRestart.textContent = armed === 'restart' ? 'CONFIRM RESTART' : restartLabel;
+  els.btnPauseQuit.textContent = armed === 'quit' ? 'CONFIRM ABANDON' : quitLabel;
+  els.btnPauseRestart.classList.toggle('hidden', (!!state.war && !state.war.mission) || armed === 'quit');
+  els.btnPauseQuit.classList.toggle('hidden', armed === 'restart');
+  els.btnPauseCancel.classList.toggle('hidden', !armed);
+  els.pauseConfirmNote.classList.toggle('hidden', !armed);
+}
+
+// The second press on RESTART RUN or ABANDON RUN leaves this pause screen.
+function setPauseConfirm(which) {
+  state.pauseConfirm = which;
+  renderPauseActions();
+  audio.ui();
+}
+
+// Go back to the plain pause buttons. Returns true when a confirm was waiting.
+function cancelPauseConfirm() {
+  const which = state.pauseConfirm;
+  if (!which) return false;
+  state.pauseConfirm = null;
+  renderPauseActions();
+  if (state.mode === 'paused') {
+    const back = which === 'restart' ? els.btnPauseRestart : els.btnPauseQuit;
+    if (back.getClientRects().length) back.focus({ preventScroll: true });
+  }
+  audio.ui();
+  return true;
+}
+
 function openPause() {
   if (!state.slowHint) els.lowqHint.classList.add('hidden');
-  els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : state.practice === LESSON ? 'RESTART TRAINING' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
-  els.btnPauseRestart.classList.toggle('hidden', !!state.war && !state.war.mission);
-  els.btnPauseQuit.textContent = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
+  state.pauseConfirm = null;
+  renderPauseActions();
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
   els.pauseEcho.textContent = state.echoBank > 0 ? `ECHO TIME ${formatDuration(state.echoBank)} banked: spare seconds to rise again. Not your echo, which holds your gun.` : '';
@@ -1700,6 +1738,7 @@ function finishSlowHint(turnOn) {
 
 function resumeGame() {
   if (state.mode !== 'paused') return;
+  state.pauseConfirm = null;
   // Leaving the hint with Esc or Backspace counts as "not now".
   if (state.slowHint) {
     state.slowHint = false;
@@ -2024,6 +2063,7 @@ function startGame(opts = {}) {
 function restartRun() {
   if (state.mode !== 'paused' && state.mode !== 'dead' && state.mode !== 'sealed') return;
   cancelKeyCapture();
+  state.pauseConfirm = null;
   state.slowHint = false;
   els.lowqHint.classList.add('hidden');
   slowFrames.reset();
@@ -2060,6 +2100,7 @@ function quitToTitle() {
   pushCloudSave(); // back on the title screen, so another device's run or war party can land
   if (state.mode === 'menu') return;
   cancelKeyCapture();
+  state.pauseConfirm = null;
   war.saveOnLeave();
   commitRunRecord(true);
   state.war = null;
@@ -2381,8 +2422,15 @@ function registerEvents() {
   els.btnLowqOn.addEventListener('click', () => { finishSlowHint(true); });
   els.btnLowqLater.addEventListener('click', () => { finishSlowHint(false); });
   els.btnPauseInventory.addEventListener('click', () => { openInventory(); });
-  els.btnPauseRestart.addEventListener('click', () => { restartRun(); });
-  els.btnPauseQuit.addEventListener('click', () => { quitToTitle(); });
+  els.btnPauseRestart.addEventListener('click', () => {
+    if (pauseAsksToConfirm() && state.pauseConfirm !== 'restart') { setPauseConfirm('restart'); return; }
+    restartRun();
+  });
+  els.btnPauseQuit.addEventListener('click', () => {
+    if (pauseAsksToConfirm() && state.pauseConfirm !== 'quit') { setPauseConfirm('quit'); return; }
+    quitToTitle();
+  });
+  els.btnPauseCancel.addEventListener('click', () => { cancelPauseConfirm(); });
   if (els.btnTutorialSkip) els.btnTutorialSkip.addEventListener('click', () => { tutorial.skip(); audio.ui(); });
   els.volumeSlider.addEventListener('input', () => {
     audio.init();
@@ -2721,7 +2769,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 const tutorial = createTutorial({

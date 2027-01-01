@@ -100,6 +100,11 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await focusOn('btn-resume');
   const reachedTitle = await tabTo('btn-pause-quit', 12);
   await key('Enter', 'Enter');
+  check('Enter on Abandon Run asks to confirm first', await page(() => window.__game.state.pauseConfirm === 'quit' && document.querySelector('#btn-pause-quit').textContent === 'CONFIRM ABANDON' && !document.querySelector('#btn-pause-confirm-cancel').classList.contains('hidden')));
+  await key('Escape', 'Escape');
+  check('Esc cancels the confirm and stays on the pause screen', await page(() => window.__game.state.mode === 'paused' && !window.__game.state.pauseConfirm && document.querySelector('#btn-pause-quit').textContent === 'ABANDON RUN'));
+  await key('Enter', 'Enter');
+  await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'menu', 'the title from the pause screen');
   await focusOn('btn-start');
   check('Tab reaches Return to Title on the pause screen and Enter takes it', reachedTitle && true);
