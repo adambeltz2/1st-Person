@@ -71,6 +71,28 @@ export default async function build({ page, send, sessionId, until, sleep, key, 
   check('the cached game loads offline and starts a run', await page(() => !document.querySelector('#crash:not(.hidden)')));
   await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId);
 
+  // A new service worker taking over means a new version is ready. The notice never
+  // shows in a run, and it reloads only when the player clicks RELOAD.
+  const noticeInRun = await page(() => {
+    window.__smokeStay = true;
+    navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    return document.querySelector('#update-note').classList.contains('hidden') && window.__smokeStay === true;
+  });
+  check('a new version notice waits while you play', noticeInRun);
+  await key('KeyP', 'p');
+  await until(() => !document.querySelector('#update-note').classList.contains('hidden'), 'the new version notice on pause', 20);
+  const notice = await page(() => ({
+    text: document.querySelector('#update-note').textContent.replace(/\s+/g, ' ').trim(),
+    button: document.querySelector('#btn-update-reload').textContent,
+    stayed: window.__smokeStay === true,
+    pauseShown: !document.querySelector('#pause').classList.contains('hidden'),
+  }));
+  check('the pause screen shows a new version notice and the game stays put', notice.text.includes('A NEW VERSION IS READY') && notice.button === 'RELOAD' && notice.stayed && notice.pauseShown, JSON.stringify(notice));
+  await page(() => document.querySelector('#btn-update-reload').click());
+  await sleep(500);
+  await until(titleReady, 'the title after reloading for the new version', 30);
+  check('RELOAD loads the game again and the notice goes away', await page(() => window.__smokeStay === undefined && document.querySelector('#update-note').classList.contains('hidden')));
+
   // The graphics test room is its own page, and visiting it must not replace the cached game.
   await page(() => document.querySelector('#btn-showroom').click());
   await until(() => !!document.querySelector('#fps') && !document.querySelector('#loading'), 'the graphics test room', 90);
