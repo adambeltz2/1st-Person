@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.62.0] - 2027-01-01
+
 ### Added
 
 - Echo time. Fast clears bank spare seconds; when you die or the clock runs out you may spend them to rise where you fell, with your guns and gear.
