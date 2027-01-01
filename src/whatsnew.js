@@ -23,7 +23,7 @@ const plain = (s) => String(s)
   .replace(/`([^`]+)`/g, '$1')
   .trim();
 
-// The player-facing lines of one released version, at most four.
+// The player-facing lines of one released version, in changelog order.
 export function releaseNotes(version, changelog) {
   const v = String(version || '').replace(/^v/, '');
   const text = String(changelog || '');
@@ -39,7 +39,7 @@ export function releaseNotes(version, changelog) {
     const textLine = plain(line.slice(2).replace(/\s*\(#\d+(?:,\s*#\d+)*\)(?=\.?$)/, ''));
     if (textLine) notes.push(textLine);
   }
-  return notes.slice(0, 4);
+  return notes;
 }
 
 // Show when the stored version is behind or missing for an existing player.
