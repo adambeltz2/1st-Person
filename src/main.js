@@ -30,6 +30,7 @@ import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfe
 import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
+import { createWakeLock } from './wakelock.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, setGearArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { createGunArt } from './gunart.js';
@@ -2358,6 +2359,7 @@ const animate = guardLoop((now) => {
   }
   tutorial.update(dt);
   training.update(dt);
+  wakeLock.sync();
   audio.setMood(musicMood());
   // No music on the title screen; it starts with the run.
   const titleScreen = state.mode === 'menu' || state.mode === 'manual';
@@ -2594,6 +2596,7 @@ function registerEvents() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       audio.suspend();
+      wakeLock.hide();
       if (state.mode === 'playing') openPause();
     } else {
       audio.resume();
@@ -2784,6 +2787,9 @@ const {
   els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
+// The screen stays on while you play; it lets go on pause, the title, the end screens
+// and a hidden tab.
+const wakeLock = createWakeLock({ canPlay: () => state.mode === 'playing' && !document.hidden });
 const tutorial = createTutorial({
   els, settings, state, player, pickups, enemies, activeWeapon, saveSettings: () => saveSettings(),
 });
@@ -2845,7 +2851,7 @@ els.btnEchoEnd.addEventListener('click', echoTime.decline);
 
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial,
+  audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial, wakeLock,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, localCareer, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A Brightness slider on the pause screen opens up dark rooms. It is saved on each device, not synced, because every screen is different.
 - On a phone held upright, a big Turn Sideways button on the title screen and in play rotates the game, even with auto-rotate off (where the browser allows it).
 - An Optimize button on the pause screen tests your computer for a couple of seconds and sets Low, High or Max. On a first visit the game also picks Low for a slow computer. It never replaces your own choice, and nothing is sent anywhere (#298).
+- On a phone or tablet the screen stays on while you play. It lets go on pause, on the title screen, on the end screens and when you switch tabs.
 
 ## [1.64.0] - 2027-01-01
 
