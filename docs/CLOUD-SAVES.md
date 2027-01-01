@@ -113,7 +113,7 @@ With real values saved, verify in a browser:
 - Implemented and unit-checked: config detection, save normalization, merge rules, status callbacks, UI states for guest, connecting, signed-in, saving and error.
 - The live site is configured with the `dust-bone` Firebase project, and Google sign-in worked there (2026-12-28).
 - Not yet confirmed on the live project: the `players/{uid}` document and merging across two devices (steps 3 and 5 above).
-- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2026-12-31 (binding checks rewritten to fit the Firestore limit). Publishing and retesting sign-in is still open (issue #52).
+- `firestore.rules` validates the save shape. **Every change to that file must be published in the Firebase console**, or signed-in saves are refused and the account bar says the rules need updating. It last changed on 2027-01-01 (new documents for trophies, the saved run and the war party). The owner published it on 2027-01-01.
 
   **Keep the rules cheap.** Firestore refuses a write once its rule passes 1,000 expressions. Checking each key binding one at a time crossed that limit and every save was refused, so lists are checked whole. `npm run check` cannot measure this: `npm run test:rules` runs the real rules in the Firestore emulator and checks that good saves pass and bad saves are refused. It needs Java 25, and CI runs it on every change.
 
