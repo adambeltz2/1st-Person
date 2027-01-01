@@ -35,6 +35,19 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   await gameSeconds(0.4);
   await hold('keyUp', 'KeyW', 'w');
   check('W walks', await page(() => window.__game.player.pos.distanceTo(window.__from) > 0.3));
+
+  // Phone vibration: the VIBRATION switch turns it on, and it pulses on hurt and on kills.
+  await page(() => {
+    window.__buzz = [];
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { window.__buzz.push(Array.isArray(p) ? [...p] : [p]); return true; } });
+  });
+  await page(() => { window.__game.openPause(); document.querySelector('#set-vibration').click(); });
+  check('the VIBRATION switch turns on', await page(() => document.querySelector('#set-vibration').textContent === 'ON' && window.__game.localSaveData().settings.vibration === true));
+  await page(() => window.__game.resumeGame());
+  await page(() => window.__game.damagePlayer(5, 0, 0));
+  check('phone vibration pulses when hurt', await page(() => window.__buzz.length === 1 && window.__buzz[0].length === 3), JSON.stringify(await page(() => window.__buzz)));
+  await page(() => { const g = window.__game; const e = window.__still('stalker', g.player.pos.x + 30, g.player.pos.z + 30); g.killEnemy(e); });
+  check('phone vibration pulses on a kill', await page(() => window.__buzz.length === 2 && window.__buzz[1].length === 1), JSON.stringify(await page(() => window.__buzz)));
   await key('KeyP', 'p');
   check('P pauses', await page(() => window.__game.state.mode === 'paused'));
   const fullscreenButton = await page(() => {
