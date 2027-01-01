@@ -48,9 +48,9 @@ export default async function war({ page, until, key, check, gameSeconds, reload
     if (post) g.player.pos.set(post.x, 0, post.z + 1.2);
     return !!post;
   });
-  await until(() => document.querySelector('#interact-prompt').textContent.includes('Training Post') || !campPost, 'the camp Training Post prompt', 20);
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Training Post'), 'the camp Training Post prompt', 20);
   await key('KeyE', 'e');
-  await until(() => !campPost || (document.querySelector('#train-title').textContent === 'LOOK' && !document.querySelector('#training-card').classList.contains('hidden')), 'the camp lesson card', 20);
+  await until(() => document.querySelector('#train-title').textContent === 'LOOK' && !document.querySelector('#training-card').classList.contains('hidden'), 'the camp lesson card', 20);
   const campLesson = await page((hasPost) => ({
     post: hasPost,
     hidden: document.querySelector('#training-card').classList.contains('hidden'),
