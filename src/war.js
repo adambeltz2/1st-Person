@@ -9,7 +9,8 @@ import { boxMesh, toonMaterial } from './render.js';
 import { warMapCanvas } from './warmap.js';
 import { gloryFor, rankFor, rankLine, rankReward, MISSION_GLORY } from './glory.js';
 
-const KEY = 'dust-and-bone-war-v1';
+export const WAR_KEY = 'dust-and-bone-war-v1';
+const KEY = WAR_KEY;
 const VERSION = 1;
 export const CAMP_DEPTH = 7; // sets camp market prices and the first missions
 export const CAPTAIN = 'RIG BOSS MARN';

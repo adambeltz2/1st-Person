@@ -12,6 +12,7 @@ import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebas
 import { doc, getDoc, setDoc, deleteDoc, setLogLevel } from 'firebase/firestore';
 import { normalizeSave } from '../src/cloud.js';
 import { normalizeCareer } from '../src/career.js';
+import { trophyDoc } from '../src/cloudextras.js';
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 const projectId = 'demo-dust-and-bone';
@@ -166,6 +167,24 @@ try {
   await refused('an extra play stats field is refused', () => setDoc(statsRef(ownerDb, owner), { ...stats, name: 'x' }));
   await refused('a negative play stat is refused', () => setDoc(statsRef(ownerDb, owner), { ...stats, deaths: -1 }));
   await refused("another player cannot read someone else's stats", () => getDoc(statsRef(otherDb, owner)));
+
+  // Trophies, the saved run and the war party have their own documents too.
+  const extraRef = (db, collection, uid) => doc(db, collection, uid);
+  const trophies = trophyDoc({ unlocked: { 'first-blood': true, champion: true }, counters: { scrapped: 3, deaths: 2 } });
+  await allowed('a player can write their own trophies', () => setDoc(extraRef(ownerDb, 'trophies', owner), trophies));
+  await refused('an extra trophy field is refused', () => setDoc(extraRef(ownerDb, 'trophies', owner), { ...trophies, name: 'x' }));
+  await refused('a negative trophy count is refused', () => setDoc(extraRef(ownerDb, 'trophies', owner), { ...trophies, deaths: -1 }));
+  await refused("another player cannot read someone else's trophies", () => getDoc(extraRef(otherDb, 'trophies', owner)));
+  const slot = { at: 1790000000000, data: JSON.stringify({ version: 1, wave: 3 }) };
+  for (const collection of ['runs', 'war']) {
+    await allowed(`a player can write their own ${collection} save`, () => setDoc(extraRef(ownerDb, collection, owner), slot));
+    await allowed(`a player can read their own ${collection} save`, () => getDoc(extraRef(ownerDb, collection, owner)));
+    await refused(`an extra ${collection} field is refused`, () => setDoc(extraRef(ownerDb, collection, owner), { ...slot, name: 'x' }));
+    await refused(`an oversized ${collection} save is refused`, () => setDoc(extraRef(ownerDb, collection, owner), { ...slot, data: 'x'.repeat(300001) }));
+    await refused(`another player cannot read someone else's ${collection} save`, () => getDoc(extraRef(otherDb, collection, owner)));
+    await refused(`another player cannot write someone else's ${collection} save`, () => setDoc(extraRef(otherDb, collection, owner), slot));
+  }
+  await refused('a player cannot write to an unknown collection', () => setDoc(extraRef(ownerDb, 'anything', owner), slot));
 } finally {
   await testEnv.clearFirestore().catch(() => {});
   await testEnv.cleanup();

@@ -7,6 +7,7 @@ import { normalizeSettings } from './settings.js';
 import { betterDaily } from './run.js';
 import { RANKS } from './glory.js';
 import { mergeCareer } from './career.js';
+import { EXTRAS } from './cloudextras.js';
 
 const env = import.meta.env || {};
 
@@ -121,7 +122,7 @@ export function mergeSave(localSave, cloudSave) {
 // ---------------------------------------------------------------------------
 // Runtime state
 // ---------------------------------------------------------------------------
-const status = { user: null, phase: 'signed-out', message: '', stats: '' };
+const status = { user: null, phase: 'signed-out', message: '', stats: '', extras: '' };
 let fb = null; // { auth, db, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithGoogle... }
 let handlers = { getLocalSave: () => null, applySave: () => {} };
 const listeners = new Set();
@@ -147,6 +148,7 @@ function publicStatus() {
     status: status.phase,
     message: status.message,
     stats: status.stats,
+    extras: status.extras,
   };
 }
 
@@ -220,6 +222,37 @@ export function mergeCareerIntoCloud(store, ref, localCareer) {
   });
 }
 
+// Writes only when the merge changes what the account holds.
+export function mergeExtraIntoCloud(store, ref, merge, local) {
+  return store.runTransaction(store.db, async (tx) => {
+    const snap = await tx.get(ref);
+    const cloud = snap.exists() ? snap.data() : null;
+    const merged = merge(local, cloud);
+    if (JSON.stringify(merged) !== JSON.stringify(merge(cloud, cloud))) tx.set(ref, merged);
+    return merged;
+  });
+}
+
+// Trophies, the saved run and the war party. One failing leaves the others to sync.
+async function syncExtras(uid, locals) {
+  if (!locals) return;
+  let failed = false;
+  for (const extra of EXTRAS) {
+    try {
+      const merged = await mergeExtraIntoCloud(fb, fb.doc(fb.db, extra.collection, uid), extra.merge, locals[extra.name]);
+      if (status.user?.uid !== uid) return;
+      // Merge again: this device may have moved on while the transaction ran.
+      // A browser that just changed account takes the account's copy and nothing of the last one's.
+      handlers.applyExtra(extra.name, locals.foreign ? merged : extra.merge(handlers.getLocalExtras()[extra.name], merged));
+    } catch (err) {
+      if (status.user?.uid !== uid) return;
+      failed = true;
+    }
+  }
+  status.extras = failed ? 'failed' : 'synced';
+  emit();
+}
+
 async function syncCareer(uid, career) {
   if (!career) return;
   try {
@@ -261,6 +294,7 @@ function syncNow(phase = 'saving') {
     let ok = false;
     // Read before the save is applied: that ties this browser to the account.
     const career = handlers.getLocalCareer?.();
+    const extras = handlers.getLocalExtras?.();
     try {
       const ref = fb.doc(fb.db, SAVE_COLLECTION, uid);
       const merged = await mergeIntoCloud(fb, ref, handlers.getLocalSave());
@@ -270,6 +304,7 @@ function syncNow(phase = 'saving') {
         handlers.applySave(mergeSave(handlers.getLocalSave(), merged));
         setPhase(pending ? 'saving' : 'synced');
         await syncCareer(uid, career);
+        await syncExtras(uid, extras);
       }
     } catch (err) {
       pending = true;
@@ -304,6 +339,8 @@ export function initCloud(callbacks = {}) {
   if (callbacks.applySave) handlers.applySave = callbacks.applySave;
   if (callbacks.getLocalCareer) handlers.getLocalCareer = callbacks.getLocalCareer;
   if (callbacks.applyCareer) handlers.applyCareer = callbacks.applyCareer;
+  if (callbacks.getLocalExtras) handlers.getLocalExtras = callbacks.getLocalExtras;
+  if (callbacks.applyExtra) handlers.applyExtra = callbacks.applyExtra;
   if (!cloudReady) return Promise.resolve(false);
   if (initPromise) return initPromise;
   initPromise = (async () => {
@@ -333,6 +370,7 @@ export function initCloud(callbacks = {}) {
       authMod.onAuthStateChanged(auth, (user) => {
         status.user = user || null;
         status.stats = '';
+        status.extras = '';
         if (user) {
           syncNow('syncing');
         } else {

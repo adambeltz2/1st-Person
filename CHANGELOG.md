@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- Signed in, your trophies, unfinished run and war party now follow your Google account to other devices (#385, #163, #231). Needs the new database rules published.
 - Level 0 · Training on the title screen, and a Training Post in the safe room: every move taught one at a time. Both are optional, and practice bombs cannot hurt you.
 - A Second Wind trophy for rising with echo time, echo time in Run History and the copied report, and a first-run tip.
 - Export save and import save now carry trophies, echoes and run history as well as records and settings. Records and trophies keep the best of both copies; echoes and run history are added together (#383).

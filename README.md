@@ -122,7 +122,7 @@ These are the default controller buttons. Change jump, reload, take loot, melee,
 
 ## Cloud saves (optional)
 
-Records (best depth, total kills, legendaries found) and settings can sync to the player's own Google account through Firebase Auth and Cloud Firestore. The game stays fully playable as a guest.
+Records (best depth, total kills, legendaries found), settings, trophies, an unfinished run and the war party can sync to the player's own Google account through Firebase Auth and Cloud Firestore. The game stays fully playable as a guest.
 
 To turn sync on, create a Firebase web app and set these environment variables (for example in `.env.local` for local dev, or in GitHub repository variables for the Pages build):
 

@@ -117,5 +117,52 @@ service cloud.firestore {
       allow create, update: if isOwner() && validStats(request.resource.data);
       allow delete: if false;
     }
+    // Trophies, the saved run and the war party (src/cloudextras.js). The run and war party
+    // are kept as text, so only their size and time are checked; the game checks the rest.
+    match /trophies/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function count(v) {
+        return v is int && v >= 0 && v <= 1000000000;
+      }
+      function validTrophies(d) {
+        return d.keys().hasOnly(['ids', 'scrapped', 'deaths'])
+          && d.keys().hasAll(['ids', 'scrapped', 'deaths'])
+          && d.ids is list && d.ids.size() <= 200
+          && count(d.scrapped) && count(d.deaths);
+      }
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validTrophies(request.resource.data);
+      allow delete: if false;
+    }
+    match /runs/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validSlot(d) {
+        return d.keys().hasOnly(['at', 'data'])
+          && d.keys().hasAll(['at', 'data'])
+          && d.at is int && d.at >= 0
+          && d.data is string && d.data.size() <= 300000;
+      }
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validSlot(request.resource.data);
+      allow delete: if false;
+    }
+    match /war/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validSlot(d) {
+        return d.keys().hasOnly(['at', 'data'])
+          && d.keys().hasAll(['at', 'data'])
+          && d.at is int && d.at >= 0
+          && d.data is string && d.data.size() <= 300000;
+      }
+      allow read: if isOwner();
+      allow create, update: if isOwner() && validSlot(request.resource.data);
+      allow delete: if false;
+    }
   }
 }
