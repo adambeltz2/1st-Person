@@ -38,9 +38,30 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await until(() => window.__game.state.mode === 'playing' && window.__game.state.prep, 'the war camp');
   const camp = await page(() => {
     const g = window.__game;
-    return { guns: g.player.weapons.filter(Boolean).map((w) => w.type), kinds: ['wartable', 'market', 'bench'].map((k) => g.pickups.some((p) => p.kind === k)) };
+    return { guns: g.player.weapons.filter(Boolean).map((w) => w.type), kinds: ['wartable', 'market', 'bench', 'training'].map((k) => g.pickups.some((p) => p.kind === k)) };
   });
-  check('the champion arrives in camp with a war kit, table, market and bench', camp.guns.join() === 'pistol,rifle' && camp.kinds.every(Boolean), JSON.stringify(camp));
+  check('the champion arrives in camp with a war kit, table, market, bench and Training Post', camp.guns.join() === 'pistol,rifle' && camp.kinds.every(Boolean), JSON.stringify(camp));
+
+  // The camp Training Post runs the same optional lesson as the safe room.
+  const campPost = await page(() => {
+    const g = window.__game, post = g.pickups.find((p) => p.kind === 'training');
+    if (post) g.player.pos.set(post.x, 0, post.z + 1.2);
+    return !!post;
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Training Post') || !campPost, 'the camp Training Post prompt', 20);
+  await key('KeyE', 'e');
+  await until(() => !campPost || (document.querySelector('#train-title').textContent === 'LOOK' && !document.querySelector('#training-card').classList.contains('hidden')), 'the camp lesson card', 20);
+  const campLesson = await page((hasPost) => ({
+    post: hasPost,
+    hidden: document.querySelector('#training-card').classList.contains('hidden'),
+    kicker: document.querySelector('#train-kicker').textContent,
+    foot: document.querySelector('#train-foot').textContent,
+    practice: window.__game.state.practice,
+    mode: window.__game.state.mode,
+  }), campPost);
+  check('the war camp Training Post runs the lesson and keeps the camp', campLesson.post && !campLesson.hidden && campLesson.kicker === 'TRAINING · OPTIONAL' && campLesson.foot.includes('Training Post') && !campLesson.practice && campLesson.mode === 'playing', JSON.stringify(campLesson));
+  await key('KeyE', 'e');
+  await until(() => document.querySelector('#training-card').classList.contains('hidden'), 'the camp lesson to stop', 20);
   await draw();
 
   const openMap = async () => {
