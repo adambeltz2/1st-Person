@@ -1644,6 +1644,28 @@ body.no-grain .fx-grain {
   background: rgba(7, 5, 8, 0.75);
 }
 
+/* Installed and offline players: a new version is ready. Shown on the title and pause screens only. */
+.update-note {
+  position: fixed;
+  left: 50%;
+  top: 14px;
+  z-index: 70;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(11, 8, 13, 0.94);
+  border: 2px solid #ffd27a;
+  box-shadow: 4px 4px 0 #070509;
+  color: #ffe3ab;
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.update-note.hidden { display: none; }
+
 .mute-indicator {
   position: absolute;
   left: 50%;

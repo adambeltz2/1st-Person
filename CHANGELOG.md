@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - On a phone or tablet the screen stays on while you play. It lets go on pause, on the title screen, on the end screens and when you switch tabs.
 - On a phone, a short buzz tells you when you are hurt and when you kill an enemy. The VIBRATION button on the pause screen turns it on; the gamepad uses the same switch.
+- Installed and offline players see a short NEW VERSION IS READY notice on the title screen and the pause screen when an update is waiting. RELOAD loads it. The game never reloads by itself and never interrupts a run.
 
 ## [1.64.0] - 2027-01-01
 
