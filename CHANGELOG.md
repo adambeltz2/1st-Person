@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- On a phone or tablet the screen stays on while you play. It lets go on pause, on the title screen, on the end screens and when you switch tabs.
+
 ## [1.64.0] - 2027-01-01
 
 ### Added

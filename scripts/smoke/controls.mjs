@@ -1,6 +1,29 @@
 // Keyboard, changing keys, mouse aim and a stand-in controller.
 export default async function controls({ page, send, sessionId, until, gameSeconds, key, check, startRun, reload, sleep }) {
   await startRun();
+
+  // The screen wake lock: held while playing, let go on pause, back on resume.
+  await page(() => {
+    window.__wake = { requests: 0, releases: 0, type: '' };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async (type) => {
+          window.__wake.requests += 1;
+          window.__wake.type = type;
+          return { addEventListener() {}, release: async () => { window.__wake.releases += 1; } };
+        },
+      },
+    });
+  });
+  await until(() => window.__wake.requests === 1, 'the screen wake lock request');
+  check('the screen wake lock is held while playing', await page(() => window.__wake.type === 'screen' && window.__game.wakeLock.held));
+  await page(() => window.__game.openPause());
+  check('pausing lets the screen wake lock go', await page(() => window.__wake.releases === 1 && !window.__game.wakeLock.held));
+  await page(() => window.__game.resumeGame());
+  await until(() => window.__wake.requests === 2, 'the screen wake lock again after resume');
+  check('resuming asks for the screen wake lock again', await page(() => window.__game.wakeLock.held));
+
   // Keyboard, mouse and controller.
   await page(() => { window.__game.beginFloor(1, 1); window.__quiet(); window.__still('husk', 60, 60); window.__from = window.__game.player.pos.clone(); });
   const hold = (type, code, k) => send('Input.dispatchKeyEvent', { type, code, key: k }, sessionId);

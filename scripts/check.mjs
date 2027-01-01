@@ -52,6 +52,7 @@ import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
+import { createWakeLock } from '../src/wakelock.js';
 import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, mergeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
@@ -395,6 +396,33 @@ check('old cloud settings gain controller defaults', mergeSave(save(1, 0.3, 1), 
 check('sights and sprint toggles start off', freshSettings.toggleAim === false && freshSettings.toggleSprint === false);
 check('toggle settings keep stored values', normalizeSettings({ toggleAim: true, toggleSprint: 1 }).toggleAim === true && normalizeSettings({ toggleSprint: 1 }).toggleSprint === true);
 check('text size starts normal and stays in three steps', freshSettings.textSize === 1 && normalizeSettings({ textSize: 9 }).textSize === 2 && normalizeSettings({ textSize: -3 }).textSize === 0 && normalizeSettings({ textSize: 1.6 }).textSize === 2);
+
+// --- Screen wake lock --------------------------------------------------------
+let lockRequests = [];
+let lockReleases = 0;
+const fakeLock = () => ({ addEventListener() {}, release() { lockReleases += 1; return Promise.resolve(); } });
+const lockNav = { wakeLock: { request: async (type) => { lockRequests.push(type); return fakeLock(); } } };
+let wantScreen = true;
+const wake = createWakeLock({ canPlay: () => wantScreen, nav: () => lockNav });
+wake.sync();
+await new Promise((done) => setTimeout(done, 0));
+check('the screen wake lock asks for the screen while playing', lockRequests.join() === 'screen' && wake.held && wake.wanted, JSON.stringify({ lockRequests, held: wake.held }));
+wantScreen = false;
+wake.sync();
+check('the screen wake lock lets go on pause', !wake.held && lockReleases === 1 && !wake.wanted, `${lockReleases}`);
+wantScreen = true;
+wake.sync();
+await new Promise((done) => setTimeout(done, 0));
+check('the screen wake lock asks again after resume', wake.held && lockRequests.length === 2, `${lockRequests.length}`);
+wake.hide();
+check('hiding the tab lets the screen wake lock go at once', !wake.held && lockReleases === 2 && !wake.wanted, `${lockReleases}`);
+const noWake = createWakeLock({ canPlay: () => true, nav: () => ({}) });
+noWake.sync();
+check('a browser without a screen wake lock is ignored', !noWake.held && noWake.wanted);
+const refusedWake = createWakeLock({ canPlay: () => true, nav: () => ({ wakeLock: { request: () => Promise.reject(new Error('denied')) } }) });
+refusedWake.sync();
+await new Promise((done) => setTimeout(done, 0));
+check('a refused screen wake lock does not throw or count as held', !refusedWake.held);
 
 // --- Slow-frame low-quality hint ---------------------------------------------
 // Frames must stay slow for a few seconds in a row before the hint asks.
