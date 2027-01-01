@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- For developers: the built-game browser test waits for the title screen to be fully ready, so it no longer clicks Start too early.
+
 ## [1.62.0] - 2027-01-01
 
 ### Added
