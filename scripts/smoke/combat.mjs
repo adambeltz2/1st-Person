@@ -359,9 +359,10 @@ export default async function combat({ page, send, sessionId, until, gameSeconds
     g.useBootDash();
     const dash = { moving: g.player.dash.timer > 0, cooldown: g.player.dash.cooldown, card: document.querySelector('#wave-banner').textContent };
     g.useRelic();
-    return { dash, power: document.querySelector('#wave-banner').textContent };
+    const card = document.querySelector('#power-demo');
+    return { dash, power: card.classList.contains('hidden') ? '' : card.textContent };
   });
-  check('the safe room lets you try the dash and the sigil power', tried.dash.moving && tried.dash.cooldown === 0 && /SPUR DASH/.test(tried.dash.card) && /HOLD THE BELL|HARE/.test(tried.power), JSON.stringify(tried));
+  check('the safe room lets you try the dash and the sigil power', tried.dash.moving && tried.dash.cooldown === 0 && /SPUR DASH/.test(tried.dash.card) && /HOLD THE BELL|HARE/.test(tried.power) && /PRACTICE CLOCK/.test(tried.power), JSON.stringify(tried));
 
   await page(() => window.__game.resetRun());
   const runReset = await page(() => ({
