@@ -1487,6 +1487,7 @@ function applyGraphicsSettings() {
   inkPass.uniforms.uGrain.value = settings.grain ? 1 : 0;
   inkPass.uniforms.uHatch.value = settings.grain ? 1 : 0;
   inkPass.enabled = !low;
+  world.setDetail(!low);
   bloomPass.enabled = !low;
   scenePass.copyToBuffer = low;
   const changed = level !== shownQuality;
@@ -2259,7 +2260,7 @@ const animate = guardLoop((now) => {
   const titleScreen = state.mode === 'menu' || state.mode === 'manual';
   audio.setMusicDuck(titleScreen ? 0 : state.mode === 'paused' || state.mode === 'inventory' ? 0.3 : 1);
   vmRoot.visible = ['playing', 'paused', 'inventory', 'market'].includes(state.mode);
-  world.update(dt, sceneTime);
+  world.update(dt, sceneTime, state.mode === 'menu' ? null : player.pos);
   exitLine.update(dt, sceneTime, settings.reduceFlash);
   sparks.update(dt);
   dust.update(dt);

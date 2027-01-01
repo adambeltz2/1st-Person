@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { nearestFires } from '../src/firelight.js';
 import { echoEarned, ECHO_TIME_CAP } from '../src/echotime.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
@@ -300,6 +301,8 @@ check('chests wait in the exit room, near the gate', withChest.every((l) => l.ki
   && withChest.filter((l) => Math.hypot(l.chest.x - l.portal.x, l.chest.z - l.portal.z) < 10).length / withChest.length > 0.9);
 check('a seed places the same chest', withChest.every((l) => JSON.stringify(generateLayout({ depth: 3, seed: l.seed }).chest) === JSON.stringify(l.chest)));
 check('echo time banks half of what is left, up to three minutes', echoEarned(0, 60) === 30 && echoEarned(170, 60) === 10 && echoEarned(ECHO_TIME_CAP, 60) === 0 && echoEarned(0, -5) === 0);
+const fireRow = [0, 10, 20, 30, 40, 50].map((x) => ({ x, z: 0 }));
+check('the fire lights go to the nearest fires and do not swap on a near tie', nearestFires(fireRow, 0, 0, 4).join() === '0,1,2,3' && nearestFires(fireRow, 50, 0, 2).join() === '5,4' && nearestFires(fireRow, 20.5, 0, 2, [1]).join() === '2,1' && nearestFires([], 0, 0, 4).length === 0);
 check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);
