@@ -4121,3 +4121,10 @@ body.training #tutorial-card { display: none; }
 .board-list li { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 14px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255, 226, 184, 0.16); color: #ffe9c6; }
 .board-list li.is-me { background: rgba(255, 194, 74, 0.2); }
 .board-list li.board-empty { display: block; }
+/* Safe room: the sigil power card and its practice clock, clear of the crosshair. */
+.power-demo { position: absolute; right: 22px; top: 132px; width: min(320px, calc(100vw - 32px)); padding: 10px 14px; background: rgba(11, 8, 13, 0.9); border-left: 4px solid #ffc24a; color: #ffe9c6; pointer-events: none; }
+.pd-clock { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; }
+.pd-clock b { display: block; font-size: 34px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.pd-clock em { display: block; min-height: 16px; font-style: normal; color: #8fd0ff; }
+.power-demo.is-on .pd-clock b { color: #8fd0ff; }
+.touch .power-demo { left: 200px; right: auto; top: 96px; width: 250px; zoom: 0.8; }

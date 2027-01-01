@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Every new floor starts with full magazines.
+
+### Fixed
+
+- In the safe room the sigil power now shows what it does on a practice clock, in a small card that leaves your aim clear.
+- On a phone, Reload is offered in the safe room as soon as you have fired a shot.
+
 ## [1.65.0] - 2027-01-01
 
 ### Added

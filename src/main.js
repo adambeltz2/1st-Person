@@ -24,6 +24,7 @@ import { trophyDoc, trophiesFromDoc } from './cloudextras.js';
 import { createDamage } from './damage.js';
 import { createAutoQuality } from './autoquality.js';
 import { createBrightnessPass } from './brightness.js';
+import { createPowerDemo } from './powerdemo.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
@@ -1165,13 +1166,13 @@ function updatePlayer(dt, t) {
 // Use the worn sigil's power once, then start its cooldown.
 // In the safe room both powers can be tried, worn or not, with a card saying what they do.
 let demoPower = 0;
+const powerDemo = createPowerDemo();
 function tryRelic() {
   const worn = SIGIL_POWERS[player.gearMods.sigilPower];
   // With no sigil on, take turns showing the two powers there are.
   const power = worn || Object.values(SIGIL_POWERS)[demoPower++ % 2];
   if (power.id === 'hare') player.relic.speedTimer = RELIC_HARE_SPEED_TIME;
-  showBanner(worn ? 'YOUR SIGIL POWER' : 'SIGIL POWER · TRY IT', power.name.toUpperCase(),
-    `${power.desc} In a fight: once every ${power.cooldown}s.${worn ? '' : ' Wear a sigil to get one.'}`, 4200, false);
+  powerDemo.show(power, !!worn);
   audio.sigilPower(power.id);
   training.note('relic');
 }
@@ -2128,6 +2129,7 @@ function refreshTrainingButton() {
 }
 
 function quitToTitle() {
+  powerDemo.hide();
   pushCloudSave(); // back on the title screen, so another device's run or war party can land
   if (state.mode === 'menu') return;
   cancelKeyCapture();
@@ -2386,6 +2388,7 @@ const animate = guardLoop((now) => {
   }
   tutorial.update(dt);
   training.update(dt);
+  if (state.prep) powerDemo.update(dt); else powerDemo.hide();
   wakeLock.sync();
   updateNotice.sync();
   audio.setMood(musicMood());
@@ -3020,7 +3023,8 @@ function setupTouch() {
       next: () => ownedCount() > 1,
       bomb: () => player.bombCooldown <= 0 && (state.prep || state.waveInProgress),
       strike: enemyInReach,
-      reload: () => { const w = activeWeapon(); return !!w && !w.infinite && !player.reloading && w.reserve > 0 && w.mag < w.stats.mag * 0.4; },
+      // In a fight only when it is running low; in the safe room whenever a shot is missing.
+      reload: () => { const w = activeWeapon(); return !!w && !w.infinite && !player.reloading && w.reserve > 0 && w.mag < w.stats.mag * (state.prep ? 1 : 0.4); },
       bag: () => state.prep,
     },
   });

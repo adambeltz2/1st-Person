@@ -195,6 +195,14 @@ export function createFloors({
     const rule = RULES[layout.rule];
     const twistName = state.seed.kind === 'weekly' ? 'WEEKLY TWIST' : state.seed.kind === 'daily' ? 'DAILY TWIST' : 'FLOOR RULE';
     if (rule) showBanner(`DEPTH ${n}${layout.kind === 'arena' ? ' · ARENA' : ''} · ${twistName}`, rule.name, rule.text, 4000, true);
+    // Every floor starts with full magazines. Spare rounds pay for it first.
+    player.reloading = false;
+    for (const w of player.weapons) {
+      if (!w || w.infinite) continue;
+      w.reserve = Math.max(0, w.reserve - Math.max(0, w.stats.mag - w.mag));
+      w.mag = Math.max(w.mag, w.stats.mag);
+    }
+    updateHudWeapons();
     // Arm the Ash Clock and fire floor-start gear effects.
     startFloorClock(layout);
     if (player.gearMods.effects.warden) player.shield = player.maxShield;
