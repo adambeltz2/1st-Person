@@ -1,6 +1,26 @@
 // The death screen, the music, the champion story and echoes.
 export default async function endings({ page, until, sleep, key, check, startRun, reload }) {
   await startRun();
+  // Echo time: a bank lets you rise where you fell; without one the run ends.
+  await page(() => { const g = window.__game; g.beginFloor(3); g.state.echoBank = 45; g.player.pos.x += 1; g.die(); });
+  check('a banked run offers echo time', await page(() => window.__game.state.mode === 'echo' && document.querySelector('#echo-left').textContent === '0:45'));
+  await sleep(1000);
+  await page(() => document.querySelector('#btn-echo-rise').click());
+  const risen = await page(() => { const g = window.__game; return { mode: g.state.mode, hp: g.player.hp, max: g.player.maxHp, left: g.state.clock.left, bank: g.state.echoBank, depth: g.state.wave, label: document.querySelector('#ash-clock-label').textContent }; });
+  check('rising keeps the floor and runs the banked clock', risen.mode === 'playing' && risen.hp === risen.max && risen.left <= 45 && risen.left > 30 && risen.bank === 0 && risen.depth === 3, JSON.stringify(risen));
+  await page(() => { const g = window.__game; g.die(); });
+  check('an empty bank ends the run', await page(() => window.__game.state.mode === 'dead'));
+  await sleep(1000);
+  await page(() => document.querySelector('#btn-retry').click());
+  await until(() => window.__game.state.mode === 'playing', 'a new run');
+  await page(() => { const g = window.__game; g.beginFloor(2); g.state.echoBank = 30; g.sealFloor(); });
+  check('running out of time offers echo time too', await page(() => window.__game.state.mode === 'echo'));
+  await sleep(1000);
+  await page(() => document.querySelector('#btn-echo-end').click());
+  check('letting go seals the run', await page(() => window.__game.state.mode === 'sealed'));
+  await sleep(1000);
+  await page(() => document.querySelector('#btn-sealed-retry').click());
+  await until(() => window.__game.state.mode === 'playing', 'a new run');
   await page(() => window.__game.die());
   check('dying shows the run stats', await page(() => window.__game.state.mode === 'dead' && document.querySelector('#death-stats').children.length >= 8));
   await page(() => {

@@ -867,20 +867,25 @@ export function generateLayout(opts = {}) {
   let chest = null;
   if (kind === 'dungeon' && depth >= CHEST_DEPTH && !opts.menu) {
     const crng = makeRng((seed ^ 0x6c8e944f) >>> 0);
-    const choices = rooms.map((_, i) => i).filter((i) => i !== 0 && i !== exitIdx);
-    if (choices.length && crng() < 0.55) {
-      const ri = choices[Math.floor(crng() * choices.length)];
-      const room = rooms[ri];
-      for (let attempt = 0; attempt < 60 && !chest; attempt++) {
+    // It waits in the exit room, as near the gate as there is room for, so opening it
+    // after the clear never means walking back.
+    if (exitIdx !== 0 && crng() < 0.55) {
+      const room = rooms[exitIdx];
+      let best = null;
+      for (let attempt = 0; attempt < 80; attempt++) {
         const x = room.minX + 2.2 + crng() * Math.max(0, room.w * CELL - 4.4);
         const z = room.minZ + 2.2 + crng() * Math.max(0, room.h * CELL - 4.4);
-        if (!insideRoom(room, x, z, 1.8) || dist2(x, z, portal.x, portal.z) < 3.5) continue;
+        const d = dist2(x, z, portal.x, portal.z);
+        if (!insideRoom(room, x, z, 1.8) || d < 3.5 || (best && d >= best.d)) continue;
         if (obstacles.some((o) => dist2(x, z, o.x, o.z) < o.r + 2.4)) continue;
         if (spawns.some((s) => dist2(x, z, s.x, s.z) < 1.8)) continue;
+        best = { x, z, d };
+      }
+      if (best) {
         const guards = ['stalker', 'stalker', depth >= 4 ? 'bomber' : 'choirman'];
         if (depth >= 7) guards.push('husk');
-        chest = { x, z, room: ri, guards };
-        addObstacle(x, z, 0.75);
+        chest = { x: best.x, z: best.z, room: exitIdx, guards };
+        addObstacle(best.x, best.z, 0.75);
       }
     }
   }

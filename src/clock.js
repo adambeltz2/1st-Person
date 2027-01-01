@@ -153,7 +153,7 @@ export function createClock({
       els.ashClockTime.textContent = formatDuration(c.left);
     } else {
       el.dataset.grade = '';
-      els.ashClockLabel.textContent = 'ASH CLOCK';
+      els.ashClockLabel.textContent = c.echo ? 'ECHO TIME' : state.echoBank > 0 ? `ASH CLOCK · ECHO ${formatDuration(state.echoBank)}` : 'ASH CLOCK';
       els.ashClockTime.textContent = formatDuration(c.left);
     }
     const extra = (c.carry || 0) + (c.bonus || 0) + (c.bought || 0);

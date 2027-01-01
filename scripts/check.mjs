@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { echoEarned, ECHO_TIME_CAP } from '../src/echotime.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
 import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, WAR_BOUNTY_GLORY, chooseBounty, chooseWarBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
@@ -295,8 +296,10 @@ check('the slow ends outside the ring or when the Cantor is down', cantorSlowFac
 const floors = Array.from({ length: 80 }, (_, i) => generateLayout({ depth: 3, seed: i + 1 }));
 const withChest = floors.filter((l) => l.chest);
 check('some dungeon floors hold a cursed chest', withChest.length > 0 && withChest.length < floors.length, `${withChest.length}`);
-check('chests stay out of the entry and exit rooms', withChest.every((l) => l.kind === 'dungeon' && l.chest.room !== 0 && l.chest.room !== l.exitIdx));
+check('chests wait in the exit room, near the gate', withChest.every((l) => l.kind === 'dungeon' && l.chest.room === l.exitIdx && Math.hypot(l.chest.x - l.portal.x, l.chest.z - l.portal.z) >= 3.5)
+  && withChest.filter((l) => Math.hypot(l.chest.x - l.portal.x, l.chest.z - l.portal.z) < 10).length / withChest.length > 0.9);
 check('a seed places the same chest', withChest.every((l) => JSON.stringify(generateLayout({ depth: 3, seed: l.seed }).chest) === JSON.stringify(l.chest)));
+check('echo time banks half of what is left, up to three minutes', echoEarned(0, 60) === 30 && echoEarned(170, 60) === 10 && echoEarned(ECHO_TIME_CAP, 60) === 0 && echoEarned(0, -5) === 0);
 check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);

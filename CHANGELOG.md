@@ -6,8 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- Echo time. Fast clears bank spare seconds; when you die or the clock runs out you may spend them to rise where you fell, with your guns and gear.
+
 ### Changed
 
+- The cursed chest now waits near the gate, so there is no walking back for it.
+- The death screen button that starts over says NEW RUN.
 - The cursed chest is sealed until the floor is clear. Open it for one more fight; its loot drops when the guards are dead.
 - Every barrel now explodes, and auto fire shoots one when enemies stand beside it.
 - The minimap turns cleared rooms green and shows you as a bigger arrow.
