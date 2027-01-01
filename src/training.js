@@ -120,5 +120,5 @@ export function createTraining({ els, settings, state, player, bombs, activeWeap
     show();
   }
 
-  return { begin, toggle, note, update, stop, get step() { return step < 0 ? null : TRAINING_STEPS[step].id; } };
+  return { begin, start, toggle, note, update, stop, get step() { return step < 0 ? null : TRAINING_STEPS[step].id; } };
 }

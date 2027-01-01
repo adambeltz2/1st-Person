@@ -112,7 +112,7 @@ const els = {
   endAccounts: document.querySelectorAll('.end-account'), accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
   lowqHint: $('lowq-hint'), btnLowqOn: $('btn-lowq-on'), btnLowqLater: $('btn-lowq-later'),
-  btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
+  btnResume: $('btn-resume'), btnPauseInventory: $('btn-pause-inventory'), btnPauseTraining: $('btn-pause-training'), btnPauseRestart: $('btn-pause-restart'), btnPauseQuit: $('btn-pause-quit'),
   btnPauseCancel: $('btn-pause-confirm-cancel'), pauseConfirmNote: $('pause-confirm-note'),
   volumeSlider: $('volume-slider'), btnMuteToggle: $('btn-mute-toggle'),
   btnFullscreen: $('btn-fullscreen'), hintFullscreen: $('hint-fullscreen'), fullscreenLabel: $('fullscreen-label'),
@@ -1658,6 +1658,24 @@ function releaseControls() {
 // A war mission, boss practice and training keep their single-press labels.
 const pauseAsksToConfirm = () => !state.war && !state.practice;
 
+// TRAINING on the pause screen: in a safe room it starts the lesson where you stand.
+// On a floor the run is saved first, then Level 0 opens, so the run is not lost.
+// A war mission, a boss practice and a Daily or Weekly run cannot be saved mid-floor.
+const canPauseTrain = () => (state.prep && state.practice !== LESSON) || (!state.war && !state.practice && state.seed.kind !== 'daily' && state.seed.kind !== 'weekly');
+
+function trainingFromPause() {
+  if (state.mode !== 'paused' || !canPauseTrain()) return;
+  cancelKeyCapture();
+  state.pauseConfirm = null;
+  if (state.prep) {
+    if (training.step === null) training.start();
+    resumeGame();
+    return;
+  }
+  resume.save();
+  startGame({ practice: LESSON });
+}
+
 function renderPauseActions() {
   const restartLabel = state.war ? 'ABANDON MISSION' : state.practice === LESSON ? 'RESTART TRAINING' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
   const quitLabel = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
@@ -1668,6 +1686,7 @@ function renderPauseActions() {
   els.btnPauseQuit.classList.toggle('hidden', armed === 'restart');
   els.btnPauseCancel.classList.toggle('hidden', !armed);
   els.pauseConfirmNote.classList.toggle('hidden', !armed);
+  els.btnPauseTraining.classList.toggle('hidden', !canPauseTrain());
 }
 
 // The second press on RESTART RUN or ABANDON RUN leaves this pause screen.
@@ -2446,6 +2465,7 @@ function registerEvents() {
     quitToTitle();
   });
   els.btnPauseCancel.addEventListener('click', () => { cancelPauseConfirm(); });
+  els.btnPauseTraining.addEventListener('click', () => { trainingFromPause(); });
   if (els.btnTutorialSkip) els.btnTutorialSkip.addEventListener('click', () => { tutorial.skip(); audio.ui(); });
   els.volumeSlider.addEventListener('input', () => {
     audio.init();
