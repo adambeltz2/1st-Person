@@ -227,7 +227,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
     localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true, volume: 0.2, sensitivity: 2, invertY: true }));
     const gun = window.__game.generateWeapon({ type: 'pistol', rarity: 'rare', level: 2 });
-    window.__smokeGun = gun.name;
+    localStorage.setItem('smoke-gun-name', gun.name);
     localStorage.setItem('dust-and-bone-trophies-v1', JSON.stringify({ unlocked: { 'first-blood': true, 'second-wind': true }, counters: { scrapped: 7, deaths: 2 } }));
     localStorage.setItem('dust-and-bone-echoes-v1', JSON.stringify([{ depth: 3, gun, at: 1760000000000 }]));
     localStorage.setItem('dust-and-bone-history-v1', JSON.stringify([{ id: 1760000000001, seed: 'SMOKE LINK', outcome: 'fell', depth: 3, kills: 12, seconds: 100, grades: { swift: 1, steady: 0, scraped: 0 }, gun: 'Test Gun', floors: [{ d: 1, s: 42, g: 'swift' }] }]));
@@ -278,7 +278,7 @@ export default async function endings({ page, until, sleep, key, check, startRun
     trophies: JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}'),
     echoes: JSON.parse(localStorage.getItem('dust-and-bone-echoes-v1') || '[]'),
     history: JSON.parse(localStorage.getItem('dust-and-bone-history-v1') || '[]'),
-    gunName: window.__smokeGun,
+    gunName: localStorage.getItem('smoke-gun-name'),
     echoNote: document.querySelector('#echo-note').textContent,
     title: { wave: document.querySelector('#menu-best-wave').textContent, kills: document.querySelector('#menu-best-kills').textContent, legs: document.querySelector('#menu-best-legs').textContent, sensitivity: document.querySelector('#set-sensitivity').value, invert: document.querySelector('#set-invert').textContent },
     status: document.querySelector('#transfer-status').textContent,
