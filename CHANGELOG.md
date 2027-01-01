@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - The pause screen, Field Manual and echo time screen say how echo time differs from your echo.
+- The what's new note shows every line of the release, not only the first four.
 
 ### Fixed
 
