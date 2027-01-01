@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.63.0] - 2027-01-01
+
 ### Added
 
 - Level 0 · Training on the title screen, and a Training Post in the safe room: every move taught one at a time. Both are optional, and practice bombs cannot hurt you.
