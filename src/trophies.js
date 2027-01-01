@@ -53,6 +53,16 @@ export function normalizeTrophies(raw) {
   return { unlocked, counters: { scrapped: count(c.scrapped), deaths: count(c.deaths) } };
 }
 
+// Two copies of the trophy save: every earned trophy, and the best of both counters.
+export function mergeTrophies(a, b) {
+  const x = normalizeTrophies(a);
+  const y = normalizeTrophies(b);
+  return normalizeTrophies({
+    unlocked: { ...x.unlocked, ...y.unlocked },
+    counters: { scrapped: Math.max(x.counters.scrapped, y.counters.scrapped), deaths: Math.max(x.counters.deaths, y.counters.deaths) },
+  });
+}
+
 // A complete gear set is worn as soon as any set bonus is active.
 export function hasGearSet(worn) {
   return !!worn && activeSets(worn).length > 0;

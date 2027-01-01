@@ -1,8 +1,13 @@
-// Save transfer: a short text code with local records and settings. The code never
-// holds the Daily Pit best, the daily streak or anything else about the player.
+// Save transfer: a text code with local records, settings, trophies, echoes and
+// run history. The code never holds the Daily Pit best, the daily streak or the
+// Weekly Challenge best.
 import { normalizeSettings } from './settings.js';
+import { TROPHY_IDS, normalizeTrophies, mergeTrophies } from './trophies.js';
+import { normalizeHistory, mergeHistory } from './history.js';
+import { normalizeEchoes, mergeEchoes } from './echoes.js';
 
 export const TRANSFER_PREFIX = 'DB1-';
+const CODE_MAX = 100000; // room for a full run history, echoes with guns and every trophy
 const RECORD_MAX = { bestWave: 9999, totalKills: 1e9, legendaries: 1e9 };
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
@@ -52,8 +57,9 @@ export function normalizeRecord(raw) {
 
 const defaultSettings = normalizeSettings({});
 
-// One short code: DB1- plus base64url JSON. Only settings that differ from the
-// defaults are stored, so most codes are short. Daily Pit data is never read.
+// One text code: DB1- plus base64url JSON. Only settings that differ from the
+// defaults are stored, so codes without extra save data stay short. Daily Pit and
+// Weekly Challenge data is never read.
 export function encodeSave(save) {
   const r = normalizeRecord(save?.record);
   const s = normalizeSettings(save?.settings);
@@ -61,38 +67,74 @@ export function encodeSave(save) {
   for (const key of Object.keys(defaultSettings)) {
     if (JSON.stringify(s[key]) !== JSON.stringify(defaultSettings[key])) changed[key] = s[key];
   }
-  return TRANSFER_PREFIX + toBase64Url(JSON.stringify({ v: 1, r: [r.bestWave, r.totalKills, r.legendaries], s: changed }));
+  const t = normalizeTrophies(save?.trophies);
+  const unlocked = TROPHY_IDS.filter((id) => t.unlocked[id]);
+  const echoes = mergeEchoes([], save?.echoes);
+  const history = normalizeHistory(save?.history);
+  const data = { v: 1, r: [r.bestWave, r.totalKills, r.legendaries], s: changed };
+  if (unlocked.length || t.counters.scrapped || t.counters.deaths) {
+    data.t = [unlocked, t.counters.scrapped, t.counters.deaths];
+  }
+  if (echoes.length) data.e = echoes;
+  if (history.length) data.h = history;
+  return TRANSFER_PREFIX + toBase64Url(JSON.stringify(data));
 }
 
-// Read a code. Returns { ok: true, record, settings } or { ok: false, error }.
+// Read a code. Returns { ok: true, record, settings, trophies, echoes, history }
+// or { ok: false, error }. Old codes without the last three fields still import.
 export function decodeSave(input) {
   const code = String(input ?? '').trim();
+  const damaged = { ok: false, error: 'That save code is damaged. Copy it again.' };
   if (!code) return { ok: false, error: 'Paste a save code first.' };
-  if (code.length > 4000) return { ok: false, error: 'That save code is damaged. Copy it again.' };
+  if (code.length > CODE_MAX) return damaged;
   if (!code.startsWith(TRANSFER_PREFIX)) return { ok: false, error: 'That is not a DUST & BONE save code.' };
   const json = fromBase64Url(code.slice(TRANSFER_PREFIX.length));
-  if (json === null) return { ok: false, error: 'That save code is damaged. Copy it again.' };
+  if (json === null) return damaged;
   let data;
   try {
     data = JSON.parse(json);
   } catch (err) {
-    return { ok: false, error: 'That save code is damaged. Copy it again.' };
+    return damaged;
   }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'That save code is damaged. Copy it again.' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return damaged;
   if (data.v !== 1) return { ok: false, error: Number(data.v) > 1 ? 'That save code is from a newer version of the game.' : 'That save code is damaged. Copy it again.' };
   if (!Array.isArray(data.r) || data.r.length !== 3 || !data.r.every((n) => typeof n === 'number' && Number.isFinite(n))
     || !data.s || typeof data.s !== 'object' || Array.isArray(data.s)) {
     return { ok: false, error: 'That save code is missing records or settings.' };
   }
+  let trophies = normalizeTrophies(null);
+  if (data.t !== undefined) {
+    if (!Array.isArray(data.t) || data.t.length !== 3 || !Array.isArray(data.t[0]) || data.t[0].some((id) => typeof id !== 'string')
+      || !Number.isFinite(data.t[1]) || !Number.isFinite(data.t[2])) return damaged;
+    const unlocked = {};
+    for (const id of data.t[0]) unlocked[id] = true;
+    trophies = normalizeTrophies({ unlocked, counters: { scrapped: data.t[1], deaths: data.t[2] } });
+  }
+  let echoes = [];
+  if (data.e !== undefined) {
+    const clean = Array.isArray(data.e) ? normalizeEchoes(data.e) : [];
+    if (!Array.isArray(data.e) || clean.length !== data.e.length) return damaged;
+    echoes = mergeEchoes([], clean);
+  }
+  let history = [];
+  if (data.h !== undefined) {
+    if (!Array.isArray(data.h)) return damaged;
+    history = normalizeHistory(data.h);
+    if (history.length !== data.h.length) return damaged;
+  }
   return {
     ok: true,
     record: normalizeRecord({ bestWave: data.r[0], totalKills: data.r[1], legendaries: data.r[2] }),
     settings: normalizeSettings(data.s),
+    trophies,
+    echoes,
+    history,
   };
 }
 
-// Merge a decoded code into the current save: records keep the best of both, so an
-// old code cannot lower them. Settings come from the code, since the player asked for it.
+// Merge a decoded code into the current save: records and trophies keep the best
+// of both, echoes and run history are added together, and settings come from the
+// code, since the player asked for it.
 export function mergeTransfer(current, imported) {
   const cur = normalizeRecord(current?.record);
   const imp = normalizeRecord(imported?.record);
@@ -103,6 +145,9 @@ export function mergeTransfer(current, imported) {
       legendaries: Math.max(cur.legendaries, imp.legendaries),
     },
     settings: normalizeSettings(imported?.settings),
+    trophies: mergeTrophies(current?.trophies, imported?.trophies),
+    echoes: mergeEchoes(current?.echoes, imported?.echoes),
+    history: mergeHistory(current?.history, imported?.history),
   };
 }
 

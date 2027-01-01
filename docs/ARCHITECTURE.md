@@ -77,7 +77,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
 | `src/keys.js` | Keyboard actions, default keys, key labels, bindings normalisation and swap/reset helpers. No DOM dependency, checked by `npm run check`. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
-| `src/transfer.js` | Save transfer: a short `DB1-` text code with records and settings for Export save and Import save on the title screen. Never includes the Daily Pit best or streak. |
+| `src/transfer.js` | Save transfer: a `DB1-` text code with records, settings, trophies, echoes and run history for Export save and Import save on the title screen. Never includes the Daily Pit or Weekly Challenge best, or the Daily Pit streak. |
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/quality.js` | The Low / High / Max graphics levels. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
