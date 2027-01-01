@@ -117,6 +117,18 @@ With real values saved, verify in a browser:
 
   **Keep the rules cheap.** Firestore refuses a write once its rule passes 1,000 expressions. Checking each key binding one at a time crossed that limit and every save was refused, so lists are checked whole. `npm run check` cannot measure this: `npm run test:rules` runs the real rules in the Firestore emulator and checks that good saves pass and bad saves are refused. It needs Java 25, and CI runs it on every change.
 
+## Trophies, the saved run and the war party
+
+Each has its own document, so rules that are out of date never block the main save (`src/cloudextras.js`).
+
+| Document | Shape | Merge |
+| --- | --- | --- |
+| `trophies/{uid}` | `ids` (list), `scrapped`, `deaths` | Every unlocked trophy from both; the larger counts. |
+| `runs/{uid}` | `at` (milliseconds), `data` (the run as text, empty when cleared) | The newer copy wins, so a finished run does not come back. |
+| `war/{uid}` | `at`, `data` | The newer war party's gear and credits; the most wins and glory of either. |
+
+A run or war party from another device is only put in place while the title screen is up. A browser that changes account takes the new account's copies and passes nothing on.
+
 ## Local emulators (dev server only)
 
 Set `VITE_FIREBASE_EMULATOR=1` to point the dev server at the Firebase emulators (Auth on 9099, Firestore on 8080) instead of a real project. The four `VITE_FIREBASE_*` values must still be set; any placeholder works with a `demo-` project id. The built game ignores this switch.

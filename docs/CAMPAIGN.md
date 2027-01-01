@@ -2,6 +2,8 @@
 
 Status: in progress. Becoming champion (phase 1), the war camp with Hunt and Hold (phase 2) and cloud sync for the champion profile (part of phase 5) are built; the rest is not. Phase 3 is built too: war missions are fought on the salt flats, and the Iron Mother fights from her war engine. Phase 4 is built: glory, five ranks and her relic, Mother's Ram. The Field Codex story pages (part of phase 5) are built: Marshal Vey and the warlords have pages that unlock as they are met. The war party is saved on the device only, not in the cloud yet. Names and numbers can change.
 
+The war party is saved on the device and, when signed in, follows the player's Google account (`docs/CLOUD-SAVES.md`).
+
 ## The story
 
 **Act 1: The Pit (the game as it is today).** You wake in the dust with a scrap gun. The Ashen Choir sings you downward. At depth 10 you kill The Pulpit, and its preacher laughs: *"Good. You'll do."*

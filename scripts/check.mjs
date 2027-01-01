@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { mergeRun, mergeWar, mergeTrophyDocs, trophyDoc, trophiesFromDoc, DATA_LIMIT } from '../src/cloudextras.js';
 import { nearestFires } from '../src/firelight.js';
 import { echoEarned, ECHO_TIME_CAP } from '../src/echotime.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
@@ -303,6 +304,15 @@ check('a seed places the same chest', withChest.every((l) => JSON.stringify(gene
 check('echo time banks half of what is left, up to three minutes', echoEarned(0, 60) === 30 && echoEarned(170, 60) === 10 && echoEarned(ECHO_TIME_CAP, 60) === 0 && echoEarned(0, -5) === 0);
 const fireRow = [0, 10, 20, 30, 40, 50].map((x) => ({ x, z: 0 }));
 check('the fire lights go to the nearest fires and do not swap on a near tie', nearestFires(fireRow, 0, 0, 4).join() === '0,1,2,3' && nearestFires(fireRow, 50, 0, 2).join() === '5,4' && nearestFires(fireRow, 20.5, 0, 2, [1]).join() === '2,1' && nearestFires([], 0, 0, 4).length === 0);
+const oldRun = { at: 10, data: '{"wave":2}' }, doneRun = { at: 20, data: '' };
+check('the newer saved run wins and a finished run never comes back', mergeRun(oldRun, doneRun).data === '' && mergeRun(doneRun, oldRun).data === '' && mergeRun(oldRun, null).data === oldRun.data && mergeRun({ at: 0, data: '' }, oldRun).data === oldRun.data && mergeRun({ at: 5, data: 'x'.repeat(DATA_LIMIT + 1) }, null).data === '');
+const warA = { at: 5, data: JSON.stringify({ version: 1, party: 'a', won: { hunt: 2 }, glory: 50 }) };
+const warB = { at: 9, data: JSON.stringify({ version: 1, party: 'b', won: { hold: 1, hunt: 1 }, glory: 30 }) };
+const warAB = JSON.parse(mergeWar(warA, warB).data);
+check('a merged war party keeps the newer gear and the most wins and glory', warAB.party === 'b' && warAB.won.hunt === 2 && warAB.won.hold === 1 && warAB.glory === 50 && mergeWar({ at: 0, data: '' }, warA).data === warA.data);
+const tA = trophyDoc({ unlocked: { 'first-blood': true }, counters: { deaths: 4 } }), tB = trophyDoc({ unlocked: { champion: true }, counters: { scrapped: 7 } });
+const tAB = mergeTrophyDocs(tA, tB);
+check('trophies from both devices are kept', tAB.ids.join() === 'champion,first-blood' && tAB.deaths === 4 && tAB.scrapped === 7 && trophiesFromDoc(tAB).unlocked.champion === true && mergeTrophyDocs(null, null).ids.length === 0);
 check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);

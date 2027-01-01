@@ -14,12 +14,13 @@ import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CHAMPIONS } from './dungeon.js';
 import { createEchoes, ECHOES_KEY } from './echoes.js';
 import { createChampion } from './champion.js';
-import { createWar } from './war.js';
+import { createWar, WAR_KEY } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory, HISTORY_KEY } from './history.js';
 import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
 import { createTrophies, TROPHY_KEY } from './trophies.js';
+import { trophyDoc, trophiesFromDoc } from './cloudextras.js';
 import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
@@ -54,7 +55,7 @@ import { createMinimap } from './minimap.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createTouch } from './touch.js';
-import { createResume } from './resume.js';
+import { createResume, RUN_KEY } from './resume.js';
 import { createPresets } from './presets.js';
 import { createCombat } from './combat.js';
 import { createBossMoves } from './bossmoves.js';
@@ -325,7 +326,7 @@ const state = {
 };
 
 const trophies = createTrophies({
-  els, state, readStorage, writeStorage, audio,
+  els, state, readStorage, writeStorage: (key, value) => writeAndSync(key, value), audio,
   ensurePadFocus: (...args) => ensurePadFocus(...args),
 });
 
@@ -1534,6 +1535,7 @@ function renderAccountUI(snapshot) {
     else if (s.status === 'saving') text = `SIGNED IN AS ${who} · SAVING…`;
     else if (s.status === 'offline') text = `SIGNED IN AS ${who} · OFFLINE · SAVES ON THIS DEVICE`;
     else if (isError) text = `${s.message || 'Sync failed. Your local save is safe.'} (${who})`;
+    else if (s.extras === 'failed') text = `SIGNED IN AS ${who} · RECORDS SYNCED. TROPHIES AND RUNS NEED NEW DATABASE RULES`;
     else text = `SIGNED IN AS ${who} · SAVES SYNCED`;
     btn = 'SIGN OUT';
   } else {
@@ -1561,11 +1563,52 @@ function renderEndAccount(s) {
     box.querySelector('button').classList.toggle('hidden', !!s.user);
   }
 }
+// --- Trophies, the saved run and the war party on the account (src/cloudextras.js) ---
+const RUN_CLEARED_KEY = 'dust-and-bone-run-cleared-v1';
+
+function writeAndSync(key, value) {
+  writeStorage(key, value);
+  pushCloudSave();
+}
+
+const savedSlot = (key, clearedAt = 0) => {
+  const saved = readStorage(key, null);
+  return saved ? { at: saved.savedAt || 0, data: JSON.stringify(saved) } : { at: clearedAt, data: '' };
+};
+
+// As with records, a browser tied to another account hands nothing to the next one.
+function localExtras() {
+  if (recordIsForeign(recordOwner, getCloudStatus().user?.uid || '')) {
+    return { foreign: true, trophies: trophyDoc(null), run: { at: 0, data: '' }, war: { at: 0, data: '' } };
+  }
+  return {
+    trophies: trophyDoc(readStorage(TROPHY_KEY, null)),
+    run: savedSlot(RUN_KEY, Number(readStorage(RUN_CLEARED_KEY, 0)) || 0),
+    war: savedSlot(WAR_KEY),
+  };
+}
+
+// Writes straight to storage so nothing echoes back up. A run or war party from another
+// device is only put in place on the title screen, never under someone's feet.
+function applyExtra(name, merged) {
+  if (name === 'trophies') { writeStorage(TROPHY_KEY, trophiesFromDoc(merged)); return; }
+  if (state.mode !== 'menu') return;
+  const key = name === 'run' ? RUN_KEY : WAR_KEY;
+  if (merged.data) {
+    try { writeStorage(key, { ...JSON.parse(merged.data), savedAt: merged.at }); } catch (err) { return; }
+  } else {
+    removeStorage(key);
+    if (name === 'run') writeStorage(RUN_CLEARED_KEY, merged.at);
+  }
+  resume.refreshButton();
+  refreshTrainingButton();
+}
+
 function initAccount() {
   if (!cloudReady) return;
   renderAccountUI();
   onCloudChange(renderAccountUI);
-  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer });
+  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer, getLocalExtras: localExtras, applyExtra });
 }
 
 function renderPauseStats() {
@@ -2014,6 +2057,7 @@ function refreshTrainingButton() {
 }
 
 function quitToTitle() {
+  pushCloudSave(); // back on the title screen, so another device's run or war party can land
   if (state.mode === 'menu') return;
   cancelKeyCapture();
   war.saveOnLeave();
@@ -2575,7 +2619,10 @@ function updateHudWeapons() {
 }
 
 const resume = createResume({
-  els, state, player, pickups, readStorage, writeStorage, removeStorage, claimItemId,
+  els, state, player, pickups, readStorage,
+  // Stamped with the time, so the newest copy wins between devices.
+  writeStorage: (key, value) => writeAndSync(key, { ...value, savedAt: Date.now() }),
+  removeStorage: (key) => { removeStorage(key); writeAndSync(RUN_CLEARED_KEY, Date.now()); }, claimItemId,
   refreshGearMods, equipWeapon: (...args) => equipWeapon(...args), beginFloor: (...args) => beginFloor(...args), enterPrep: (...args) => enterPrep(...args), clearFloorEntities: (...args) => clearFloorEntities(...args),
   spawnWeaponPickup: (...args) => spawnWeaponPickup(...args), spawnGearPickup: (...args) => spawnGearPickup(...args),
   updateVitalsHud: () => updateVitalsHud(), updateCreditsHud: () => updateCreditsHud(), updateKillsHud: () => updateKillsHud(), showToast: (...args) => showToast(...args),
@@ -2637,7 +2684,7 @@ const practice = createPractice({
 });
 
 const war = createWar({
-  els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage,
+  els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage: (key, value) => writeAndSync(key, { ...value, savedAt: Date.now() }),
   loadout: resume.loadout, applyLoadout: resume.applyLoadout, enterPrep: (...args) => enterPrep(...args), beginFloor: (...args) => beginFloor(...args), clearFloorEntities: (...args) => clearFloorEntities(...args), equipWeapon: (...args) => equipWeapon(...args), refreshGearMods,
   updateHud: () => { updateVitalsHud(); updateCreditsHud(); updateKillsHud(); updateHudWeapons(); },
   releaseControls, requestLock: (...args) => requestLock(...args), clearKeys: (...args) => clearKeys(...args), ensurePadFocus: (...args) => ensurePadFocus(...args),

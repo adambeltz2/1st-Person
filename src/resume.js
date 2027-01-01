@@ -4,7 +4,8 @@
 // Challenge are never saved.
 import { arrange } from './slots.js';
 
-const KEY = 'dust-and-bone-run-v1';
+export const RUN_KEY = 'dust-and-bone-run-v1';
+const KEY = RUN_KEY;
 const VERSION = 1; // raise when saved runs from before can no longer be loaded
 
 export function createResume({
