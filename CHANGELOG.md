@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A Second Wind trophy for rising with echo time, echo time in Run History and the copied report, and a first-run tip.
+
+### Changed
+
+- The pause screen, Field Manual and echo time screen say how echo time differs from your echo.
+
 ## [1.62.0] - 2027-01-01
 
 ### Added

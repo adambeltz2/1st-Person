@@ -51,6 +51,12 @@ export const TUTORIAL_STEPS = [
     trigger: (snap) => !!snap.prep,
     done: (snap, ctx, events) => events.has('arsenal'),
   },
+  {
+    id: 'echotime', title: 'ECHO TIME BANKED', keys: [], min: 5, auto: 8,
+    text: 'Half your spare clock is saved as echo time. If you fall, spend it to rise where you fell. It is not your echo, the body that holds your gun.',
+    trigger: (snap) => snap.echoBank > 0,
+    done: () => false,
+  },
 ];
 
 export function createTutorial({ els, settings, state, player, pickups, enemies, activeWeapon, saveSettings }) {
@@ -90,6 +96,7 @@ export function createTutorial({ els, settings, state, player, pickups, enemies,
       clockActive: !!(state.clock && state.clock.active),
       enemyAwake, enemyNear, magLow,
       gateOpen: !!state.gateOpen,
+      echoBank: state.echoBank || 0,
     };
   }
 

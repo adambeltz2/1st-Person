@@ -291,6 +291,7 @@
             <div class="overlay-kicker">THE PIT WAITS</div>
             <h2 class="overlay-title">PAUSED</h2>
             <p class="overlay-sub" id="pause-sub">Catch your breath. They will not.</p>
+            <p class="overlay-sub hidden" id="pause-echo"></p>
             <div class="pause-stats" id="pause-stats"></div>
             <div class="pause-actions">
               <button id="btn-resume" class="btn btn-primary">RESUME <span class="btn-arrow">→</span></button>
@@ -554,7 +555,7 @@
         <div class="end-wrap">
           <div class="overlay-kicker danger-text">YOUR ECHO IS NOT DONE</div>
           <h2 class="end-title" id="echo-title">YOU FELL</h2>
-          <p class="end-line">Rise where you fell, with your guns and gear. You have <b id="echo-left">0:00</b> of echo time. That is your clock for this floor. When it is gone, it is gone.</p>
+          <p class="end-line">Rise where you fell, with your guns and gear. You have <b id="echo-left">0:00</b> of echo time. That is your clock for this floor. When it is gone, it is gone. (This is not the echo that holds your gun.)</p>
           <div class="end-actions">
             <button id="btn-echo-rise" class="btn btn-primary" type="button">USE ECHO TIME <span class="btn-arrow">→</span></button>
             <button id="btn-echo-end" class="btn btn-ghost" type="button">END THE RUN</button>
@@ -684,9 +685,9 @@
               <h3>WAR CAMP</h3>
               <p>A champion can ride to the <b>war camp</b> from the title screen. It has the bench, the Ash Market, targets and Marshal Vey's <b>war table</b>, marked with a red square on your map. Pick a mission there: <b>hunt</b> the rig boss, where only he has to die, or <b>hold</b> the salt post through every wave. Win both and a <b>raid</b> opens, where you burn three supply piles (gold squares on your map) and may leave the guards alive. <b>The Iron Mother</b> also comes out in her war engine: shoot her or break its wheels, stay out of the painted lane, and bait it into rock to stun it. A won mission pays <b>glory</b> for its kills and speed, and glory raises your rank from Pit-Born to Warbringer. Each new rank pays a one-time credits reward and shows a banner when the mission ends. The Iron Mother drops <b>Mother’s Ram</b>, a relic shotgun that shoves enemies back. A won mission opens a gold gate back to camp. If you fall or the Ash Clock runs out, you return to camp with the gear you rode out with. The war party's gear is saved on this device, apart from your runs in the Pit.</p>
               <h3>ECHO TIME</h3>
-              <p>Clear a floor with time left and half of it goes into your <b>echo time</b>, up to 3:00. The clock at the top shows what you have. If you die or the clock runs out with at least 20 seconds banked, you may rise where you fell with your guns and gear. All of the bank becomes your clock for that floor, and nothing can hurt you for 3 seconds. Clear floors fast to earn more. The Daily Pit, Weekly Challenge and war camp have no echo time.</p>
+              <p>Clear a floor with time left and half of it goes into your <b>echo time</b>, up to 3:00. The clock at the top shows what you have. If you die or the clock runs out with at least 20 seconds banked, you may rise where you fell with your guns and gear. All of the bank becomes your clock for that floor, and nothing can hurt you for 3 seconds. Clear floors fast to earn more. The Daily Pit, Weekly Challenge and war camp have no echo time. Echo time is seconds for the run you are in. An <b>echo</b>, below, is your fallen body from an older run.</p>
               <h3>ECHOES</h3>
-              <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit and Weekly Challenge have none.</p>
+              <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit and Weekly Challenge have none. An echo is not <b>echo time</b>: it gives you back a gun, not a second chance.</p>
               <h3>LOOT</h3>
               <p>Enemies drop guns and gear. Walk over a drop to take it if you have a free slot for it. You carry four guns; if all four slots are full, press <kbd data-key="interact">E</kbd> and choose one to throw away. Something you dropped yourself stays put until you press <kbd data-key="interact">E</kbd>. Walk over a health kit or ammo crate to pick it up. It stays on the floor if you are already full.</p>
               <div class="rarity-legend">

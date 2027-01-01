@@ -11,7 +11,7 @@ export const echoEarned = (bank, left) => Math.max(0, Math.min(ECHO_TIME_CAP - b
 
 export function createEchoTime({
   state, player, els, input, audio, resume, updateClockHud, updateVitalsHud, showToast, clearKeys,
-  requestLock, ensurePadFocus, formatDuration, die, sealFloor,
+  requestLock, ensurePadFocus, formatDuration, die, sealFloor, onRise = () => {},
 }) {
   let cause = 'fell';
   const usable = () => !state.war && !state.practice && state.seed.kind !== 'daily' && state.seed.kind !== 'weekly';
@@ -21,6 +21,7 @@ export function createEchoTime({
     if (!usable()) return 0;
     const added = echoEarned(state.echoBank || 0, left);
     state.echoBank = (state.echoBank || 0) + added;
+    if (state.run) state.run.echoEarned = (state.run.echoEarned || 0) + added;
     return added;
   }
 
@@ -60,6 +61,8 @@ export function createEchoTime({
     if (!ready()) return;
     const bank = state.echoBank;
     state.echoBank = 0;
+    state.run.echoSpent = (state.run.echoSpent || 0) + bank;
+    onRise();
     els.echo.classList.add('hidden');
     player.hp = player.maxHp;
     player.shield = player.maxShield;
