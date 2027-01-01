@@ -3962,7 +3962,7 @@ html.colorblind .r-chip.r-legendary::before { content: '★ '; }
 .whats-new-actions { display: flex; justify-content: flex-end; }
 
 /* Field codex */
-#codex.overlay:not(.hidden), #history.overlay:not(.hidden), #trophies.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
+#codex.overlay:not(.hidden), #history.overlay:not(.hidden), #trophies.overlay:not(.hidden), #board.overlay:not(.hidden) { display: flex; align-items: center; justify-content: center; }
 .codex-wrap { position: relative; width: min(980px, 96vw); max-height: 94vh; margin: auto; padding: 24px 26px; overflow: auto; background: linear-gradient(170deg, rgba(26, 19, 29, 0.98), rgba(10, 8, 12, 0.99)); border: 3px solid var(--ink); box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.55); }
 .codex-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; }
 .codex-head .overlay-title { margin: 0; font-size: clamp(40px, 4vw, 58px); }
@@ -4114,3 +4114,10 @@ body.training #tutorial-card { display: none; }
 /* On a phone the lesson card sits beside the minimap, clear of every button. */
 .touch #training-card:not(.hidden) { display: block; left: 200px; top: 96px; width: 320px; zoom: 0.8; }
 .touch.training #gate-note { display: none; }
+/* Scoreboard */
+.board-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0; }
+.board-tabs .is-on { background: #ffc24a; color: #1a1014; }
+.board-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.board-list li { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 14px; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255, 226, 184, 0.16); color: #ffe9c6; }
+.board-list li.is-me { background: rgba(255, 194, 74, 0.2); }
+.board-list li.board-empty { display: block; }

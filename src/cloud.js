@@ -8,6 +8,7 @@ import { betterDaily } from './run.js';
 import { RANKS } from './glory.js';
 import { mergeCareer } from './career.js';
 import { EXTRAS } from './cloudextras.js';
+import { boardName, scoreEntry, FETCHED } from './board.js';
 
 const env = import.meta.env || {};
 
@@ -253,6 +254,61 @@ async function syncExtras(uid, locals) {
   emit();
 }
 
+// ---------------------------------------------------------------------------
+// Scoreboard (src/board.js): `scores/{uid}` for the deepest floor ever and
+// `days/{date}/scores/{uid}` for that day's Daily Pit. Having a `scores` entry is what
+// "joined" means, so nothing is posted for a player who has not joined.
+// ---------------------------------------------------------------------------
+const scoreRef = (uid) => fb.doc(fb.db, 'scores', uid);
+const dayRef = (day, uid) => fb.doc(fb.db, 'days', day, 'scores', uid);
+
+async function postScores(uid, save) {
+  try {
+    const mine = await fb.getDoc(scoreRef(uid));
+    if (!mine.exists()) return;
+    const name = mine.data().name;
+    const post = async (ref, entry) => {
+      const old = await fb.getDoc(ref);
+      if (old.exists() && old.data().depth === entry.depth && old.data().kills === entry.kills) return;
+      await fb.runTransaction(fb.db, async (tx) => { tx.set(ref, entry); });
+    };
+    await post(scoreRef(uid), scoreEntry(name, save.record.bestWave, save.record.totalKills));
+    if (save.daily) await post(dayRef(save.daily.date, uid), scoreEntry(name, save.daily.depth, save.daily.kills));
+  } catch (err) { /* the scoreboard never gets in the way of saving */ }
+}
+
+// Anyone can read the board. `day` is today's Daily Pit date.
+export async function fetchBoard(day) {
+  if (!fb) return { error: 'The scoreboard needs a connection. Try again in a moment.' };
+  try {
+    const top = async (...path) => (await fb.getDocs(fb.query(fb.collection(fb.db, ...path), fb.orderBy('depth', 'desc'), fb.limit(FETCHED)))).docs.map((d) => d.data());
+    const uid = status.user?.uid || '';
+    const [deep, daily, mine] = await Promise.all([top('scores'), top('days', day, 'scores'), uid ? fb.getDoc(scoreRef(uid)) : null]);
+    return { deep, daily, signedIn: !!uid, joined: !!mine?.exists(), name: uid ? boardName(uid) : '' };
+  } catch (err) {
+    return { error: 'The scoreboard could not be read.' };
+  }
+}
+
+export async function joinBoard() {
+  const uid = status.user?.uid;
+  if (!fb || !uid) return;
+  const save = mergeSave(handlers.getLocalSave(), null);
+  try {
+    await fb.runTransaction(fb.db, async (tx) => { tx.set(scoreRef(uid), scoreEntry(boardName(uid), save.record.bestWave, save.record.totalKills)); });
+    await postScores(uid, save);
+  } catch (err) { /* the screen reloads and shows that nothing changed */ }
+}
+
+export async function leaveBoard(day) {
+  const uid = status.user?.uid;
+  if (!fb || !uid) return;
+  try {
+    await fb.deleteDoc(dayRef(day, uid));
+    await fb.deleteDoc(scoreRef(uid));
+  } catch (err) { /* as above */ }
+}
+
 async function syncCareer(uid, career) {
   if (!career) return;
   try {
@@ -305,6 +361,7 @@ function syncNow(phase = 'saving') {
         setPhase(pending ? 'saving' : 'synced');
         await syncCareer(uid, career);
         await syncExtras(uid, extras);
+        await postScores(uid, merged);
       }
     } catch (err) {
       pending = true;
@@ -366,6 +423,8 @@ export function initCloud(callbacks = {}) {
         signInWithRedirect: authMod.signInWithRedirect,
         signOut: authMod.signOut,
         doc: storeMod.doc, runTransaction: storeMod.runTransaction,
+        collection: storeMod.collection, query: storeMod.query, orderBy: storeMod.orderBy, limit: storeMod.limit,
+        getDoc: storeMod.getDoc, getDocs: storeMod.getDocs, deleteDoc: storeMod.deleteDoc,
       };
       authMod.onAuthStateChanged(auth, (user) => {
         status.user = user || null;

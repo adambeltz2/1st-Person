@@ -51,7 +51,8 @@ import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly
 import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
-import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount, recordIsForeign } from './cloud.js';
+import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount, recordIsForeign, fetchBoard, joinBoard, leaveBoard } from './cloud.js';
+import { createBoard } from './board.js';
 import { CAREER_KEY, addToCareer, mergeCareer, careerLine } from './career.js';
 import { createMarks } from './impacts.js';
 import { createEffects } from './effects.js';
@@ -332,6 +333,7 @@ const state = {
   transferOpen: false,
   whatsNewOpen: false,
   trophiesOpen: false,
+  boardOpen: false,
 };
 
 const trophies = createTrophies({
@@ -1771,7 +1773,7 @@ function resumeGame() {
 // Field manual
 // ---------------------------------------------------------------------------
 function openManual() {
-  if (state.mode !== 'menu' || state.manualOpen || state.trophiesOpen) return;
+  if (state.mode !== 'menu' || state.manualOpen || state.trophiesOpen || state.boardOpen) return;
   state.manualOpen = true;
   els.menu.classList.add('hidden');
   els.manual.classList.remove('hidden');
@@ -2043,6 +2045,7 @@ function startGame(opts = {}) {
   history.reset();
   whatsNew.reset();
   trophies.reset();
+  board.reset();
   resetTransfer();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
@@ -2131,6 +2134,7 @@ function quitToTitle() {
   history.reset();
   whatsNew.reset();
   trophies.reset();
+  board.reset();
   resetTransfer();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
@@ -2636,6 +2640,13 @@ const autoQuality = createAutoQuality({
   needsQuietCheck: () => needsQuietCheck(),
 });
 
+const board = createBoard({
+  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date,
+  fetchBoard, joinBoard, leaveBoard, signIn: () => signInWithGoogle(),
+});
+// No database in this build means no scoreboard.
+document.querySelector('#btn-board').classList.toggle('hidden', !cloudReady);
+
 const {
   sparks, dust, spawnTracer, clearTracers, updateTracers,
 } = createEffects({
@@ -2789,7 +2800,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, closeBoard: () => board.close(), meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 // The screen stays on while you play; it lets go on pause, the title, the end screens

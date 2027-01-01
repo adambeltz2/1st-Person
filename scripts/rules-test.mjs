@@ -9,7 +9,7 @@
 // The emulator needs Java 25 (firebase-tools 14 and later). CI sets it up for this job.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, setLogLevel } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, query, orderBy, limit, setDoc, deleteDoc, setLogLevel } from 'firebase/firestore';
 import { normalizeSave } from '../src/cloud.js';
 import { normalizeCareer } from '../src/career.js';
 import { trophyDoc } from '../src/cloudextras.js';
@@ -184,6 +184,23 @@ try {
     await refused(`another player cannot read someone else's ${collection} save`, () => getDoc(extraRef(otherDb, collection, owner)));
     await refused(`another player cannot write someone else's ${collection} save`, () => setDoc(extraRef(otherDb, collection, owner), slot));
   }
+  // The scoreboard is public to read; each player writes only their own entry.
+  const score = { name: 'Rusty Vulture 482', depth: 7, kills: 90 };
+  const scoreDoc = (db, uid) => doc(db, 'scores', uid);
+  const dayDoc = (db, uid) => doc(db, 'days', '2027-01-01', 'scores', uid);
+  await refused('a daily score needs a scoreboard entry first', () => setDoc(dayDoc(ownerDb, owner), score));
+  await allowed('a player can join the scoreboard', () => setDoc(scoreDoc(ownerDb, owner), score));
+  await allowed('a joined player can post a daily score', () => setDoc(dayDoc(ownerDb, owner), score));
+  await allowed('anyone can read the top of the scoreboard', () => getDocs(query(collection(anonymousDb, 'scores'), orderBy('depth', 'desc'), limit(50))));
+  await allowed('anyone can read the daily scoreboard', () => getDocs(query(collection(anonymousDb, 'days', '2027-01-01', 'scores'), orderBy('depth', 'desc'), limit(50))));
+  await refused('reading the whole scoreboard at once is refused', () => getDocs(collection(anonymousDb, 'scores')));
+  await refused('a free-text name is refused', () => setDoc(scoreDoc(otherDb, 'player-other'), { ...score, name: 'player@example.com' }));
+  await refused('a name cannot be changed', () => setDoc(scoreDoc(ownerDb, owner), { ...score, name: 'Dusty Crow 100' }));
+  await refused('a daily score under another name is refused', () => setDoc(dayDoc(ownerDb, owner), { ...score, name: 'Dusty Crow 100' }));
+  await refused('an impossible depth is refused', () => setDoc(scoreDoc(ownerDb, owner), { ...score, depth: 100000 }));
+  await refused("another player cannot write someone else's score", () => setDoc(scoreDoc(otherDb, owner), score));
+  await refused('a signed-out player cannot post a score', () => setDoc(scoreDoc(anonymousDb, owner), score));
+  await allowed('a player can leave the scoreboard', async () => { await deleteDoc(dayDoc(ownerDb, owner)); await deleteDoc(scoreDoc(ownerDb, owner)); });
   await refused('a player cannot write to an unknown collection', () => setDoc(extraRef(ownerDb, 'anything', owner), slot));
 } finally {
   await testEnv.clearFirestore().catch(() => {});
