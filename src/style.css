@@ -4084,3 +4084,9 @@ textarea:focus-visible,
 @media (max-height: 500px) and (orientation: landscape) {
   .interact-prompt.is-chest { zoom: 0.85; }
 }
+
+/* The training card takes the first-run tip's place while it is up. */
+body.training #tutorial-card { display: none; }
+/* On a phone the lesson card sits beside the minimap, clear of every button. */
+.touch #training-card:not(.hidden) { display: block; left: 200px; top: 96px; width: 320px; zoom: 0.8; }
+.touch.training #gate-note { display: none; }

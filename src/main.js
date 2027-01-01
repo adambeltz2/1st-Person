@@ -69,6 +69,7 @@ import { createWeapons } from './weapons.js';
 import { createInventory } from './inventory.js';
 import { createFloors } from './floors.js';
 import { createEchoTime } from './echotime.js';
+import { createTraining, LESSON } from './training.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -100,7 +101,7 @@ const els = {
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchUpgrades: $('bench-upgrades'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
-  menu: $('menu'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
+  menu: $('menu'), btnTraining: $('btn-training'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   endAccounts: document.querySelectorAll('.end-account'), accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
@@ -112,6 +113,7 @@ const els = {
   padbindGrid: $('padbind-grid'), btnPadReset: $('btn-pad-reset'), padbindNote: $('padbind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invGrid: $('inv-grid'), invCage: $('inv-cage'), invCageBlock: $('inv-cage-block'), invCageHint: $('inv-cage-hint'), invKey: $('inv-key'), lookClick: $('look-click'), lookBlocked: $('look-blocked'), invActions: $('inv-actions'),
+  trainCard: $('training-card'), trainKicker: $('train-kicker'), trainFoot: $('train-foot'), trainTitle: $('train-title'), trainText: $('train-text'), trainKeys: $('train-keys'),
   pauseEcho: $('pause-echo'), echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
   btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'), practiceTimer: $('practice-timer'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
@@ -1157,6 +1159,7 @@ function tryRelic() {
   showBanner(worn ? 'YOUR SIGIL POWER' : 'SIGIL POWER · TRY IT', power.name.toUpperCase(),
     `${power.desc} In a fight: once every ${power.cooldown}s.${worn ? '' : ' Wear a sigil to get one.'}`, 4200, false);
   audio.sigilPower(power.id);
+  training.note('relic');
 }
 
 function useRelic() {
@@ -1597,7 +1600,7 @@ function releaseControls() {
 
 function openPause() {
   if (!state.slowHint) els.lowqHint.classList.add('hidden');
-  els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
+  els.btnPauseRestart.textContent = state.war ? 'ABANDON MISSION' : state.practice === LESSON ? 'RESTART TRAINING' : state.practice ? 'RESTART FIGHT' : 'RESTART RUN';
   els.btnPauseRestart.classList.toggle('hidden', !!state.war && !state.war.mission);
   els.btnPauseQuit.textContent = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
   if (state.mode !== 'playing') return;
@@ -1952,7 +1955,9 @@ function startGame(opts = {}) {
   resetRun();
   if (saved) resume.restore(saved);
   if (opts.war) war.arrive();
-  if (opts.practice) practice.begin();
+  training.stop();
+  if (opts.practice === LESSON) training.begin();
+  else if (opts.practice) practice.begin();
   syncSettingsUI(false);
   requestLock();
 }
@@ -1986,6 +1991,12 @@ function replaySeed() {
   startGame();
 }
 
+// A player with no finished run is pointed at the lesson; skipping it is just Start.
+function refreshTrainingButton() {
+  const fresh = !localCareer().runs && !resume.read();
+  els.btnTraining.textContent = fresh ? 'NEW HERE? LEVEL 0 · TRAINING' : 'LEVEL 0 · TRAINING';
+}
+
 function quitToTitle() {
   if (state.mode === 'menu') return;
   cancelKeyCapture();
@@ -1993,6 +2004,7 @@ function quitToTitle() {
   commitRunRecord(true);
   state.war = null;
   state.practice = null;
+  training.stop();
   state.slowHint = false;
   els.lowqHint.classList.add('hidden');
   slowFrames.reset();
@@ -2037,6 +2049,7 @@ function quitToTitle() {
   els.seedInput.placeholder = state.seed.label ? `LAST: ${state.seed.label}` : 'SEED (OPTIONAL)';
   ensurePadFocus();
   resume.refreshButton();
+  refreshTrainingButton();
 }
 
 // ---------------------------------------------------------------------------
@@ -2239,6 +2252,7 @@ const animate = guardLoop((now) => {
     updateMenuCamera(sceneTime, dt);
   }
   tutorial.update(dt);
+  training.update(dt);
   audio.setMood(musicMood());
   // No music on the title screen; it starts with the run.
   const titleScreen = state.mode === 'menu' || state.mode === 'manual';
@@ -2571,7 +2585,7 @@ function enterFromTitle() {
 const {
   spawnCage, spawnWeaponPickup, spawnGearPickup, spawnPickup, removePickupAt, spawnMarketStall, updatePickups, closeMarket, buyMarketItem, tryInteract, openMarket,
 } = createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (p, auto) => { codex.find(p.weapon); pickupWeapon(p, auto); }, pickupGear, openBench: (...args) => openBench(...args), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')), openCage: () => openInventory(),
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus: (...args) => ensurePadFocus(...args), updateCreditsHud, updateVitalsHud, lootLevel, clearKeys: (...args) => clearKeys(...args), requestLock: (...args) => requestLock(...args), disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon: (p, auto) => { codex.find(p.weapon); pickupWeapon(p, auto); }, pickupGear, openBench: (...args) => openBench(...args), useTraining: () => training.toggle(), openChest: (...args) => openChest(...args), wakeEcho: (p) => echoes.wake(p), openWarMap: () => war.openMap(), interactKey: () => (state.touch ? 'USE' : actionKeyLabel(settings, 'interact')), openCage: () => openInventory(),
   onBountyEvent: (...args) => bountyEvent(...args),
 });
 
@@ -2650,6 +2664,10 @@ const {
 const tutorial = createTutorial({
   els, settings, state, player, pickups, enemies, activeWeapon, saveSettings: () => saveSettings(),
 });
+const training = createTraining({
+  els, settings, state, player, bombs, activeWeapon, enterPrep: () => enterPrep(), clearFloorEntities: () => clearFloorEntities(), showBanner: (...args) => showBanner(...args), updateHudWeapons: () => updateHudWeapons(),
+});
+els.btnTraining.addEventListener('click', () => { audio.init(); startGame({ practice: LESSON }); });
 
 // ---------------------------------------------------------------------------
 // Hidden debug helpers for automated checks
@@ -2683,7 +2701,7 @@ const {
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
   clearTracers: () => { clearTracers(); marks.clear(); }, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
-  championName, echoTime: () => echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
+  championName, echoTime: () => echoTime, startRun: () => startGame(), startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
@@ -2834,7 +2852,7 @@ function setupTouch() {
       dash: () => state.prep || (!!player.gear.boots && player.dash.cooldown <= 0),
       power: () => state.prep || (!!player.gear.sigil && player.relic.cooldown <= 0 && state.clock.active),
       next: () => ownedCount() > 1,
-      bomb: () => player.bombCooldown <= 0 && !state.prep && state.waveInProgress,
+      bomb: () => player.bombCooldown <= 0 && (state.prep || state.waveInProgress),
       strike: enemyInReach,
       reload: () => { const w = activeWeapon(); return !!w && !w.infinite && !player.reloading && w.reserve > 0 && w.mag < w.stats.mag * 0.4; },
       bag: () => state.prep,
@@ -2869,6 +2887,7 @@ function boot() {
   refreshRecordUI();
   refreshDailyUI();
   resume.refreshButton();
+  refreshTrainingButton();
   syncSettingsUI(false);
   renderKeybinds();
   tutorial.refreshSkipButton();

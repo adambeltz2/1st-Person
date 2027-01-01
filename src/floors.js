@@ -8,13 +8,13 @@ import { RULES, floorRule, applyRule } from './rules.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
 import { ENEMY_INFO } from './enemies.js';
-import { toonMaterial, boxMesh } from './render.js';
+import { toonMaterial, boxMesh, cylMesh } from './render.js';
 
 export function createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
   clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage,
-  championName, echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
+  championName, startRun, echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
@@ -270,6 +270,7 @@ export function createFloors({
     }
     spawnMarketStall(layout, [room.minX + 3.2, room.maxZ - 4]);
     spawnBench(room.maxX - 3.2, room.maxZ - 4);
+    spawnPost(room.cx + 4.6, room.cz + 6.5);
     if (state.war) war.setTable(room.cx, room.cz - 0.5);
     for (const w of player.weapons) lendAmmo(w);
     rebuildRayTargets();
@@ -283,7 +284,7 @@ export function createFloors({
     els.waveChip.classList.toggle('hidden', !!state.war);
     if (state.war) {
       showBanner('THE WAR CAMP', 'MARSHAL VEY IS WAITING', 'Try your guns, then take a mission from the war table.', 3000, false);
-    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Gun Cage, powers to try, then the gate down.', 3000, false);
+    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Gun Cage, Training Post, then the gate down.', 3000, false);
   }
 
   // A practice target: takes hits and shows damage, never fights back or dies.
@@ -292,6 +293,21 @@ export function createFloors({
     e.dummy = true;
     const name = e.barEl && e.barEl.querySelector('.eb-name');
     if (name) name.textContent = 'PRACTICE TARGET';
+  }
+
+  function spawnPost(x, z) {
+    const group = new THREE.Group();
+    const wood = toonMaterial(0x5a3b2c), iron = toonMaterial(0x4b454e), red = toonMaterial(0xb8371f), pale = toonMaterial(0xe8dcc0);
+    group.add(boxMesh(0.22, 1.7, 0.22, wood, { pos: [0, 0.85, 0], ink: 1.08, castShadow: true }));
+    group.add(boxMesh(0.9, 0.16, 0.9, iron, { pos: [0, 0.08, 0], ink: 1.05 }));
+    // A painted target on a board, so it reads as "practise here".
+    [[0.52, red], [0.36, pale], [0.2, red]].forEach(([r, mat], i) => {
+      group.add(cylMesh(r, r, 0.07, mat, { pos: [0, 1.85, i * 0.05], rot: [Math.PI / 2, 0, 0], segments: 20, ink: 1.03 }));
+    });
+    group.position.set(x, 0, z);
+    group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
+    scene.add(group);
+    pickups.push({ id: newPickupId(), kind: 'training', group, x, z, y: 0, settled: true, age: 0 });
   }
 
   function spawnBench(x, z) {
@@ -640,7 +656,7 @@ export function createFloors({
   }
 
   function updateFloor(dt) {
-    if (state.practice) {
+    if (state.practice && state.practice !== 'lesson') {
       practice.update(dt);
       if (state.mode !== 'playing') return;
     }
@@ -683,6 +699,11 @@ export function createFloors({
     if (state.waveInProgress) return;
     // Gate is open: walk into it to go deeper.
     const portal = layout.portal;
+    if (state.practice === 'lesson') {
+      // Level 0's gate leads into a real run, whether or not the lesson is finished.
+      if (Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z) < 1.5) startRun();
+      return;
+    }
     if (state.practice || (state.war && state.prep)) return; // no gate to walk into
     if (Math.hypot(player.pos.x - portal.x, player.pos.z - portal.z) < 1.5) {
       if (state.war) { war.ride(); return; }

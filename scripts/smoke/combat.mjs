@@ -84,7 +84,55 @@ export default async function combat({ page, send, sessionId, until, gameSeconds
   await page(() => window.__game.throwBomb());
   await gameSeconds(2);
   const prep = await page(() => ({ mode: window.__game.state.mode, hp: window.__game.player.hp, bombs: window.__game.bombs.length }));
-  check('no bomb in the prep room', prep.mode === 'playing' && prep.hp === 1 && prep.bombs === 0, JSON.stringify(prep));
+  check('a practice bomb in the safe room cannot hurt you', prep.mode === 'playing' && prep.hp === 1 && prep.bombs === 0, JSON.stringify(prep));
+
+  // The Training Post runs the lesson; finishing each move brings up the next.
+  await page(() => {
+    const g = window.__game;
+    const post = g.pickups.find((p) => p.kind === 'training');
+    g.player.pos.set(post.x, 0, post.z + 1.2);
+    g.player.pitch = 0;
+  });
+  await until(() => document.querySelector('#interact-prompt').textContent.includes('Training Post'), 'the training post prompt');
+  await key('KeyE', 'e');
+  await until(() => document.querySelector('#train-title').textContent === 'LOOK', 'the first lesson card');
+  // Do each move by setting what the game would set.
+  const doStep = (title) => page((t) => {
+    const g = window.__game, p = g.player;
+    if (t === 'LOOK') p.yaw += 0.8;
+    if (t === 'MOVE') p.pos.x += p.pos.x > g.state.layout.entry.x ? -2.5 : 2.5;
+    if (t === 'JUMP') { p.grounded = false; p.vel.y = 6; }
+    if (t === 'SHOOT') { const w = p.weapons[p.slot]; if (w.mag > 0) w.mag -= 1; }
+    if (t === 'AIM') p.aim = 1;
+    if (t === 'SPRINT') { p.yaw = g.state.layout.entry.yaw; p.grounded = true; p.pos.y = 0; }
+    if (t === 'RELOAD' && !p.reloading) { const w = p.weapons[p.slot]; if (w.mag >= w.stats.mag) w.mag -= 1; g.startReload(); }
+    if (t === 'BOMBS') { p.bombCooldown = 0; g.throwBomb(); }
+    if (t === 'BOOT DASH') p.dash.timer = 0.2;
+    if (t === 'SIGIL POWER') g.useRelic();
+  }, title);
+  const seen = [];
+  for (let i = 0; i < 80 && seen[seen.length - 1] !== 'TRAINED'; i++) {
+    const title = await page(() => document.querySelector('#train-title').textContent);
+    if (seen[seen.length - 1] !== title) seen.push(title);
+    await doStep(title);
+    // The game works out sprinting from the keys every frame, so hold them for real.
+    const held = title === 'SPRINT' ? [['KeyW', 'w'], ['ShiftLeft', 'Shift']] : [];
+    for (const [code, k] of held) await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k }, sessionId);
+    await gameSeconds(0.25);
+    for (const [code, k] of held) await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k }, sessionId);
+  }
+  check('the lesson covers every move', seen.join() === 'LOOK,MOVE,JUMP,SPRINT,SHOOT,AIM,RELOAD,BOMBS,BOOT DASH,SIGIL POWER,TRAINED', seen.join());
+  await page(() => { window.__game.player.reloading = false; window.__game.descendFloor(); });
+  await gameSeconds(0.3);
+  check('training ends when you leave the safe room', await page(() => document.querySelector('#training-card').classList.contains('hidden')));
+
+  // Level 0 from the title screen: a lesson outside any run, and its gate starts one.
+  await page(() => { window.__game.quitToTitle(); document.querySelector('#btn-training').click(); });
+  await until(() => window.__game.state.mode === 'playing' && document.querySelector('#train-kicker').textContent.startsWith('LEVEL 0'), 'level 0');
+  check('level 0 is a lesson that does not count as a run', await page(() => window.__game.state.practice === 'lesson' && window.__game.state.prep));
+  await page(() => { const g = window.__game, p = g.state.layout.portal; g.player.pos.set(p.x, 0, p.z); });
+  await until(() => !window.__game.state.practice && !window.__game.state.prep && window.__game.state.wave === 1, 'a real run through the gate');
+  check('walking into the level 0 gate starts a run', true);
 
   // Sigil powers: no sigil means no HUD prompt and no power. A worn sigil gives one power.
   await page(() => {

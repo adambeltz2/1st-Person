@@ -33,12 +33,16 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await focusOn('btn-start');
   check('the title screen starts with focus on Enter the Pit', true);
   await tab();
-  check('Tab moves focus to Boss Practice', await active() === 'btn-practice');
+  check('Tab moves focus to Level 0', await active() === 'btn-training');
+  await tab();
+  check('Tab moves focus on to Boss Practice', await active() === 'btn-practice');
   await tab();
   check('Tab moves focus on to Field Manual', await active() === 'btn-manual');
   await tab(true);
   await tab(true);
+  await tab(true);
   check('Shift+Tab moves focus back', await active() === 'btn-start');
+  await tab();
   await tab();
   await tab();
   await key('Space', ' ');
@@ -53,6 +57,7 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   check('Esc closes the Field Manual and gives focus back to its button', true);
 
   // Enter starts a run; P pauses; Tab reaches a slider; arrows change it.
+  await tab(true);
   await tab(true);
   await tab(true);
   check('Shift+Tab goes back to Enter the Pit', await active() === 'btn-start');
@@ -103,6 +108,7 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await page(() => localStorage.setItem('dust-and-bone-champion-v1', JSON.stringify({ since: '2026-01-01T00:00:00.000Z' })));
   await reload();
   await focusOn('btn-start');
+  await tab();
   await tab();
   check('Tab reaches War Camp once champion', await active() === 'btn-camp');
   await key('Enter', 'Enter');

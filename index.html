@@ -169,6 +169,13 @@
           <div id="tut-keys" class="tut-keys"></div>
           <div class="tut-foot">Pause and choose Skip tutorial to turn tips off.</div>
         </div>
+        <div id="training-card" class="tutorial-card hidden" role="note" aria-live="polite">
+          <div id="train-kicker" class="tut-kicker"></div>
+          <div id="train-title" class="tut-title"></div>
+          <p id="train-text" class="tut-text"></p>
+          <div id="train-keys" class="tut-keys"></div>
+          <div id="train-foot" class="tut-foot"></div>
+        </div>
         <div id="look-note" class="look-note hidden"><span id="look-blocked">MOUSE CAPTURE UNAVAILABLE — MOVE MOUSE TO AIM · <kbd data-key="pause-key">P</kbd> PAUSE</span><span id="look-click" class="hidden">CLICK TO TAKE THE MOUSE BACK</span></div>
       </div>
       <div id="pad-indicator" class="pad-indicator hidden" aria-live="polite"></div>
@@ -190,6 +197,7 @@
               <span class="btn-hero-top">SOLO RUN · RANDOM FLOORS</span>
               <span class="btn-hero-main">ENTER THE PIT <span class="btn-arrow">→</span></span>
             </button>
+            <button id="btn-training" class="btn btn-ghost" type="button">LEVEL 0 · TRAINING</button>
             <button id="btn-camp" class="btn btn-ghost hidden" type="button">WAR CAMP</button>
             <button id="btn-practice" class="btn btn-ghost" type="button">BOSS PRACTICE</button>
             <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
@@ -713,6 +721,8 @@
               <p>Press <kbd data-key="bomb">G</kbd> or the right bumper to throw a bomb. It blows up when it hits an enemy, or a moment after it lands. The blast hurts you too, and sets off red barrels. Pillars and walls stop the bomb and its blast. You cannot throw one in the prep room. A new one is ready after 9 seconds. Gear does not change it.</p>
               <h3>MELEE</h3>
               <p>Press <kbd data-key="melee">V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
+              <h3>TRAINING</h3>
+              <p><b>Level 0 · Training</b> on the title screen teaches every move one at a time: look, move, jump, sprint, shoot, aim, reload, bombs, the boot dash and sigil powers. Walk into its gold gate to start a run, at any point. The safe room has a <b>Training Post</b> that runs the same lesson. Both are optional. In the safe room bombs cannot hurt you, and you can dash and try a power with no gear.</p>
               <h3>CURSED CHEST</h3>
               <p>From depth 2, some dungeon floors have a purple chest near the gate. It stays sealed until the floor is clear. Then press <kbd data-key="interact">E</kbd> to open it if you want the risk: its guards wake, and when all of them are dead it drops a rare gun and rare gear. Dying to them ends your run. You can also leave it and take the gate.</p>
               <h3>RED BARRELS</h3>
