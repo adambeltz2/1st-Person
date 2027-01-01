@@ -496,7 +496,7 @@
           </div>
           <div class="end-stats" id="death-stats"></div>
           <div class="end-actions">
-            <button id="btn-retry" class="btn btn-primary">RISE AGAIN <span class="btn-arrow">→</span></button>
+            <button id="btn-retry" class="btn btn-primary">NEW RUN <span class="btn-arrow">→</span></button>
             <button class="btn btn-ghost btn-summary" type="button">COPY SUMMARY</button>
             <button class="btn btn-ghost btn-seed-link" type="button">COPY SEED LINK</button>
             <button class="btn btn-ghost btn-replay-seed" type="button">REPLAY SEED</button>
@@ -545,6 +545,19 @@
           </div>
           <div class="end-actions">
             <button id="btn-warmap-close" class="btn btn-ghost" type="button">BACK TO CAMP</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Echo time: one more chance, paid for with banked seconds -->
+      <section id="echo-offer" class="screen overlay hidden">
+        <div class="end-wrap">
+          <div class="overlay-kicker danger-text">YOUR ECHO IS NOT DONE</div>
+          <h2 class="end-title" id="echo-title">YOU FELL</h2>
+          <p class="end-line">Rise where you fell, with your guns and gear. You have <b id="echo-left">0:00</b> of echo time. That is your clock for this floor. When it is gone, it is gone.</p>
+          <div class="end-actions">
+            <button id="btn-echo-rise" class="btn btn-primary" type="button">USE ECHO TIME <span class="btn-arrow">→</span></button>
+            <button id="btn-echo-end" class="btn btn-ghost" type="button">END THE RUN</button>
           </div>
         </div>
       </section>
@@ -670,6 +683,8 @@
               <p>The <b>Field Codex</b> sits on the title screen and the pause screen. It holds pages on Marshal Vey and the warlords of the Warlands. A page unlocks when you meet the person in it. Become champion of the Pit to meet Marshal Vey, then win both missions at the war camp to draw out the Iron Mother. The other two warlords wait behind closed roads. Below them is a page for every enemy, unlocked the first time you meet it, one for each gun type and gear slot, unlocked when you pick one up, and one for every legendary, unlocked when you pick that piece up. All are kept on this device.</p>
               <h3>WAR CAMP</h3>
               <p>A champion can ride to the <b>war camp</b> from the title screen. It has the bench, the Ash Market, targets and Marshal Vey's <b>war table</b>, marked with a red square on your map. Pick a mission there: <b>hunt</b> the rig boss, where only he has to die, or <b>hold</b> the salt post through every wave. Win both and a <b>raid</b> opens, where you burn three supply piles (gold squares on your map) and may leave the guards alive. <b>The Iron Mother</b> also comes out in her war engine: shoot her or break its wheels, stay out of the painted lane, and bait it into rock to stun it. A won mission pays <b>glory</b> for its kills and speed, and glory raises your rank from Pit-Born to Warbringer. Each new rank pays a one-time credits reward and shows a banner when the mission ends. The Iron Mother drops <b>Mother’s Ram</b>, a relic shotgun that shoves enemies back. A won mission opens a gold gate back to camp. If you fall or the Ash Clock runs out, you return to camp with the gear you rode out with. The war party's gear is saved on this device, apart from your runs in the Pit.</p>
+              <h3>ECHO TIME</h3>
+              <p>Clear a floor with time left and half of it goes into your <b>echo time</b>, up to 3:00. The clock at the top shows what you have. If you die or the clock runs out with at least 20 seconds banked, you may rise where you fell with your guns and gear. All of the bank becomes your clock for that floor, and nothing can hurt you for 3 seconds. Clear floors fast to earn more. The Daily Pit, Weekly Challenge and war camp have no echo time.</p>
               <h3>ECHOES</h3>
               <p>The Pit remembers. When a run ends, your body stays at that depth with your best gun. Reach that depth again and you can wake your <b>echo</b> (a pale blue light, and a pale blue coin on your map). It fights you with your own gun. Beat it to take the gun back. Waking it is your choice. Very short runs leave no echo, and the Daily Pit and Weekly Challenge have none.</p>
               <h3>LOOT</h3>
@@ -698,7 +713,7 @@
               <h3>MELEE</h3>
               <p>Press <kbd data-key="melee">V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
               <h3>CURSED CHEST</h3>
-              <p>From depth 2, some dungeon floors hide a purple chest. It stays sealed until the floor is clear. Then press <kbd data-key="interact">E</kbd> to open it if you want the risk: its guards wake, and when all of them are dead it drops a rare gun and rare gear. Dying to them ends your run. You can also leave it and take the gate.</p>
+              <p>From depth 2, some dungeon floors have a purple chest near the gate. It stays sealed until the floor is clear. Then press <kbd data-key="interact">E</kbd> to open it if you want the risk: its guards wake, and when all of them are dead it drops a rare gun and rare gear. Dying to them ends your run. You can also leave it and take the gate.</p>
               <h3>RED BARRELS</h3>
               <p>Every barrel explodes when shot. The blast hurts enemies and you, and sets off other barrels close by. Walls stop it. On a phone, auto fire also shoots a barrel when enemies stand beside it and you are clear of the blast.</p>
               <h3>THE ASH CLOCK</h3>

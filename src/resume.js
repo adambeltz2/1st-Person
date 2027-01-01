@@ -69,6 +69,9 @@ export function createResume({
       credits: state.credits,
       upgrades: Number(state.upgradesFloor) || 0,
       victoryShown: state.victoryShown,
+      echoBank: state.echoBank || 0,
+      // A floor being run on echo time keeps that clock through a reload.
+      echoClock: !state.prep && state.clock.echo ? state.clock.left : 0,
       run: { ...run, seconds: (performance.now() - startedAt) / 1000 },
       player: { hp: player.hp, shield: player.shield, slot: player.slot, ...loadout() },
       loot: state.prep ? pickups.filter((p) => p.kind === 'weapon' || p.kind === 'gear').map((p) => ({ weapon: gun(p.weapon), gear: p.gear, manual: p.manual })) : [],
@@ -87,6 +90,7 @@ export function createResume({
     s.player.hp = Math.min(s.player.hp, player.hp);
     s.player.shield = Math.min(s.player.shield, player.shield);
     // These are already in the lifetime totals.
+    if (s.echoClock) s.echoClock = Math.min(s.echoClock, state.clock.left);
     s.run.bankedKills = state.run.bankedKills;
     s.run.bankedLegendaries = state.run.bankedLegendaries;
     writeStorage(KEY, s);
@@ -110,6 +114,7 @@ export function createResume({
     state.kills = state.run.kills;
     state.credits = s.credits;
     state.victoryShown = s.victoryShown;
+    state.echoBank = Number(s.echoBank) || 0;
     player.hp = p.hp;
     player.shield = p.shield;
     clearFloorEntities();
@@ -132,6 +137,7 @@ export function createResume({
       // Floor-start effects have run; put back what was left.
       player.hp = Math.min(p.hp, player.maxHp);
       player.shield = Math.min(p.shield, player.maxShield);
+      if (s.echoClock) Object.assign(state.clock, { left: Math.min(s.echoClock, state.clock.limit), echo: true });
     }
     state.upgradesFloor = Math.max(0, Number(s.upgrades) || 0);
     // An older save may have held that gun in another slot.

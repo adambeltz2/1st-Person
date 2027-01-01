@@ -42,6 +42,7 @@ export function createInput({
       case 'bench': return els.bench;
       case 'warmap': return els.warmap;
       case 'dead': return els.death;
+      case 'echo': return els.echo;
       case 'sealed': return els.sealed;
       case 'victory': return els.victory;
       default: return null;

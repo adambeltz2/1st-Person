@@ -4,7 +4,7 @@ import { runSummary, seedLinkText } from './run.js';
 import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 
 export function createEndings({
-  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, failMission, champion, onDeath = null,
+  player, state, escapeHTML, input, clearKeys, els, commitRunRecord, pickRandom, ensurePadFocus, record, saveRecord, refreshRecordUI, audio, enterPrep, requestLock, leaveEcho, failMission, champion, onDeath = null, offerEchoTime = () => false,
 }) {
   // ---------------------------------------------------------------------------
   // End states
@@ -82,11 +82,12 @@ export function createEndings({
   function die() {
     if (state.mode !== 'playing') return;
     if (failMission()) return; // a mission sends you back to camp instead
+    if (offerEchoTime('fell')) return;
     if (onDeath) onDeath();
     state.endedAt = performance.now();
     state.clock.active = false;
     state.mode = 'dead';
-    audio.deathSting();
+    if (!state.echoDeclined) audio.deathSting(); // it already played at the offer
     input.fireHeld = false;
     input.mouseFireHeld = false;
     input.fireJustPressed = false;

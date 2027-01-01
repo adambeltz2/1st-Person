@@ -14,7 +14,7 @@ export function createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
   clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage,
-  championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
+  championName, echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
@@ -40,11 +40,12 @@ export function createFloors({
     if (state.war) { war.fail('time'); return; }
     if (state.practice) { practice.lost('time'); return; }
     const c = state.clock;
+    c.left = 0;
+    if (echoTime().offer('time')) return;
     c.active = false;
     c.sealed = true;
-    c.left = 0;
     state.mode = 'sealed';
-    audio.deathSting();
+    if (!state.echoDeclined) audio.deathSting();
     state.endedAt = performance.now();
     input.fireHeld = false;
     input.mouseFireHeld = false;
@@ -512,6 +513,7 @@ export function createFloors({
     // Settle the Ash Clock first: the grade scales the pay and banks spare time.
     const res = settleClockOnClear();
     const bountyResult = bounty ? bounty.finish(res) : null;
+    const echoAdded = res ? echoTime().earn(res.left) : 0;
     if (pickups.some((p) => p.kind === 'chest' && !p.opened)) showToast('THE CURSED CHEST IS UNSEALED · RISK IT, OR TAKE THE GATE', 3600);
     let creditPay = 30 + cleared * 12;
     let xpPay = 25 + cleared * 8;
@@ -530,7 +532,7 @@ export function createFloors({
     if (res) {
       audio.clockChime(res.grade);
       spawnTimeCache(res, layout);
-      showToast(`ASH CLOCK · ${GRADE_LABEL[res.grade]} · cleared in ${formatDuration(res.used)}${res.carry > 0 ? ` · +${res.carry}s carried` : ''}`, 2800);
+      showToast(`ASH CLOCK · ${GRADE_LABEL[res.grade]} · cleared in ${formatDuration(res.used)}${res.carry > 0 ? ` · +${res.carry}s carried` : ''}${echoAdded > 0 ? ` · ECHO TIME ${formatDuration(state.echoBank)}` : ''}`, 3400);
     }
     if (flat) {
       const cx = layout.exit.x, cz = layout.exit.z;

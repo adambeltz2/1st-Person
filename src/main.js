@@ -68,6 +68,7 @@ import { createClock } from './clock.js';
 import { createWeapons } from './weapons.js';
 import { createInventory } from './inventory.js';
 import { createFloors } from './floors.js';
+import { createEchoTime } from './echotime.js';
 
 // The build replaces __APP_VERSION__ with the version in package.json.
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -116,6 +117,7 @@ const els = {
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
   storyText: $('story-text'), storyDots: $('story-dots'), storyNext: $('btn-story-next'), storySkip: $('btn-story-skip'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
   victory: $('victory'), victoryStats: $('victory-stats'), btnEndless: $('btn-endless'), btnVictoryMenu: $('btn-victory-menu'),
+  echo: $('echo-offer'), echoTitle: $('echo-title'), echoLeft: $('echo-left'), btnEchoRise: $('btn-echo-rise'), btnEchoEnd: $('btn-echo-end'),
   sealed: $('sealed'), sealedLine: $('sealed-line'), sealedStats: $('sealed-stats'), btnSealedRetry: $('btn-sealed-retry'), btnSealedMenu: $('btn-sealed-menu'),
   manual: $('manual'), manualScroll: document.querySelector('#manual .manual-wrap'), btnManualClose: $('btn-manual-close'), loading: $('loading'),
   codex: $('codex'), codexScroll: document.querySelector('#codex .codex-wrap'), codexPages: $('codex-pages'), codexCount: $('codex-count'), bestiaryPages: $('bestiary-pages'), bestiaryCount: $('bestiary-count'), lootPages: $('loot-pages'), lootCount: $('loot-count'), legendaryPages: $('legendary-pages'), legendaryCount: $('legendary-count'),
@@ -300,6 +302,9 @@ const state = {
   // Ash Clock: the floor timer. carryNext is spare time banked for the next floor.
   clock: { active: false, limit: 0, left: 0, base: 0, carry: 0, bonus: 0, grace: 0, grade: null, lastBell: false, sealed: false, carryNext: 0 },
   runRecorded: false,
+  echoBank: 0,
+  echoDeclined: false,
+  graceUntil: 0,
   inventoryReturn: 'playing',
   salvageConfirm: null,
   upgradesFloor: 0, // bench upgrades used in this prep room (cap UPGRADE_CAP)
@@ -688,7 +693,7 @@ function healPlayer(amount, silent = false) {
 }
 
 function damagePlayer(amount, srcX, srcZ) {
-  if (state.mode !== 'playing') return;
+  if (state.mode !== 'playing' || state.time < state.graceUntil) return;
   let dmg = Math.max(1, Math.round(amount));
   let shieldBroken = false;
   if (player.shield > 0) {
@@ -1850,6 +1855,9 @@ function resetRun() {
   state.stash = [];
   state.run = { kills: 0, legendaryFound: 0, legendarySeen: new WeakSet(), weaponDrops: 0, gearDrops: 0, damageDealt: 0, startedAt: performance.now(), grades: { swift: 0, steady: 0, scraped: 0 }, headshots: 0, meleeKills: 0, floorHurt: false };
   state.runRecorded = false;
+  state.echoBank = 0;
+  state.echoDeclined = false;
+  state.graceUntil = 0;
   state.boughtTime = 0;
   state.stall = null;
   state.inventoryReturn = 'playing';
@@ -2199,7 +2207,7 @@ function adaptResolution(raw) {
 // The soundtrack's mood: quiet between floors, harder while something is after you.
 let fightUntil = 0;
 function musicMood() {
-  if (state.mode === 'dead' || state.mode === 'sealed') return 'dead';
+  if (state.mode === 'dead' || state.mode === 'sealed' || state.mode === 'echo') return 'dead';
   if (state.mode === 'menu' || state.mode === 'manual' || state.war) return 'calm';
   if (state.mode === 'victory' || state.prep || (state.floorCleared && !enemies.some((e) => !e.dead && !e.dummy && !e.info.prop))) return 'cleared';
   if (enemies.some((e) => !e.dead && !e.dummy && !e.info.prop)) fightUntil = sceneTime + 3;
@@ -2568,7 +2576,7 @@ const { findBestWeapon,
   die, renderEndStats, showVictory, copySummary, copySeedLink, continueEndless, endScreenReady,
 } = createEndings({
   player, state, escapeHTML, input, clearKeys: (...args) => clearKeys(...args), els, commitRunRecord, pickRandom, ensurePadFocus: (...args) => ensurePadFocus(...args), record, saveRecord, refreshRecordUI, audio, enterPrep: (...args) => enterPrep(...args), requestLock: (...args) => requestLock(...args),
-  leaveEcho: () => echoes.leave(), onDeath: () => trophies.event({ type: 'death' }), failMission: () => {
+  leaveEcho: () => echoes.leave(), offerEchoTime: (how) => echoTime.offer(how), onDeath: () => trophies.event({ type: 'death' }), failMission: () => {
     if (state.practice) { practice.lost('fell'); return true; }
     if (!state.war) return false;
     war.fail('fell');
@@ -2672,7 +2680,7 @@ const {
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
   clearTracers: () => { clearTracers(); marks.clear(); }, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
-  championName, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
+  championName, echoTime: () => echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
   formatDuration, spawnPickup, saveRecord, record, saveDailyResult, saveDailyStreak, refreshRecordUI, showVictory,
@@ -2683,6 +2691,13 @@ const {
   },
   trophyFloor: (data) => trophies.event({ type: 'floor', ...data }), trophyDepth: (depth) => trophies.event({ type: 'depth', depth }),
 });
+
+const echoTime = createEchoTime({
+  state, player, els, input, audio, resume, updateClockHud, updateVitalsHud, showToast, clearKeys: (...args) => clearKeys(...args),
+  requestLock: (...args) => requestLock(...args), ensurePadFocus: (...args) => ensurePadFocus(...args), formatDuration, die: () => die(), sealFloor: () => sealFloor(),
+});
+els.btnEchoRise.addEventListener('click', echoTime.rise);
+els.btnEchoEnd.addEventListener('click', echoTime.decline);
 
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
