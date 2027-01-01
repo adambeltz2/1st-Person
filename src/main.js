@@ -2961,16 +2961,21 @@ function firstSolid(from, dir, far) {
   sightRay.far = far;
   return sightRay.intersectObjects(state.rayTargets, true).find((h) => !h.object.userData.outline && !h.object.userData.barrel?.exploded);
 }
+const BARREL_DWELL = 0.6; // seconds
+let aimedBarrel = null, aimedSince = 0;
 function crosshairOnEnemy() {
   camera.getWorldDirection(sightDir);
   // A shotgun is wasted at long range, so it waits until the enemy is close.
   const seen = firstSolid(camera.position, sightDir, activeWeapon()?.type === 'shotgun' ? 14 : 60)?.object.userData;
   const barrel = seen?.barrel;
-  // Auto-fire also takes a barrel with enemies beside it, when you are clear of the blast.
+  // Auto-fire also takes a barrel, when you are clear of the blast: at once with enemies
+  // beside it, otherwise after the crosshair has rested on it a moment.
   if (barrel) {
+    if (barrel !== aimedBarrel) { aimedBarrel = barrel; aimedSince = state.time; }
     return Math.hypot(barrel.x - player.pos.x, barrel.z - player.pos.z) > 5.5
-      && enemies.some((e) => !e.dead && !e.dummy && Math.hypot(e.x - barrel.x, e.z - barrel.z) < 4);
+      && (state.time - aimedSince > BARREL_DWELL || enemies.some((e) => !e.dead && !e.dummy && Math.hypot(e.x - barrel.x, e.z - barrel.z) < 4));
   }
+  aimedBarrel = null;
   return !!seen?.enemy && !seen.enemy.dead;
 }
 // Enemies in sight, as offsets from the eye to their chest, nearest the crosshair first.

@@ -256,7 +256,10 @@ export function createPickups({
   // A stall opens near the rune gate once a floor is cleared. Using it is optional.
   const cagedGuns = () => pickups.filter((p) => p.kind === 'weapon' && p.caged);
 
-  function cageSign() {
+  // Drawn once per title: a new texture for every safe room was never freed.
+  const signs = new Map();
+  function cageSign(title = 'GUN CAGE') {
+    if (signs.has(title)) return signs.get(title);
     const c = document.createElement('canvas');
     c.width = 512; c.height = 128;
     const g = c.getContext('2d');
@@ -269,9 +272,10 @@ export function createPickups({
     g.font = '700 76px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('GUN CAGE', 256, 68);
+    g.fillText(title, 256, 68);
     const texture = new THREE.CanvasTexture(c);
     texture.colorSpace = THREE.SRGBColorSpace;
+    signs.set(title, texture);
     return texture;
   }
 

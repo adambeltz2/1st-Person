@@ -4128,3 +4128,12 @@ body.training #tutorial-card { display: none; }
 .pd-clock em { display: block; min-height: 16px; font-style: normal; color: #8fd0ff; }
 .power-demo.is-on .pd-clock b { color: #8fd0ff; }
 .touch .power-demo { left: 200px; right: auto; top: 96px; width: 250px; zoom: 0.8; }
+/* War map on a short landscape screen: map and missions side by side, both in view. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .warmap-card { width: 98vw; max-height: 98vh; padding: 10px; }
+  .warmap-body { flex-wrap: nowrap; }
+  #warmap-canvas { flex: 0 0 60%; width: 60%; }
+  .warmap-missions { flex: 1 1 0; max-height: 66vh; overflow-y: auto; touch-action: pan-y; }
+  .warmap-mission b { font-size: calc(19px * var(--text-scale, 1)); }
+  .warmap-mission span { font-size: calc(14px * var(--text-scale, 1)); }
+}

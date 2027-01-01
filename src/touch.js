@@ -90,6 +90,16 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
     for (const id of [...fingers.keys()]) release(id);
   }
 
+  // A button can open a screen under the finger, and lifting it then "clicks" whatever
+  // landed there (the war map launched a mission this way). Swallow that one click.
+  let ghostUntil = 0, ghostFinger = null;
+  const liftGhost = (e) => { if (e.pointerId === ghostFinger) { ghostFinger = null; ghostUntil = performance.now() + 450; } };
+  window.addEventListener('pointerup', liftGhost, true);
+  window.addEventListener('pointercancel', liftGhost, true);
+  window.addEventListener('click', (e) => {
+    if (performance.now() < ghostUntil && !root.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
   root.addEventListener('pointerdown', (e) => {
     e.preventDefault(); // no pretend mouse clicks after the touch
     if (state.mode !== 'playing') return;
@@ -99,7 +109,11 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
       const action = button.dataset.touch;
       button.classList.add('down');
       if (action === 'fire') { f.kind = 'fire'; fire(true); }
-      else { f.kind = 'button'; actions[action]?.(); }
+      else {
+        f.kind = 'button';
+        actions[action]?.();
+        if (state.mode !== 'playing') { ghostFinger = e.pointerId; ghostUntil = Infinity; }
+      }
     } else if (e.clientX < window.innerWidth * 0.45 && ![...fingers.values()].some((o) => o.kind === 'stick')) {
       f.kind = 'stick';
       stick.style.left = `${e.clientX}px`;

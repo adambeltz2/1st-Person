@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- On a phone, opening the war map no longer starts a mission by itself, and on a sideways phone the map and missions show side by side.
+- Auto-fire shoots a barrel once your crosshair rests on it, if you are clear of the blast.
+- A small memory leak in the safe room (a new Gun Cage sign every visit) is gone.
 - In the safe room the sigil power now shows what it does on a practice clock, in a small card that leaves your aim clear.
 - On a phone, Reload is offered in the safe room as soon as you have fired a shot.
 
