@@ -4,7 +4,7 @@ import { readPad } from './gamepad.js';
 import { actionForCode, actionKeyLabel } from './keys.js';
 
 export function createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, closeTrophies, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon, dropHeld, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
+  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon, tryInteract, startReload, tryJump, openPause, openInventory, closeManual, closeCodex, closeHistory, closeTransfer, closeWhatsNew, closeTrophies, closeBoard, resumeGame, closeMarket, closeBench, closeInventory, closeWarMap, endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon, dropHeld, renderInventory, audio, restartRun, continueEndless, startGame, onPadCapturePress,
 }) {
   let lockTimer = null;
 
@@ -24,6 +24,7 @@ export function createInput({
   // A full-screen page over the title or pause screen: codex, run history, trophies or save transfer.
   function openPage() {
     if (state.whatsNewOpen) return { root: els.whatsNew, close: closeWhatsNew };
+    if (state.boardOpen) return { root: document.getElementById('board'), scroll: document.querySelector('#board .codex-wrap'), close: closeBoard };
     if (state.trophiesOpen) return { root: els.trophies, scroll: els.trophiesScroll, close: closeTrophies };
     if (state.codexOpen) return { root: els.codex, scroll: els.codexScroll, close: closeCodex };
     if (state.historyOpen) return { root: els.history, scroll: els.historyScroll, close: closeHistory };

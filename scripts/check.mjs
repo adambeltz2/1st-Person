@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { boardName, rankRows, rowsHTML, scoreEntry, SHOWN } from '../src/board.js';
 import { cleanBrightness } from '../src/brightness.js';
 import { quietLevel, testedLevel, median } from '../src/autoquality.js';
 import { levelFor as graphicsLevel } from '../src/quality.js';
@@ -328,6 +329,9 @@ check('the quiet check picks Low only for a slow computer and never Max', quietL
 check('the Optimize test picks Max only with room to spare', testedLevel({ max: 8, high: 8 }) === 'max' && testedLevel({ max: 30, high: 14 }) === 'high' && testedLevel({ max: 90, high: 60 }) === 'low' && median([5, 1, 9]) === 5);
 check('a graphics choice or an older Low setting beats the quiet check', graphicsLevel('max', {}, 'low') === 'max' && graphicsLevel(undefined, { lowQuality: true }, 'high') === 'low' && graphicsLevel(undefined, {}, 'low') === 'low' && graphicsLevel(undefined, {}, undefined) === 'high');
 check('brightness stays in range and junk means normal', cleanBrightness(undefined) === 100 && cleanBrightness('junk') === 100 && cleanBrightness(500) === 200 && cleanBrightness(10) === 80 && cleanBrightness('145') === 145);
+check('a scoreboard name is random words and numbers, fixed for each account', boardName('abc') === boardName('abc') && boardName('abc') !== boardName('abd') && ['a', 'zz', 'Q9x_long-account-id-000000', ''].every((id) => /^[A-Z][a-z]{2,11} [A-Z][a-z]{2,11} [0-9]{3}$/.test(boardName(id))));
+const many = Array.from({ length: 30 }, (_, i) => scoreEntry(`A ${i}`, i % 10, i));
+check('the scoreboard ranks by depth then kills, shows the top rows and escapes text', rankRows(many).length === SHOWN && rankRows(many)[0].depth === 9 && rankRows(many)[0].kills === 29 && !rowsHTML([scoreEntry('<img>', 1, 1)], '').includes('<img>') && scoreEntry('x', -4, 'junk').depth === 0);
 check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);
