@@ -9,6 +9,7 @@ export const QUALITY = {
   max: { label: 'MAX', pixelRatio: 2, shadows: 4096, effects: true },
 };
 
-export const levelFor = (choice, settings) => (LEVELS.includes(choice) ? choice : settings?.lowQuality ? 'low' : 'high');
+// The player's choice, else the older synced Low setting, else what the quiet check found.
+export const levelFor = (choice, settings, auto) => (LEVELS.includes(choice) ? choice : settings?.lowQuality ? 'low' : LEVELS.includes(auto) ? auto : 'high');
 export const nextLevel = (level) => LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
 export const pixelCap = (level, devicePixelRatio) => Math.min(devicePixelRatio || 1, QUALITY[level].pixelRatio);
