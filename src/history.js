@@ -27,6 +27,7 @@ export function normalizeRun(r) {
     seconds: count(r.seconds),
     grades: Object.fromEntries(GRADES.map((g) => [g, count(r.grades?.[g])])),
     gun: typeof r.gun === 'string' && r.gun ? r.gun.slice(0, 80) : null,
+    echoEarned: count(r.echoEarned), echoSpent: count(r.echoSpent),
     floors: (Array.isArray(r.floors) ? r.floors : []).slice(-FLOOR_CAP)
       .map((f) => ({ d: count(f?.d, 9999), s: count(f?.s), g: GRADES.includes(f?.g) ? f.g : 'scraped' })),
   };
@@ -57,6 +58,7 @@ export function historyTotals(list) {
 }
 
 export const runTime = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const echoText = (r) => (r.echoEarned || r.echoSpent ? `echo time earned ${runTime(r.echoEarned)} / spent ${runTime(r.echoSpent)}` : '');
 
 export function totalsHTML(list) {
   const t = historyTotals(list);
@@ -72,6 +74,7 @@ export function runHTML(entry) {
     + `<div class="codex-kicker">${r.weekly ? 'WEEKLY CHALLENGE · ' : r.daily ? 'DAILY PIT · ' : ''}SEED ${esc(r.seed)}</div>`
     + `<h3>${r.won ? '♛ ' : ''}${OUTCOMES[r.outcome]} AT DEPTH ${r.depth}</h3>`
     + `<p>${r.kills} kills · ${runTime(r.seconds)} · ${r.gun ? esc(r.gun) : 'no gun'}</p>`
+    + (echoText(r) ? `<p>${echoText(r)}</p>` : '')
     + (floors ? `<ul class="history-floors" aria-label="Floor clear times">${floors}</ul>` : '')
     + `<div class="history-card-row"><button class="chip-btn history-card-btn" type="button" data-card="${r.id}">SAVE CARD</button></div>`
     + '</article>';
@@ -105,6 +108,7 @@ export function historyReport(list, version) {
   const lines = [`DUST & BONE v${version} · run report · ${runs.length} run${runs.length === 1 ? '' : 's'}`, ...runs.map((r) => [
     `${r.weekly ? 'Weekly · ' : r.daily ? 'Daily · ' : ''}seed ${r.seed} · ${OUTCOMES[r.outcome].toLowerCase()} at depth ${r.depth}${r.won ? ' · champion' : ''} · ${r.kills} kills · ${runTime(r.seconds)} · ${r.gun || 'no gun'}`,
     `  grades swift ${r.grades.swift} / steady ${r.grades.steady} / scraped ${r.grades.scraped}`,
+    ...(echoText(r) ? [`  ${echoText(r)}`] : []),
     ...(r.floors.length ? [`  floors ${r.floors.map((f) => `${f.d}:${runTime(f.s)} ${f.g}`).join(', ')}`] : []),
   ].join('\n'))];
   const totals = depthTotals(runs);
@@ -232,7 +236,7 @@ export function createHistory({ els, state, readStorage, writeStorage, audio, en
     const runs = addRun(list(), {
       id: state.run.id, seed: state.seed.label, daily: state.seed.kind === 'daily', weekly: state.seed.kind === 'weekly', outcome, won: state.victoryShown,
       depth: state.wave, kills: state.run.kills, seconds: (performance.now() - state.run.startedAt) / 1000,
-      grades: state.run.grades, gun: bestGun()?.name, floors: state.run.floors,
+      grades: state.run.grades, gun: bestGun()?.name, floors: state.run.floors, echoEarned: state.run.echoEarned, echoSpent: state.run.echoSpent,
     });
     writeStorage(KEY, runs);
     return runs[0];

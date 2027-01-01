@@ -9,6 +9,10 @@ export default async function endings({ page, until, sleep, key, check, startRun
   const risen = await page(() => { const g = window.__game; return { mode: g.state.mode, hp: g.player.hp, max: g.player.maxHp, left: g.state.clock.left, bank: g.state.echoBank, depth: g.state.wave, label: document.querySelector('#ash-clock-label').textContent }; });
   check('rising keeps the floor and runs the banked clock', risen.mode === 'playing' && risen.hp === risen.max && risen.left <= 45 && risen.left > 30 && risen.bank === 0 && risen.depth === 3, JSON.stringify(risen));
   await page(() => { const g = window.__game; g.die(); });
+  check('Run History keeps the echo time spent and the trophy unlocks', await page(() => {
+    const run = JSON.parse(localStorage.getItem('dust-and-bone-history-v1'))[0];
+    return run.echoSpent === 45 && !!JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1')).unlocked['second-wind'];
+  }));
   check('an empty bank ends the run', await page(() => window.__game.state.mode === 'dead'));
   await sleep(1000);
   await page(() => document.querySelector('#btn-retry').click());

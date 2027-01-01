@@ -969,10 +969,10 @@ const parsedNews = releaseNotes('9.9.9', sampleNews);
 check('the title-screen note takes plain lines from the current changelog version', parsedNews.length === 4 && parsedNews[0] === 'A bold line with code.' && parsedNews[1] === 'A second line.' && parsedNews[2] === 'Three.' && !parsedNews.join(' ').includes('#2') && releaseNotes('1.0.0', sampleNews).length === 0);
 check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
 // --- Trophies: 20 awards, rules kept in this browser only ---------------------
-check('there are 20 trophies with unique ids and names', TROPHIES.length === 20 && new Set(TROPHY_IDS).size === 20 && TROPHIES.every((t) => t.id && t.name && t.desc) && TROPHY_KEY === 'dust-and-bone-trophies-v1', TROPHIES.map((t) => t.id).join());
-check('the trophy names match issue 369', TROPHIES.map((t) => t.name).join() === 'First Blood,Through the Gate,Silence the Bell,End of Sermon,Wreck the Rig,Deep Delver,The Long Dark,Quick on Your Feet,Not a Scratch,Dead Eye,Powder Keg,Up Close,Orange Glow,Matched Set,Fully Armed,Scrap Lord,Heavy Purse,Champion,Face Yourself,Back Again');
+check('there are 21 trophies with unique ids and names', TROPHIES.length === 21 && new Set(TROPHY_IDS).size === 21 && TROPHIES.every((t) => t.id && t.name && t.desc) && TROPHY_KEY === 'dust-and-bone-trophies-v1', TROPHIES.map((t) => t.id).join());
+check('the trophy names match issue 369', TROPHIES.map((t) => t.name).join() === 'First Blood,Through the Gate,Silence the Bell,End of Sermon,Wreck the Rig,Deep Delver,The Long Dark,Quick on Your Feet,Not a Scratch,Dead Eye,Powder Keg,Up Close,Orange Glow,Matched Set,Fully Armed,Scrap Lord,Heavy Purse,Champion,Face Yourself,Back Again,Second Wind');
 const t0 = normalizeTrophies(null);
-check('junk trophy saves become a clean empty save', t0.unlocked && Object.keys(t0.unlocked).length === 0 && t0.counters.scrapped === 0 && t0.counters.deaths === 0 && trophyCount(t0) === 0 && trophyCountText(t0) === '0 / 20 EARNED');
+check('junk trophy saves become a clean empty save', t0.unlocked && Object.keys(t0.unlocked).length === 0 && t0.counters.scrapped === 0 && t0.counters.deaths === 0 && trophyCount(t0) === 0 && trophyCountText(t0) === '0 / 21 EARNED');
 check('junk trophy saves keep only known ids and clean counters', JSON.stringify(normalizeTrophies({ unlocked: { 'first-blood': true, bogus: true, champion: 0 }, counters: { scrapped: -4, deaths: 'x' } })) === JSON.stringify({ unlocked: { 'first-blood': true }, counters: { scrapped: 0, deaths: 0 } }));
 const k1 = applyTrophyEvent(t0, { type: 'kill', kind: 'stalker' });
 const k1again = applyTrophyEvent(k1.save, { type: 'kill', kind: 'stalker' });
@@ -994,6 +994,7 @@ check('a complete gear set unlocks Matched Set', !hasGearSet({ plating: setGear 
 const rareGun = { rarity: 'rare' }, epicGun = { rarity: 'epic' }, legRareGun = { rarity: 'legendary' }, commonGun = { rarity: 'common' }, uncommonGun = { rarity: 'uncommon' };
 const loadoutArmed = applyTrophyEvent(t0, { type: 'loadout', worn: {}, weapons: [rareGun, epicGun, legRareGun, { rarity: 'epic' }] });
 check('a rare or better gun in all four slots unlocks Fully Armed', rareInAllSlots([rareGun, epicGun, legRareGun, rareGun]) && !rareInAllSlots([rareGun, epicGun, legRareGun, commonGun]) && !rareInAllSlots([rareGun, epicGun, legRareGun]) && !rareInAllSlots([rareGun, uncommonGun, legRareGun, rareGun]) && loadoutArmed.unlocked.join() === 'fully-armed');
+check('rising with echo time unlocks Second Wind', applyTrophyEvent(t0, { type: 'rise' }).unlocked.join() === 'second-wind');
 const legT = applyTrophyEvent(t0, { type: 'legendary' });
 check('picking up a legendary unlocks Orange Glow', legT.unlocked.join() === 'orange-glow' && applyTrophyEvent(legT.save, { type: 'legendary' }).unlocked.length === 0);
 let scrapT = normalizeTrophies(null);
@@ -1010,7 +1011,7 @@ check('Back Again unlocks on the tenth death and counts progress', deathT.counte
 check('Champion unlocks by becoming champion', applyTrophyEvent(t0, { type: 'champion' }).unlocked.join() === 'champion');
 const allT = TROPHY_IDS.reduce((s, id) => ({ ...s, unlocked: { ...s.unlocked, [id]: true } }), normalizeTrophies(null));
 const allHTML = trophyListHTML(allT);
-check('the trophy screen shows every trophy, its state and escaped text', allHTML.includes('First Blood') && allHTML.includes('Back Again') && (allHTML.match(/class="codex-page trophy-card unlocked"/g) || []).length === 20 && trophyListHTML(null).includes('Locked') === false && (trophyListHTML(null).match(/trophy-card locked/g) || []).length === 20 && trophyListHTML(t0).includes('0 / 50') && trophyListHTML(t0).includes('0 / 10') && allHTML.includes('A rare or better gun in all four slots.'), allHTML.length + ' chars');
+check('the trophy screen shows every trophy, its state and escaped text', allHTML.includes('First Blood') && allHTML.includes('Back Again') && (allHTML.match(/class="codex-page trophy-card unlocked"/g) || []).length === 21 && trophyListHTML(null).includes('Locked') === false && (trophyListHTML(null).match(/trophy-card locked/g) || []).length === 21 && trophyListHTML(t0).includes('0 / 50') && trophyListHTML(t0).includes('0 / 10') && allHTML.includes('A rare or better gun in all four slots.'), allHTML.length + ' chars');
 // Exit line: once a floor is clear, the line runs from the player to the gate on the floor.
 let exitLineLayouts = 0;
 for (let depth = 1; depth <= 12; depth++) {

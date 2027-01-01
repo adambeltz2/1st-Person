@@ -112,7 +112,7 @@ const els = {
   padbindGrid: $('padbind-grid'), btnPadReset: $('btn-pad-reset'), padbindNote: $('padbind-note'),
   inventory: $('inventory'), invKicker: $('inv-kicker'), invTitle: $('inv-title'), invSub: $('inv-sub'),
   invStats: $('inv-stats'), invGear: $('inv-gear'), invGrid: $('inv-grid'), invCage: $('inv-cage'), invCageBlock: $('inv-cage-block'), invCageHint: $('inv-cage-hint'), invKey: $('inv-key'), lookClick: $('look-click'), lookBlocked: $('look-blocked'), invActions: $('inv-actions'),
-  echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
+  pauseEcho: $('pause-echo'), echoNote: $('echo-note'), championNote: $('champion-note'), waveChip: $('wave-chip'), btnCamp: $('btn-camp'), btnVictoryCamp: $('btn-victory-camp'),
   btnPractice: $('btn-practice'), practicePanel: $('practice-panel'), practiceResult: $('practice-result'), practiceTimer: $('practice-timer'),
   warmap: $('warmap'), warmapLine: $('warmap-line'), warmapCanvas: $('warmap-canvas'), warmapMissions: $('warmap-missions'), btnWarmapClose: $('btn-warmap-close'), story: $('story'), storyKicker: $('story-kicker'), storyTitle: $('story-title'),
   storyText: $('story-text'), storyDots: $('story-dots'), storyNext: $('btn-story-next'), storySkip: $('btn-story-skip'), death: $('death'), deathLine: $('death-line'), deathStats: $('death-stats'), btnRetry: $('btn-retry'), btnDeathMenu: $('btn-death-menu'),
@@ -1601,6 +1601,8 @@ function openPause() {
   els.btnPauseQuit.textContent = state.war || state.practice ? 'RETURN TO TITLE' : 'ABANDON RUN';
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
+  els.pauseEcho.textContent = state.echoBank > 0 ? `ECHO TIME ${formatDuration(state.echoBank)} banked: spare seconds to rise again. Not your echo, which holds your gun.` : '';
+  els.pauseEcho.classList.toggle('hidden', !(state.echoBank > 0));
   input.fireHeld = false;
   input.mouseFireHeld = false;
   input.fireJustPressed = false;
@@ -2694,7 +2696,7 @@ const {
 
 const echoTime = createEchoTime({
   state, player, els, input, audio, resume, updateClockHud, updateVitalsHud, showToast, clearKeys: (...args) => clearKeys(...args),
-  requestLock: (...args) => requestLock(...args), ensurePadFocus: (...args) => ensurePadFocus(...args), formatDuration, die: () => die(), sealFloor: () => sealFloor(),
+  requestLock: (...args) => requestLock(...args), ensurePadFocus: (...args) => ensurePadFocus(...args), formatDuration, die: () => die(), sealFloor: () => sealFloor(), onRise: () => trophies.event({ type: 'rise' }),
 });
 els.btnEchoRise.addEventListener('click', echoTime.rise);
 els.btnEchoEnd.addEventListener('click', echoTime.decline);
