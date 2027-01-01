@@ -6,6 +6,12 @@ export const production = true;
 
 export const skip = () => (existsSync(new URL('../../dist/index.html', import.meta.url)) ? '' : 'no dist folder, run `npm run build` first');
 
+// The title screen is ready only after the game script has booted. Waiting for #btn-start
+// alone can pass while the page is still loading, before Start does anything.
+const titleReady = () => !!document.querySelector('#btn-start')
+  && !!document.querySelector('#loading.hidden')
+  && document.querySelector('#menu-version')?.textContent.trim() !== '—';
+
 // Count the colours in the 3D view, read just after the game has drawn a frame.
 const colours = () => new Promise((done) => requestAnimationFrame(() => {
   const copy = document.createElement('canvas');
@@ -19,7 +25,7 @@ const colours = () => new Promise((done) => requestAnimationFrame(() => {
 }));
 
 export default async function build({ page, send, sessionId, until, sleep, key, check, errors }) {
-  await until(() => !!document.querySelector('#btn-start') && document.querySelector('#loading')?.classList.contains('hidden') !== false, 'the built game to load');
+  await until(titleReady, 'the built game to load');
   check('the built game has no testing hooks', await page(() => !window.__game));
   await page(() => document.querySelector('#btn-start').click());
   await until(() => document.querySelector('#menu').classList.contains('hidden'), 'a run to start in the built game');
@@ -59,7 +65,7 @@ export default async function build({ page, send, sessionId, until, sleep, key, 
   await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }, sessionId);
   await send('Page.reload', {}, sessionId);
   await sleep(500);
-  await until(() => !!document.querySelector('#btn-start') && document.querySelector('#loading')?.classList.contains('hidden') !== false, 'the offline title screen', 30);
+  await until(titleReady, 'the offline title screen', 30);
   await page(() => document.querySelector('#btn-start').click());
   await until(() => document.querySelector('#menu').classList.contains('hidden'), 'a run to start offline', 20);
   check('the cached game loads offline and starts a run', await page(() => !document.querySelector('#crash:not(.hidden)')));
@@ -70,6 +76,6 @@ export default async function build({ page, send, sessionId, until, sleep, key, 
   await until(() => !!document.querySelector('#fps') && !document.querySelector('#loading'), 'the graphics test room', 90);
   check('the graphics test room opens from the title screen', errors.length === 0, errors[0]);
   await page(() => { location.href = './'; });
-  await until(() => !!document.querySelector('#btn-start'), 'the game again after the test room', 30);
+  await until(titleReady, 'the game again after the test room', 30);
   check('the game page still loads after the test room', await page(() => !document.querySelector('#fps')));
 }
