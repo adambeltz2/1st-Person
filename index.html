@@ -193,6 +193,7 @@
           <h1 class="logo" aria-label="Dust and Bone">
             <span class="logo-dust">DUST</span><span class="logo-amp">&amp;</span><span class="logo-bone">BONE</span>
           </h1>
+          <button type="button" class="turn-button turn-title">⟳ PLAY SIDEWAYS</button>
           <div id="touch-note" class="touch-note hidden" role="note">Touch controls are new: move with your left thumb, drag on the right to aim. Your gun fires by itself when the crosshair is on an enemy. Turn your phone sideways. A keyboard or gamepad still plays best.</div>
           <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. You are only human: gear is your power. Beat the Ash Clock. Break the Ashen Choir. Steal their guns.</p>
           <div class="menu-actions">
@@ -207,6 +208,7 @@
             <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
             <button id="btn-codex" class="btn btn-ghost" type="button">FIELD CODEX</button>
             <button id="btn-trophies" class="btn btn-ghost" type="button">TROPHIES</button>
+            <button id="btn-board" class="btn btn-ghost hidden" type="button">SCOREBOARD</button>
           </div>
           <div id="practice-panel" class="practice-panel hidden">
             <p id="practice-result" class="practice-result" role="status"></p>
@@ -338,6 +340,9 @@
               <label for="set-fov">VIEW WIDTH</label>
               <input id="set-fov" type="range" min="65" max="100" />
               <output></output>
+              <label for="set-brightness">BRIGHTNESS</label>
+              <input id="set-brightness" type="range" min="80" max="200" step="5" />
+              <output></output>
               <span>INVERT Y</span>
               <button id="set-invert" class="chip-btn" type="button">OFF</button>
               <output></output>
@@ -353,6 +358,9 @@
               <span>QUALITY</span>
               <button id="set-quality" class="chip-btn" type="button">HIGH</button>
               <output></output>
+              <span>BEST FOR THIS COMPUTER</span>
+              <button id="btn-optimize" class="chip-btn" type="button">OPTIMIZE</button>
+              <output id="optimize-result" aria-live="polite"></output>
               <span>COLORBLIND COLORS</span>
               <button id="set-colorblind" class="chip-btn" type="button">OFF</button>
               <output></output>
@@ -441,7 +449,7 @@
         <button type="button" class="touch-btn tb-dash" data-touch="dash" data-when="dash">DASH</button>
         <button type="button" class="touch-btn tb-power" data-touch="power" data-when="power">POWER</button>
         <button type="button" class="touch-btn tb-fire" data-touch="fire">FIRE<small id="touch-ammo"></small></button>
-        <div class="touch-turn">Turn your phone sideways</div>
+        <div class="touch-turn">Turn your phone sideways<button type="button" class="turn-button">⟳ TURN SIDEWAYS</button></div>
       </div>
 
       <!-- Field arsenal -->
@@ -635,6 +643,26 @@
         </div>
       </section>
 
+      <!-- Scoreboard -->
+      <section id="board" class="screen overlay hidden">
+        <div class="codex-wrap">
+          <header class="codex-head">
+            <div>
+              <div class="overlay-kicker">WHO WENT DEEPEST</div>
+              <h2 class="overlay-title">SCOREBOARD</h2>
+            </div>
+            <button id="btn-board-close" class="btn btn-ghost" type="button">CLOSE [ESC]</button>
+          </header>
+          <div class="board-tabs">
+            <button id="btn-board-daily" class="chip-btn" type="button">TODAY'S DAILY PIT</button>
+            <button id="btn-board-deep" class="chip-btn" type="button">DEEPEST EVER</button>
+          </div>
+          <p id="board-note" class="codex-sub" aria-live="polite"></p>
+          <button id="btn-board-join" class="btn btn-primary hidden" type="button">JOIN THE SCOREBOARD</button>
+          <ol id="board-list" class="board-list"></ol>
+        </div>
+      </section>
+
       <!-- Field codex -->
       <section id="history" class="screen overlay hidden">
         <div class="codex-wrap">
@@ -728,6 +756,8 @@
               <p>Press <kbd data-key="bomb">G</kbd> or the right bumper to throw a bomb. It blows up when it hits an enemy, or a moment after it lands. The blast hurts you too, and sets off red barrels. Pillars and walls stop the bomb and its blast. You cannot throw one in the prep room. A new one is ready after 9 seconds. Gear does not change it.</p>
               <h3>MELEE</h3>
               <p>Press <kbd data-key="melee">V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
+              <h3>SCOREBOARD</h3>
+              <p><b>Scoreboard</b> on the title screen shows today's Daily Pit and the deepest floor ever. Sign in and press <b>Join</b> to post under a random name, such as <i>Rusty Vulture 482</i>. Your Google name and email are never shown. Press <b>Leave</b> to remove yourself.</p>
               <h3>TRAINING</h3>
               <p><b>Level 0 · Training</b> on the title screen teaches every move one at a time: look, move, jump, sprint, shoot, aim, reload, bombs, the boot dash and sigil powers. Walk into its gold gate to start a run, at any point. The safe room and the war camp have a <b>Training Post</b> that runs the same lesson. The pause screen also has a <b>TRAINING</b> button: in a safe room it starts the lesson where you stand, and on a floor it saves your run first so you can continue it from the title screen. All of it is optional. In a safe room bombs cannot hurt you, and you can dash and try a power with no gear.</p>
               <h3>CURSED CHEST</h3>

@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- A Scoreboard on the title screen: today's Daily Pit and the deepest floor ever. Joining is your choice and needs sign-in; you appear under a random name, never your Google name or email. Needs the new database rules published (#402).
+- A Brightness slider on the pause screen opens up dark rooms. It is saved on each device, not synced, because every screen is different.
+- On a phone held upright, a big Turn Sideways button on the title screen and in play rotates the game, even with auto-rotate off (where the browser allows it).
+- An Optimize button on the pause screen tests your computer for a couple of seconds and sets Low, High or Max. On a first visit the game also picks Low for a slow computer. It never replaces your own choice, and nothing is sent anywhere (#298).
 - On a phone or tablet the screen stays on while you play. It lets go on pause, on the title screen, on the end screens and when you switch tabs.
 - On a phone, a short buzz tells you when you are hurt and when you kill an enemy. The VIBRATION button on the pause screen turns it on; the gamepad uses the same switch.
 - Installed and offline players see a short NEW VERSION IS READY notice on the title screen and the pause screen when an update is waiting. RELOAD loads it. The game never reloads by itself and never interrupts a run.

@@ -129,6 +129,10 @@ Each has its own document, so rules that are out of date never block the main sa
 
 A run or war party from another device is only put in place while the title screen is up. A browser that changes account takes the new account's copies and passes nothing on.
 
+## Scoreboard
+
+Public to read, opt-in to post (`src/board.js`). `scores/{uid}` holds `name`, `depth`, `kills` (lifetime) and `days/{date}/scores/{uid}` holds the same for that day's Daily Pit. The name is made from the account id, and the rules accept only that shape, so no free text, Google name or email can appear. The id itself is visible to someone reading the database; it says nothing about the person. Scores come from the player's browser, so a determined cheater can post a false one: delete it in the Firebase console.
+
 ## Local emulators (dev server only)
 
 Set `VITE_FIREBASE_EMULATOR=1` to point the dev server at the Firebase emulators (Auth on 9099, Firestore on 8080) instead of a real project. The four `VITE_FIREBASE_*` values must still be set; any placeholder works with a `demo-` project id. The built game ignores this switch.

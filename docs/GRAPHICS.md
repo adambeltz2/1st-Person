@@ -71,7 +71,7 @@ Not all art is replaced. Floors are built by code, so new materials and lighting
 | Step | What changes | New art needed |
 |---|---|---|
 | 0 | Judge the test room | None |
-| 1 | Low / High / Max setting (done) and Optimize | None |
+| 1 | Low / High / Max setting and Optimize (done, `src/autoquality.js`) | None |
 | 2 | Floor and wall materials, firelight, shadows, fog, on every floor | None, textures made in code (bought or CC0 textures would add more) |
 | 3 | Props: columns, arches, braziers, rubble, chests, gates | A little |
 | 4 | Guns and hands, which are always on screen | New models |

@@ -22,6 +22,8 @@ import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
 import { createTrophies, TROPHY_KEY } from './trophies.js';
 import { trophyDoc, trophiesFromDoc } from './cloudextras.js';
 import { createDamage } from './damage.js';
+import { createAutoQuality } from './autoquality.js';
+import { createBrightnessPass } from './brightness.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
@@ -49,7 +51,8 @@ import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly
 import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
-import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount, recordIsForeign } from './cloud.js';
+import { cloudReady, onCloudChange, getCloudStatus, initCloud, signInWithGoogle, signOutCloud, pushCloudSave, mergeSave, localRecordForAccount, recordIsForeign, fetchBoard, joinBoard, leaveBoard } from './cloud.js';
+import { createBoard } from './board.js';
 import { CAREER_KEY, addToCareer, mergeCareer, careerLine } from './career.js';
 import { createMarks } from './impacts.js';
 import { createEffects } from './effects.js';
@@ -214,6 +217,8 @@ composer.addPass(inkPass);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+const brightnessPass = createBrightnessPass();
+composer.addPass(brightnessPass);
 composer.setPixelRatio(pixelRatio);
 composer.setSize(window.innerWidth, window.innerHeight);
 const glowTex = world.glowTex;
@@ -328,6 +333,7 @@ const state = {
   transferOpen: false,
   whatsNewOpen: false,
   trophiesOpen: false,
+  boardOpen: false,
 };
 
 const trophies = createTrophies({
@@ -1786,7 +1792,7 @@ function resumeGame() {
 // Field manual
 // ---------------------------------------------------------------------------
 function openManual() {
-  if (state.mode !== 'menu' || state.manualOpen || state.trophiesOpen) return;
+  if (state.mode !== 'menu' || state.manualOpen || state.trophiesOpen || state.boardOpen) return;
   state.manualOpen = true;
   els.menu.classList.add('hidden');
   els.manual.classList.remove('hidden');
@@ -2058,6 +2064,7 @@ function startGame(opts = {}) {
   history.reset();
   whatsNew.reset();
   trophies.reset();
+  board.reset();
   resetTransfer();
   els.pause.classList.add('hidden');
   els.inventory.classList.add('hidden');
@@ -2146,6 +2153,7 @@ function quitToTitle() {
   history.reset();
   whatsNew.reset();
   trophies.reset();
+  board.reset();
   resetTransfer();
   resetClock();
   if (document.pointerLockElement === els.canvas) {
@@ -2638,11 +2646,26 @@ const {
 });
 
 const {
+  preview, suggestQuality, needsQuietCheck,
   registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality,
 } = createOptions({
-  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings,
+  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings, setBrightness: (value) => brightnessPass.set(value),
   updateHudWeapons: (...args) => updateHudWeapons(...args),
 });
+
+const autoQuality = createAutoQuality({
+  button: document.querySelector('#btn-optimize'), output: document.querySelector('#optimize-result'), state, renderer,
+  draw: () => composer.render(), preview: (level) => preview(level), suggest: (level) => { suggestQuality(level); applyGraphicsSettings(); syncSettingsUI(false); },
+  choose: (level) => { setQuality(level); saveSettings(); applyGraphicsSettings(); syncSettingsUI(false); },
+  needsQuietCheck: () => needsQuietCheck(),
+});
+
+const board = createBoard({
+  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date,
+  fetchBoard, joinBoard, leaveBoard, signIn: () => signInWithGoogle(),
+});
+// No database in this build means no scoreboard.
+document.querySelector('#btn-board').classList.toggle('hidden', !cloudReady);
 
 const {
   sparks, dust, spawnTracer, clearTracers, updateTracers,
@@ -2708,11 +2731,11 @@ const resume = createResume({
 // screen and hold it sideways; where the browser says no, the game carries on as it is.
 function fillPhoneScreen() {
   if (!window.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches) return;
-  if (document.fullscreenElement) return;
-  document.documentElement.requestFullscreen?.()
-    .then(() => screen.orientation?.lock?.('landscape'))
-    .catch(() => {});
+  const full = document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen?.();
+  full?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
+// The big button shown while the phone is upright. It works with auto-rotate off too.
+for (const button of document.querySelectorAll('.turn-button')) button.addEventListener('click', fillPhoneScreen);
 
 function enterFromTitle() {
   fillPhoneScreen();
@@ -2797,7 +2820,7 @@ const bossMoves = createBossMoves({
 const {
   ensurePadFocus, clearKeys, requestLock, pollGamepad, onKeyDown, onKeyUp, onMouseUp, showPadIndicator, handlePointerLockChange, lockUnavailable, onMouseMove, onMouseDown, onWheel, edgeTurn, forgetCursor,
 } = createInput({
-  els, state, input, settings, lookScale, player, meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
+  els, state, input, settings, lookScale, player, closeBoard: () => board.close(), meleeStrike, throwBomb, useRelic, useBootDash, cycleWeapon: (...args) => cycleWeapon(...args), tryInteract, startReload: (...args) => startReload(...args), tryJump: (...args) => tryJump(...args), openPause, openInventory: (...args) => openInventory(...args), closeManual, closeCodex, closeHistory: () => history.close(), closeTransfer, closeWhatsNew: () => whatsNew.close(), closeTrophies: () => trophies.close(), resumeGame, closeMarket, closeBench: (...args) => closeBench(...args), closeInventory: (...args) => closeInventory(...args), closeWarMap: () => war.closeMap(), endScreenReady, quitToTitle, cancelPauseConfirm, showToast, toggleMute, switchWeapon: (...args) => switchWeapon(...args), dropHeld: (...args) => dropHeld(...args), renderInventory: (...args) => renderInventory(...args), audio, restartRun, continueEndless, startGame: enterFromTitle, onPadCapturePress,
 });
 
 // The screen stays on while you play; it lets go on pause, the title, the end screens
@@ -3015,6 +3038,8 @@ function showTouchNote() {
 function afterTitle() {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 120));
   idle(() => initAccount(), { timeout: 400 });
+  // Automated browsers draw in software and would always be marked slow.
+  if (!navigator.webdriver && !/HeadlessChrome/.test(navigator.userAgent)) autoQuality.quietCheck();
 }
 
 // ---------------------------------------------------------------------------

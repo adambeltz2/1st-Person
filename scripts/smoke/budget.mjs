@@ -9,7 +9,7 @@ const FLOORS = [
   { name: 'depth 10 champion', depth: 10, kind: 'boss', foes: ['pulpit', 'choirman', 'choirman'], calls: 1300, triangles: 2750000 },
 ];
 
-export default async function budget({ page, sleep, check, startRun }) {
+export default async function budget({ page, sleep, until, check, startRun }) {
   await startRun();
   for (const floor of FLOORS) {
     const drawn = await page(async ({ depth, kind, foes }) => {
@@ -35,6 +35,13 @@ export default async function budget({ page, sleep, check, startRun }) {
     console.log(`     ${floor.name}: ${drawn.calls} draw calls, ${drawn.triangles} triangles (limits ${floor.calls}, ${floor.triangles})`);
     await sleep(100);
   }
+
+  // Optimize times this computer and saves the answer as the player's choice.
+  await page(() => document.querySelector('#btn-optimize').click());
+  await until(() => !document.querySelector('#btn-optimize').disabled && document.querySelector('#optimize-result').textContent, 'the Optimize test');
+  const tuned = await page(() => ({ result: document.querySelector('#optimize-result').textContent, label: document.querySelector('#set-quality').textContent, saved: JSON.parse(localStorage.getItem('dust-and-bone-access-v1')).quality }));
+  check('Optimize sets the quality it reports', tuned.result === `SET TO ${tuned.label}` && tuned.saved === tuned.label.toLowerCase(), JSON.stringify(tuned));
+  await page(() => { for (let i = 0; i < 3 && document.querySelector('#set-quality').textContent !== 'HIGH'; i++) document.querySelector('#set-quality').click(); });
 
   // The quality button: Low drops shadows, Max draws finer ones, and High comes back.
   const levels = await page(() => {
