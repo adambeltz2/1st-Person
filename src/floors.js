@@ -13,7 +13,7 @@ import { toonMaterial, boxMesh, cylMesh } from './render.js';
 export function createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
-  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage,
+  clearTracers, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage, sortGear,
   championName, startRun, echoTime, startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,
@@ -264,7 +264,11 @@ export function createFloors({
     // Guns go into the cage. Gear is laid out in rows on the left; with more than six
     // rows, the rows squeeze together instead of putting two items on one spot.
     spawnCage(room.cx - 4, room.cz + 1);
-    const gear = loot.filter((item) => item.gear);
+    // The best pieces go on and the spares hang in the Gear Cage; any overflow is laid out.
+    const found = loot.filter((item) => item.gear);
+    const sorted = state.practice ? { rest: found, on: [] } : sortGear(found);
+    const gear = sorted.rest;
+    if (!state.practice) spawnCage(room.cx - 4, room.cz - 4, 'gearcage');
     const cols = 3;
     const rows = Math.max(1, Math.ceil(gear.length / cols));
     const stepZ = Math.min(2.4, 11.5 / Math.max(1, rows - 1));
@@ -292,7 +296,8 @@ export function createFloors({
     els.waveChip.classList.toggle('hidden', !!state.war);
     if (state.war) {
       showBanner('THE WAR CAMP', 'MARSHAL VEY IS WAITING', 'Try your guns, then take a mission from the war table.', 3000, false);
-    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Gun Cage, Training Post, then the gate down.', 3000, false);
+    } else showBanner(`DEPTH ${state.wave} CLEARED`, 'PREP ROOM', 'No clock. Gun Cage, Gear Cage, Training Post, then the gate down.', 3000, false);
+    if (sorted.on.length) showToast(`BEST GEAR ON · ${sorted.on.join(' · ')}`, 3600);
   }
 
   // A practice target: takes hits and shows damage, never fights back or dies.

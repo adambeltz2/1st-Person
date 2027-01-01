@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { isBetterGear } from '../src/loot.js';
 import { demoClock } from '../src/powerdemo.js';
 import { boardName, rankRows, rowsHTML, scoreEntry, SHOWN } from '../src/board.js';
 import { cleanBrightness } from '../src/brightness.js';
@@ -334,6 +335,10 @@ check('a scoreboard name is random words and numbers, fixed for each account', b
 const many = Array.from({ length: 30 }, (_, i) => scoreEntry(`A ${i}`, i % 10, i));
 check('the scoreboard ranks by depth then kills, shows the top rows and escapes text', rankRows(many).length === SHOWN && rankRows(many)[0].depth === 9 && rankRows(many)[0].kills === 29 && !rowsHTML([scoreEntry('<img>', 1, 1)], '').includes('<img>') && scoreEntry('x', -4, 'junk').depth === 0);
 check('the practice clock adds time for Hare\'s Leap and stops for Hold the Bell', demoClock('hare', 2) === 22 && demoClock('hare', 0.5) === 19.5 && demoClock('bell', 2) === 19 && demoClock('bell', 3.5) === 19 && demoClock('bell', 5) === 18);
+const gp = (rarity, level, extra = {}) => ({ kind: 'gear', slot: 'plating', rarity, level, stats: {}, ...extra });
+check('better gear goes on by rarity and level, never over a lock or a legendary', isBetterGear(gp('common', 1), null) && isBetterGear(gp('rare', 3), gp('common', 3)) && isBetterGear(gp('common', 9), gp('common', 2)) && !isBetterGear(gp('common', 3), gp('common', 3)) && !isBetterGear(gp('epic', 9), gp('common', 1, { locked: true })) && !isBetterGear(gp('epic', 20), gp('legendary', 1)));
+const setWorn = { plating: gp('common', 1, { set: 'bone' }), boots: gp('common', 1, { set: 'bone', slot: 'boots' }) };
+check('better gear never breaks an active set bonus by itself', !isBetterGear(gp('rare', 5), setWorn.plating, setWorn) && isBetterGear(gp('rare', 5, { set: 'bone' }), setWorn.plating, setWorn));
 check('depth 1 has no chest', Array.from({ length: 40 }, (_, i) => generateLayout({ depth: 1, seed: i + 1 })).every((l) => !l.chest));
 const summary = runSummary({ outcome: 'Fell', depth: 7, kills: 41, seed: 'ASH', dailyDate: '2026-01-02', gun: 'Test Gun', seconds: 605.9, grades: { swift: 2 } });
 check('run summary lists the run', ['Daily Pit 2026-01-02', 'Fell at depth 7', '10:05', 'Swift 2 / Steady 0 / Scraped 0', 'Test Gun', 'Seed: ASH'].every((t) => summary.includes(t)), summary);

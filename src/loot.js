@@ -698,6 +698,19 @@ export function setText(key) {
   return `${set.name} set (${setPiecesNeeded(key)}): ${Object.entries(set.stats).map(([k, v]) => gearStatText(k, v)).join(', ')}`;
 }
 
+// Whether a found piece should replace the worn one by itself. Higher rarity and level win;
+// a locked piece, a legendary against anything lesser, and an active set bonus all stay.
+const gearScore = (g) => (RARITIES[g.rarity]?.mult || 1) * (10 + (g.level || 1));
+export function isBetterGear(found, worn, all = {}) {
+  if (!found || found.kind !== 'gear') return false;
+  if (!worn) return true;
+  if (worn.locked) return false;
+  if (worn.rarity === 'legendary' && found.rarity !== 'legendary') return false;
+  const change = setChange(all, found);
+  if (change.breaks.length && !change.starts.length) return false;
+  return gearScore(found) > gearScore(worn) * 1.02;
+}
+
 // Sets that wearing `item` would start or break, compared with what is worn now.
 export function setChange(worn, item) {
   if (!item || item.kind !== 'gear' || !item.slot) return { starts: [], breaks: [] };
