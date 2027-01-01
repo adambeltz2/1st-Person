@@ -34,7 +34,7 @@ import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createWakeLock } from './wakelock.js';
 import { createUpdateNotice, watchForUpdate } from './update.js';
 import { createRange } from './range.js';
-import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, setGearArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
+import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, setGearArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets, isBetterGear } from './loot.js';
 import { createGunArt } from './gunart.js';
 import { createEnemyArt } from './enemyart.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, createRelicState, powerForSigil, tickRelicCooldown } from './relic.js';
@@ -952,7 +952,38 @@ function ownedCount() {
 // player put down themselves stays put until they press E.
 function canAutoTake(p) {
   if (p.manual || !p.settled || p.age < 0.5) return false;
-  return p.kind === 'weapon' || !player.gear[p.gear.slot];
+  if (p.kind === 'weapon') return true;
+  const worn = player.gear[p.gear.slot];
+  // A better piece goes on by itself, as long as the old one has room in the bag.
+  return !worn || (player.bag.length < GEAR_BAG_SIZE && isBetterGear(p.gear, worn, player.gear));
+}
+
+// In the safe room: wear the best of the bag and the floor loot, and hang the spares in
+// the Gear Cage. Returns the pieces that did not fit, and the names of what went on.
+function sortGear(found) {
+  const on = [], rest = [];
+  const tryWear = (g) => {
+    const old = player.gear[g.slot];
+    if (!isBetterGear(g, old, player.gear)) return null;
+    equipGear(g.slot, g);
+    codex.find(g);
+    on.push(g.name);
+    return { old };
+  };
+  for (let i = 0; i < player.bag.length; i++) {
+    const worn = tryWear(player.bag[i]);
+    if (!worn) continue;
+    if (worn.old) player.bag[i] = worn.old; else player.bag.splice(i--, 1);
+  }
+  for (const item of found) {
+    // A piece the player dropped on purpose stays on the floor.
+    const worn = !item.manual && player.bag.length < GEAR_BAG_SIZE ? tryWear(item.gear) : null;
+    const spare = worn ? worn.old : item.gear;
+    if (!spare) continue;
+    if (!item.manual && player.bag.length < GEAR_BAG_SIZE) player.bag.push(spare);
+    else rest.push({ gear: spare, manual: item.manual });
+  }
+  return { rest, on };
 }
 
 // Re-add all worn gear into player.gearMods and resize health and shield.
@@ -2869,7 +2900,7 @@ const {
 } = createFloors({
   els, state, war, practice, input, clearKeys, updateClockHud, echoes, commitRunRecord, pickRandom,
   renderEndStats, ensurePadFocus, audio, enemies, scene, disposeTree, pickups, removePickupAt, bolts, clearBombs,
-  clearTracers: () => { clearTracers(); marks.clear(); }, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, spawnCage: (...args) => spawnCage(...args),
+  clearTracers: () => { clearTracers(); marks.clear(); }, sparks, dust, world, refreshWorldHitMeshes, rebuildRayTargets, player, cancelReload, showBanner, sortGear, spawnCage: (...args) => spawnCage(...args),
   championName, echoTime: () => echoTime, startRun: () => startGame(), startFloorClock, spawnGearPickup, showToast, updateVitalsHud, updateHudDynamic, resume,
   spawnWeaponPickup, spawnMarketStall, updateHudWeapons, spawnEnemy, newPickupId, lootLevel, wallBetween,
   addShake, settleClockOnClear, GRADE_CREDIT_MULT, addCredits, addXp, spawnTimeCache, GRADE_LABEL,

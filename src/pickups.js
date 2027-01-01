@@ -280,7 +280,8 @@ export function createPickups({
   }
 
   // An iron cage with a lit back wall, where the spare guns hang.
-  function spawnCage(x, z) {
+  // The Gun Cage holds spare guns; the Gear Cage (`gearcage`) holds the spare gear in your bag.
+  function spawnCage(x, z, kind = 'cage') {
     const group = new THREE.Group();
     const iron = toonMaterial(0x4b454e), wood = toonMaterial(0x6b422c), gold = toonMaterial(0xd9a43c);
     const board = new THREE.MeshBasicMaterial({ color: 0x5c4432 });
@@ -290,7 +291,7 @@ export function createPickups({
     for (const dx of [-1.1, 0, 1.1]) group.add(boxMesh(0.04, 2.3, 0.04, iron, { pos: [dx, 1.3, -0.23], ink: 1.2 }));
     group.add(boxMesh(3.3, 0.14, 0.75, wood, { pos: [0, 0.22, -0.05], ink: 1.04 }));
     for (const side of [-1.65, 1.65]) group.add(boxMesh(0.2, 0.2, 0.2, gold, { pos: [side, 2.78, 0.1], ink: 1.14 }));
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), new THREE.MeshBasicMaterial({ map: cageSign(), fog: false }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.48), new THREE.MeshBasicMaterial({ map: cageSign(kind === 'cage' ? 'GUN CAGE' : 'GEAR CAGE'), fog: false }));
     sign.position.set(0, 2.88, 0.12);
     group.add(sign);
     const rack = new THREE.Group();
@@ -298,7 +299,26 @@ export function createPickups({
     group.position.set(x, 0, z);
     group.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
     scene.add(group);
-    pickups.push({ id: newPickupId(), kind: 'cage', group, rack, stock: '', x, z, y: 0, settled: true, age: 0 });
+    pickups.push({ id: newPickupId(), kind, group, rack, stock: '', x, z, y: 0, settled: true, age: 0 });
+  }
+
+  // Spare gear hangs two to a row, each on a glowing ring in its rarity colour.
+  function stockGearCage(cage) {
+    const stock = player.bag.map((g) => g.id).join();
+    if (stock === cage.stock) return;
+    cage.stock = stock;
+    for (const old of [...cage.rack.children]) { cage.rack.remove(old); disposeTree(old); }
+    player.bag.slice(0, 8).forEach((g, i) => {
+      const hang = new THREE.Group();
+      hang.position.set(i % 2 ? 0.8 : -0.8, 1.75 - Math.floor(i / 2) * 0.85, 0);
+      const model = buildGearModel(g);
+      model.scale.multiplyScalar(0.62);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color: rarityOf(g).color, fog: false }));
+      ring.position.z = -0.12;
+      hang.add(ring, model);
+      hang.userData.spin = model;
+      cage.rack.add(hang);
+    });
   }
 
   // Hang the guns that are stored right now, two to a row.
@@ -472,6 +492,12 @@ export function createPickups({
       els.interactPrompt.classList.remove('hidden');
       return;
     }
+    if (nearest.kind === 'gearcage') {
+      els.interactPrompt.style.setProperty('--rc', '#ffc24a');
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${player.bag.length} SPARE PIECE${player.bag.length === 1 ? '' : 'S'} · BEST IS ALREADY ON</span></div><div class="ip-name">Gear Cage</div></div><span class="ip-hint">OPEN</span>`;
+      els.interactPrompt.classList.remove('hidden');
+      return;
+    }
     if (nearest.kind === 'cage') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
       els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${cagedGuns().length} SPARE GUN${cagedGuns().length === 1 ? '' : 'S'} · KEPT BETWEEN LEVELS</span></div><div class="ip-name">Gun Cage</div></div><span class="ip-hint">OPEN</span>`;
@@ -529,6 +555,13 @@ export function createPickups({
       const p = pickups[i];
       p.age += dt;
       if (p.caged) continue;
+      if (p.kind === 'gearcage') {
+        stockGearCage(p);
+        for (const hang of p.rack.children) hang.userData.spin.rotation.y += dt * 1.4;
+        const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+        if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
+        continue;
+      }
       if (p.kind === 'cage') {
         stockCage(p);
         const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
@@ -623,7 +656,7 @@ export function createPickups({
     else if (p.kind === 'market') openMarket(p);
     else if (p.kind === 'bench') openBench();
     else if (p.kind === 'training') useTraining();
-    else if (p.kind === 'cage') openCage();
+    else if (p.kind === 'cage' || p.kind === 'gearcage') openCage();
     else if (p.kind === 'wartable') openWarMap();
     else if (p.kind === 'chest') openChest(p);
     else if (p.kind === 'echo') wakeEcho(p);

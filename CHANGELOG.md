@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A Gear Cage in the safe room, beside the Gun Cage, with your spare gear turning in its rarity colours.
+- Better gear now goes on by itself: when you walk over it, and again when you reach the safe room. A locked piece, a legendary and an active set bonus are left alone.
+
 ### Changed
 
 - Every new floor starts with full magazines.
