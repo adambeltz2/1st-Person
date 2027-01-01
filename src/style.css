@@ -4029,8 +4029,10 @@ textarea:focus-visible,
 .tb-bag { right: calc(27% + 48px); top: 8px; width: 40px; height: 40px; }
 .touch-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255, 226, 184, 0.45); background: rgba(11, 8, 13, 0.3); pointer-events: none; }
 .touch-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 226, 184, 0.6); }
-.touch-turn { display: none; position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 10px 16px; background: rgba(11, 8, 13, 0.9); color: #ffe9c6; font-weight: 700; white-space: nowrap; pointer-events: none; }
-@media (orientation: portrait) { .touch-turn { display: block; } }
+.touch-turn { display: none; position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 10px 16px; background: rgba(11, 8, 13, 0.9); color: #ffe9c6; font-weight: 700; white-space: nowrap; text-align: center; pointer-events: auto; z-index: 5; }
+@media (orientation: portrait) { .touch-turn { display: block; } .touch-only .turn-title { display: block; } }
+.turn-button { display: block; margin: 12px auto 0; min-width: 240px; min-height: 64px; padding: 0 22px; font-family: var(--font-display); font-size: 24px; letter-spacing: 0.06em; color: #1a1014; background: #ffc24a; border: 3px solid #ffe9c6; cursor: pointer; }
+.turn-title { display: none; margin: 0 0 12px; }
 /* Keyboard reminders mean nothing on a phone, and the fire button needs the corner. */
 .touch .hud-bottom-left, .touch .tutorial-card { display: none; }
 .touch .hud-bottom-right { right: auto; left: 50%; bottom: 4px; transform: translateX(-70%) scale(0.55); transform-origin: bottom center; }

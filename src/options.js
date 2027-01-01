@@ -3,6 +3,7 @@
 import { createCaptions } from './captions.js';
 import { applyPalette } from './palette.js';
 import { QUALITY, levelFor, nextLevel } from './quality.js';
+import { cleanBrightness } from './brightness.js';
 import { BINDABLE_ACTIONS, bindingHint, isBindableCode, keyLabel, normalizeBindings, setBinding } from './keys.js';
 import { PAD_ACTIONS, PAD_CANCEL_BUTTON, normalizePadBindings, padButtonLabel, setPadBinding } from './gamepad.js';
 
@@ -10,7 +11,7 @@ export const KEYBIND_HELP = 'Click a key, then press the new key. ESC cancels.';
 export const PADBIND_HELP = 'Click a button, then press the new controller button. B cancels.';
 
 export function createOptions({
-  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, updateHudWeapons, applyGraphicsSettings,
+  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, updateHudWeapons, applyGraphicsSettings, setBrightness,
 }) {
   // Kept apart from the synced settings: these are about this player on this screen.
   const ACCESS_KEY = 'dust-and-bone-access-v1';
@@ -37,6 +38,19 @@ export function createOptions({
       });
     }
     access = { captions: false, colorblind: false, ...readStorage(ACCESS_KEY, null) };
+    const slider = document.getElementById('set-brightness');
+    const showBrightness = () => {
+      const value = cleanBrightness(access.brightness);
+      slider.value = value;
+      slider.nextElementSibling.textContent = `${value}%`;
+      setBrightness(value);
+    };
+    slider.addEventListener('input', () => {
+      access.brightness = cleanBrightness(slider.value);
+      writeStorage(ACCESS_KEY, access);
+      showBrightness();
+    });
+    showBrightness();
     applyPalette(access.colorblind);
     const colorButton = document.getElementById('set-colorblind');
     const showColorSetting = () => { colorButton.textContent = access.colorblind ? 'ON' : 'OFF'; };
@@ -115,7 +129,18 @@ export function createOptions({
   }
 
   // The graphics level in use on this device.
-  const quality = () => levelFor(access.quality, settings);
+  let previewLevel = null; // the level the Optimize test is timing
+  const quality = () => previewLevel || levelFor(access.quality, settings, access.autoQuality);
+  function preview(level) {
+    previewLevel = level;
+    applyGraphicsSettings();
+  }
+  // What the quiet check found. It never counts as the player's own choice.
+  function suggestQuality(level) {
+    access.autoQuality = level;
+    writeStorage(ACCESS_KEY, access);
+  }
+  const needsQuietCheck = () => !access.quality && !access.autoQuality && !settings.lowQuality;
   function setQuality(level) {
     access.quality = level;
     settings.lowQuality = level === 'low';
@@ -327,5 +352,5 @@ export function createOptions({
     padCapture = null;
   }
 
-  return { registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality };
+  return { preview, suggestQuality, needsQuietCheck, registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality };
 }

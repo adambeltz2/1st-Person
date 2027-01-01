@@ -193,6 +193,7 @@
           <h1 class="logo" aria-label="Dust and Bone">
             <span class="logo-dust">DUST</span><span class="logo-amp">&amp;</span><span class="logo-bone">BONE</span>
           </h1>
+          <button type="button" class="turn-button turn-title">⟳ PLAY SIDEWAYS</button>
           <div id="touch-note" class="touch-note hidden" role="note">Touch controls are new: move with your left thumb, drag on the right to aim. Your gun fires by itself when the crosshair is on an enemy. Turn your phone sideways. A keyboard or gamepad still plays best.</div>
           <p class="menu-tagline">A single-player wasteland <strong>loot shooter</strong>. You are only human: gear is your power. Beat the Ash Clock. Break the Ashen Choir. Steal their guns.</p>
           <div class="menu-actions">
@@ -337,6 +338,9 @@
               <label for="set-fov">VIEW WIDTH</label>
               <input id="set-fov" type="range" min="65" max="100" />
               <output></output>
+              <label for="set-brightness">BRIGHTNESS</label>
+              <input id="set-brightness" type="range" min="80" max="200" step="5" />
+              <output></output>
               <span>INVERT Y</span>
               <button id="set-invert" class="chip-btn" type="button">OFF</button>
               <output></output>
@@ -352,6 +356,9 @@
               <span>QUALITY</span>
               <button id="set-quality" class="chip-btn" type="button">HIGH</button>
               <output></output>
+              <span>BEST FOR THIS COMPUTER</span>
+              <button id="btn-optimize" class="chip-btn" type="button">OPTIMIZE</button>
+              <output id="optimize-result" aria-live="polite"></output>
               <span>COLORBLIND COLORS</span>
               <button id="set-colorblind" class="chip-btn" type="button">OFF</button>
               <output></output>
@@ -440,7 +447,7 @@
         <button type="button" class="touch-btn tb-dash" data-touch="dash" data-when="dash">DASH</button>
         <button type="button" class="touch-btn tb-power" data-touch="power" data-when="power">POWER</button>
         <button type="button" class="touch-btn tb-fire" data-touch="fire">FIRE<small id="touch-ammo"></small></button>
-        <div class="touch-turn">Turn your phone sideways</div>
+        <div class="touch-turn">Turn your phone sideways<button type="button" class="turn-button">⟳ TURN SIDEWAYS</button></div>
       </div>
 
       <!-- Field arsenal -->

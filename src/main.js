@@ -22,6 +22,8 @@ import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
 import { createTrophies, TROPHY_KEY } from './trophies.js';
 import { trophyDoc, trophiesFromDoc } from './cloudextras.js';
 import { createDamage } from './damage.js';
+import { createAutoQuality } from './autoquality.js';
+import { createBrightnessPass } from './brightness.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
@@ -214,6 +216,8 @@ composer.addPass(inkPass);
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.42, 0.82);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+const brightnessPass = createBrightnessPass();
+composer.addPass(brightnessPass);
 composer.setPixelRatio(pixelRatio);
 composer.setSize(window.innerWidth, window.innerHeight);
 const glowTex = world.glowTex;
@@ -2618,10 +2622,18 @@ const {
 });
 
 const {
+  preview, suggestQuality, needsQuietCheck,
   registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality,
 } = createOptions({
-  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings,
+  els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings, setBrightness: (value) => brightnessPass.set(value),
   updateHudWeapons: (...args) => updateHudWeapons(...args),
+});
+
+const autoQuality = createAutoQuality({
+  button: document.querySelector('#btn-optimize'), output: document.querySelector('#optimize-result'), state, renderer,
+  draw: () => composer.render(), preview: (level) => preview(level), suggest: (level) => { suggestQuality(level); applyGraphicsSettings(); syncSettingsUI(false); },
+  choose: (level) => { setQuality(level); saveSettings(); applyGraphicsSettings(); syncSettingsUI(false); },
+  needsQuietCheck: () => needsQuietCheck(),
 });
 
 const {
@@ -2688,11 +2700,11 @@ const resume = createResume({
 // screen and hold it sideways; where the browser says no, the game carries on as it is.
 function fillPhoneScreen() {
   if (!window.matchMedia?.('(pointer: coarse) and (max-width: 1100px)').matches) return;
-  if (document.fullscreenElement) return;
-  document.documentElement.requestFullscreen?.()
-    .then(() => screen.orientation?.lock?.('landscape'))
-    .catch(() => {});
+  const full = document.fullscreenElement ? Promise.resolve() : document.documentElement.requestFullscreen?.();
+  full?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }
+// The big button shown while the phone is upright. It works with auto-rotate off too.
+for (const button of document.querySelectorAll('.turn-button')) button.addEventListener('click', fillPhoneScreen);
 
 function enterFromTitle() {
   fillPhoneScreen();
@@ -2995,6 +3007,8 @@ function showTouchNote() {
 function afterTitle() {
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 120));
   idle(() => initAccount(), { timeout: 400 });
+  // Automated browsers draw in software and would always be marked slow.
+  if (!navigator.webdriver && !/HeadlessChrome/.test(navigator.userAgent)) autoQuality.quietCheck();
 }
 
 // ---------------------------------------------------------------------------
