@@ -6,9 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.64.0] - 2027-01-01
+
 ### Added
 
-- Signed in, your trophies, unfinished run and war party now follow your Google account to other devices (#385, #163, #231). Needs the new database rules published.
+- Signed in, your trophies, unfinished run and war party now follow your Google account to other devices (#385, #163, #231). This release changes `firestore.rules`: publish it in the Firebase console.
 
 ### Changed
 
