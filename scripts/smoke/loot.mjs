@@ -421,7 +421,7 @@ export default async function loot({ page, until, key, check, startRun }) {
   });
   await until(() => window.__game.player.weapons[1].name === window.__swap.strong, 'the better gun to take its slot');
   const up = await page(() => ({ held: window.__game.player.slot, stored: window.__game.state.stash.map((w) => w.name), want: window.__swap }));
-  check('a better gun takes its own slot and the old one is stored', up.held === 0 && up.stored.join() === up.want.weak, JSON.stringify(up));
+  check('a better gun takes its own slot, comes to hand, and the old one is stored', up.held === 1 && up.stored.join() === up.want.weak, JSON.stringify(up));
   await page(() => {
     const g = window.__game;
     const poor = g.generateWeapon({ type: 'shotgun', level: 1, rarity: 'common' });

@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Running over a better gun now switches to it.
+- Dungeon floors have flagstones that catch the light on High and Max. Every brazier throws a warm pool and sparks, and the floor's lights follow you to the nearest fires.
 - The pause screen, Field Manual and echo time screen say how echo time differs from your echo.
 
 ## [1.62.0] - 2027-01-01

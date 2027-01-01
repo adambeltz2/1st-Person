@@ -4,6 +4,8 @@ import { saltTexture, crag, rockMaterials } from './saltflats.js';
 import { mergeStatic } from './merge.js';
 import { buildWalls } from './walls.js';
 import { THEMES } from './themes.js';
+import { paintJoints, stoneFloorMaterial } from './floorstone.js';
+import { createFirelight } from './firelight.js';
 
 // ---------------------------------------------------------------------------
 // Dungeon layout constants. One cell = 4.2 m. The whole floor fits a 15x15 grid.
@@ -1041,6 +1043,8 @@ function getFloorTexture(renderer) {
     ctx.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 3, 2 + rnd() * 3);
   }
 
+  paintJoints(ctx, size, FLOOR_SPAN);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -1193,6 +1197,9 @@ export function buildDungeon(layout, renderer) {
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.receiveShadow = true;
   group.add(floorMesh);
+  // Low quality keeps the flat paint; High and Max light the stones.
+  const flatFloor = floorMesh.material;
+  const richFloor = salt ? null : stoneFloorMaterial(theme.ground, flatFloor.map, FLOOR_SPAN);
   hitMeshes.push(floorMesh);
 
   // --- Walls (merged edge segments) ----------------------------------------
@@ -1433,15 +1440,9 @@ export function buildDungeon(layout, renderer) {
     glow.position.set(0, poleH + 1.35 * s, 0);
     glow.scale.setScalar(5.8 * s);
     g.add(glow);
-    let light = null;
-    if (b.lit) {
-      light = new THREE.PointLight(theme.lamp, 82, 25, 2);
-      light.position.set(0, poleH + 1.5 * s, 0.2);
-      g.add(light);
-    }
     group.add(g);
     flames.push({
-      outer: flameOuter, inner: flameInner, glow, light, base: 82, phase: Math.random() * 20, scale: s, height: poleH,
+      outer: flameOuter, inner: flameInner, glow, x: b.x, z: b.z, lit: b.lit, phase: Math.random() * 20, scale: s, height: poleH,
     });
   }
 
@@ -1550,7 +1551,7 @@ export function buildDungeon(layout, renderer) {
   let portalOpen = false;
   let portalK = 0;
 
-  function update(dt, time) {
+  function update(dt, time, focus) {
     for (const f of flames) {
       const flick = 0.86 + 0.16 * Math.sin(time * 11 + f.phase) + 0.08 * Math.sin(time * 23 + f.phase * 2.1);
       const s = f.scale;
@@ -1561,8 +1562,8 @@ export function buildDungeon(layout, renderer) {
       f.inner.material.rotation = f.outer.material.rotation;
       f.inner.material.opacity = 0.42 + 0.16 * (flick - 0.86) / 0.24;
       f.glow.material.opacity = 0.44 + 0.14 * flick;
-      if (f.light) f.light.intensity = f.base * (0.82 + 0.24 * flick);
     }
+    firelight.update(dt, time, focus);
     padRing.rotation.z = time * 0.25;
     padRing2.rotation.z = -time * 0.18;
     if (arenaRings) {
@@ -1589,11 +1590,17 @@ export function buildDungeon(layout, renderer) {
 
   // Draw calls: everything that never moves is merged, block by block, so what is
   // behind the player is still skipped. Shots go on testing the original shapes.
-  batchStill(group, new Set([floorMesh, portal, padRing, padRing2, ...(arenaRings ? Object.values(arenaRings) : []), ...explosives.map((b) => b.group)]));
+  const firelight = createFirelight({
+    group, fires: flames, color: theme.lamp, glowTex, first: flames.map((f, i) => (f.lit ? i : -1)).filter((i) => i >= 0),
+  });
+  batchStill(group, new Set([...firelight.still, floorMesh, portal, padRing, padRing2, ...(arenaRings ? Object.values(arenaRings) : []), ...explosives.map((b) => b.group)]));
 
   return {
     group, hitMeshes, colliderGroups, flames, portalLight, explosives,
     portalPos: { x: P.x, z: P.z },
+    setDetail(rich) {
+      floorMesh.material = rich && richFloor ? richFloor : flatFloor;
+    },
     setPortalOpen(open) { portalOpen = !!open; },
     isPortalOpen() { return portalOpen; },
     update,

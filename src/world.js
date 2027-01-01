@@ -272,6 +272,11 @@ export function createWorld(scene, renderer) {
   const hitMeshes = [];
   let layout = null;
   let built = null;
+  let detail = true; // lit floor stones: off on Low quality
+  function setDetail(rich) {
+    detail = rich;
+    built?.setDetail(rich);
+  }
 
   function clearFloor() {
     if (!built) return;
@@ -293,6 +298,7 @@ export function createWorld(scene, renderer) {
     setMood(salt, theme.mood);
     for (const m of mist) m.sprite.material.color.setHex(salt ? 0x5a6c9a : theme.mist ?? m.tint);
     built = buildDungeon(nextLayout, renderer);
+    built.setDetail(detail);
     scene.add(built.group);
     for (const g of built.colliderGroups) colliders.push(g);
     for (const o of nextLayout.obstacles) obstacles.push(o);
@@ -349,8 +355,8 @@ export function createWorld(scene, renderer) {
     for (let i = hitMeshes.length - 1; i >= 0; i--) if (hitMeshes[i].userData.barrel === barrel) hitMeshes.splice(i, 1);
   }
 
-  function update(dt, time) {
-    if (built) built.update(dt, time);
+  function update(dt, time, focus) {
+    if (built) built.update(dt, time, focus);
     const p = embers.geometry.attributes.position;
     for (let i = 0; i < EMBER_COUNT; i++) {
       const v = emberVel[i];
@@ -375,7 +381,7 @@ export function createWorld(scene, renderer) {
 
   return {
     colliders, obstacles, hitMeshes, update, glowTex, keyLight, sky, moon,
-    setFloor, clearFloor, resolve, removeExplosive,
+    setFloor, clearFloor, setDetail, resolve, removeExplosive,
     get explosives() { return built ? built.explosives : []; },
     get layout() { return layout; },
     get built() { return built; },
