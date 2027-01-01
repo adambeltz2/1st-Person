@@ -66,6 +66,17 @@ export function createMinimap({
       ctx.strokeRect(ox + r.x * s + 0.5, oz + r.z * s + 0.5, r.w * s - 1, r.h * s - 1);
     }
 
+    // Rooms you have cleared turn green.
+    layout.rooms.forEach((r, ri) => {
+      if (dark || !r.spawns || r.isArena) return;
+      if (state.floorSpawns.some((f) => f.room === ri) || enemies.some((e) => !e.dead && e.homeRoom === ri)) return;
+      ctx.fillStyle = 'rgba(64, 176, 104, 0.6)';
+      ctx.fillRect(ox + r.x * s, oz + r.z * s, r.w * s, r.h * s);
+      ctx.strokeStyle = '#8dffae';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ox + r.x * s + 0.5, oz + r.z * s + 0.5, r.w * s - 1, r.h * s - 1);
+    });
+
     // The exits of every room you have set foot in: a bright line across each doorway with
     // a short arm pointing the way out.
     const [hereX, hereZ] = layout.cellOf(player.pos.x, player.pos.z);
@@ -206,20 +217,24 @@ export function createMinimap({
       ctx.fill();
     }
 
-    // Player arrow.
+    // Player arrow: a notched pointer, kept the same size on screen when the map is shrunk.
     const ax = mx(player.pos.x), az = mz(player.pos.z);
     const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
     const sx = -fz, sz = fx;
+    const k = canvas.clientWidth ? Math.min(2.2, Math.max(1, canvas.width / canvas.clientWidth)) : 1;
+    const at = (ahead, side) => [ax + (fx * ahead + sx * side) * k, az + (fz * ahead + sz * side) * k];
     ctx.beginPath();
-    ctx.moveTo(ax + fx * 6, az + fz * 6);
-    ctx.lineTo(ax - fx * 3 + sx * 3.4, az - fz * 3 + sz * 3.4);
-    ctx.lineTo(ax - fx * 3 - sx * 3.4, az - fz * 3 - sz * 3.4);
+    ctx.moveTo(...at(8, 0));
+    ctx.lineTo(...at(-5, 5.5));
+    ctx.lineTo(...at(-1.8, 0));
+    ctx.lineTo(...at(-5, -5.5));
     ctx.closePath();
-    ctx.fillStyle = '#ffe7b8';
-    ctx.fill();
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = '#120b10';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 2.4 * k;
     ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
   }
 
   return { drawMinimap, mapPoint };

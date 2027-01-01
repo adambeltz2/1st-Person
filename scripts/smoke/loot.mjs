@@ -40,9 +40,17 @@ export default async function loot({ page, until, key, check, startRun }) {
   });
   const chestMark = await chestSample();
   await key('KeyE', 'e');
-  check('a cursed chest opens', chest && await page(() => window.__game.enemies.length >= 3));
+  check('the chest stays sealed while the floor is not clear', await page(() => (({ opened, foes }) => !opened && !foes)(window.__game.pickups.find((p) => p.kind === 'chest'))));
+  await page(() => { const g = window.__game, s = g.state; s.floorSpawns = []; for (const e of g.enemies) e.dead = true; s.waveInProgress = false; s.floorCleared = true; });
+  await until(() => /Risk it/.test(document.querySelector('#interact-prompt').textContent), 'the open-chest prompt');
+  await key('KeyE', 'e');
+  check('a cursed chest opens after the floor is clear', chest && await page(() => window.__game.enemies.filter((e) => !e.dead).length >= 3));
+  const loot = await page(() => window.__game.pickups.filter((p) => p.kind === 'gear').length);
   const chestMarkAfter = await chestSample();
   check('the minimap marks the chest in purple until it opens', chestMark.join() === '192,75,255' && chestMarkAfter.join() !== '192,75,255', `${chestMark} -> ${chestMarkAfter}`);
+  await page(() => { for (const e of window.__game.enemies) e.dead = true; });
+  await page((before) => new Promise((done) => { const t = setInterval(() => { if (window.__game.pickups.filter((p) => p.kind === 'gear').length > before) { clearInterval(t); done(); } }, 100); setTimeout(() => { clearInterval(t); done(); }, 8000); }), loot);
+  check('the chest loot drops once its guards are dead', await page((before) => window.__game.pickups.filter((p) => p.kind === 'gear').length > before, loot));
 
   await page(() => { const g = window.__game; g.beginFloor(1, 1); g.enterPrep(); g.state.credits = 9999; g.openMarket(g.pickups.find((p) => p.kind === 'market')); });
   check('the Ash Market opens', await page(() => window.__game.state.mode === 'market'));

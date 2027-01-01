@@ -307,7 +307,8 @@ export function createFloors({
     pickups.push({ id: newPickupId(), kind: 'bench', group, x, z, y: 0, settled: true, age: 0 });
   }
 
-  // Cursed chest: opening it wakes its guards and throws out rare loot.
+  // Cursed chest: sealed until the floor is clear. Opening it is a gamble: its guards wake,
+  // and the rare loot only falls when every one of them is dead. The gate stays open.
   function spawnChest(chest) {
     const group = new THREE.Group();
     const wood = toonMaterial(0x3b2440), iron = toonMaterial(0x4b454e), gold = toonMaterial(0xd9a43c);
@@ -329,31 +330,39 @@ export function createFloors({
   }
 
   function openChest(p) {
-    // The curse is only live while the floor still is.
-    if (p.opened || !state.waveInProgress) return;
+    if (p.opened || !state.floorCleared || state.prep) return;
     p.opened = true;
-    if (bounty) bounty.event({ type: 'chest' });
     p.seal.visible = false;
     p.lid.rotation.x = -1.9;
     state.promptKey = null;
-    const level = lootLevel();
-    spawnWeaponPickup(generateWeapon({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x - 0.5, p.z + 0.2, { arc: true });
-    spawnGearPickup(generateGear({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x + 0.5, p.z + 0.2, { arc: true });
     // Guards step out around the chest, on open floor, never on top of the player.
+    const guards = [...p.guards, 'stalker']; // one more than the pack that used to guard it
+    p.foes = [];
     let placed = 0;
-    for (let i = 0; i < 16 && placed < p.guards.length; i++) {
+    for (let i = 0; i < 16 && placed < guards.length; i++) {
       const a = (i / 16) * Math.PI * 2 * 3 + 0.4;
       const x = p.x + Math.cos(a) * 3.2, z = p.z + Math.sin(a) * 3.2;
       const [gx, gz] = state.layout.cellOf(x, z);
       if (!state.layout.floorAt(gx, gz) || wallBetween(p.x, p.z, x, z) || Math.hypot(x - player.pos.x, z - player.pos.z) < 3) continue;
-      spawnEnemy(p.guards[placed++], x, z);
+      p.foes.push(spawnEnemy(guards[placed++], x, z));
     }
     // A cramped corner still owes the fight.
-    for (; placed < p.guards.length; placed++) spawnEnemy(p.guards[placed], p.x, p.z);
+    for (; placed < guards.length; placed++) p.foes.push(spawnEnemy(guards[placed], p.x, p.z));
     audio.bossRoar();
     addShake(0.3);
     sparks.burst(new THREE.Vector3(p.x, 1, p.z), '#c04bff', 40, { speedMin: 2, speedMax: 8, lifeMin: 0.3, lifeMax: 0.8, gravity: -3 });
-    showBanner('THE CURSE WAKES', 'CURSED CHEST', 'Its guards want it back.', 1800);
+    showBanner('THE CURSE WAKES', 'CURSED CHEST', 'Kill them all to claim the loot.', 2200);
+  }
+
+  function claimChests() {
+    for (const p of pickups) {
+      if (p.kind !== 'chest' || !p.foes || !p.foes.every((e) => !e || e.dead)) continue;
+      p.foes = null;
+      const level = lootLevel();
+      spawnWeaponPickup(generateWeapon({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x - 0.5, p.z + 0.2, { arc: true });
+      spawnGearPickup(generateGear({ minRarity: 'rare', luck: 2, level: level + 1 }), p.x + 0.5, p.z + 0.2, { arc: true });
+      showBanner('CURSE BROKEN', 'THE LOOT IS YOURS', 'A rare gun and rare gear.', 2200);
+    }
   }
 
   // Practice shots are free: fill each gun in the prep room, then put its ammo back on the way out.
@@ -410,6 +419,7 @@ export function createFloors({
       if (s.awake || s.room !== roomId) continue;
       s.awake = true;
       const enemy = spawnEnemy(s.kind, s.x, s.z);
+      if (enemy) enemy.homeRoom = s.room; // the map marks a room cleared when its own are dead
       if (s.captain && enemy) war.crown(enemy);
     }
   }
@@ -502,6 +512,7 @@ export function createFloors({
     // Settle the Ash Clock first: the grade scales the pay and banks spare time.
     const res = settleClockOnClear();
     const bountyResult = bounty ? bounty.finish(res) : null;
+    if (pickups.some((p) => p.kind === 'chest' && !p.opened)) showToast('THE CURSED CHEST IS UNSEALED · RISK IT, OR TAKE THE GATE', 3600);
     let creditPay = 30 + cleared * 12;
     let xpPay = 25 + cleared * 8;
     // Arena floors pay a tribute: bonus credits, extra XP and a supply drop in the centre.
@@ -638,6 +649,7 @@ export function createFloors({
     }
     const layout = state.layout;
     if (!layout) return;
+    claimChests();
 
     // Arena floors run on waves; dungeon floors wake packs when the player walks in.
     if (layout.waves) {

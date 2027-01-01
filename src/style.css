@@ -4077,3 +4077,10 @@ textarea:focus-visible,
 .end-account.is-guest { border-color: #ffa82d; background: rgba(60, 30, 8, 0.82); }
 .end-account .ea-title { color: #ffd071; letter-spacing: 0.12em; font-size: calc(13px * var(--text-scale, 1)); }
 .end-account .ea-text { font-weight: 600; font-size: calc(12px * var(--text-scale, 1)); }
+
+/* The chest is a choice to make, so its card is big and plain, on phones too. */
+.interact-prompt.is-chest .ip-name { font-size: calc(30px * var(--text-scale, 1)); }
+.interact-prompt.is-chest .ip-gear { font-size: calc(18px * var(--text-scale, 1)); font-weight: 700; color: #fff; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .interact-prompt.is-chest { zoom: 0.85; }
+}

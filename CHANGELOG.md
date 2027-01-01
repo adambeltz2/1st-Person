@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- The cursed chest is sealed until the floor is clear. Open it for one more fight; its loot drops when the guards are dead.
+- Every barrel now explodes, and auto fire shoots one when enemies stand beside it.
+- The minimap turns cleared rooms green and shows you as a bigger arrow.
+- The chest card is larger and shorter. The cursed chest bounty is gone, since the chest now opens after the clear.
+
 ## [1.61.0] - 2026-12-31
 
 ### Changed
