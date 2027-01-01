@@ -4,12 +4,13 @@
 // Echoes live in this browser only. The Daily Pit and Weekly Challenge neither
 // leave nor show them.
 import * as THREE from 'three';
-import { RARITIES, ELEMENTS, claimItemId } from './loot.js';
+import { RARITIES, ELEMENTS, TYPES, LEGENDARIES, claimItemId } from './loot.js';
 import { buildWeaponModel } from './viewmodel.js';
 import { toonMaterial } from './render.js';
 
-const KEY = 'dust-and-bone-echoes-v1';
-const MAX_ECHOES = 5;
+export const ECHOES_KEY = 'dust-and-bone-echoes-v1';
+const KEY = ECHOES_KEY;
+export const MAX_ECHOES = 5;
 export const ECHO_MIN_KILLS = 3; // a run this short leaves nothing behind
 export const ECHO_COLOR = '#7fe6ff';
 
@@ -24,6 +25,93 @@ export function echoStats(depth, rarity = 'common') {
   };
 }
 
+const numberIn = (v, min, max, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const shortText = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+// A gun from storage or a save code, cut down to the fields the game uses.
+function cleanEchoGun(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!RARITIES[raw.rarity] || !TYPES[raw.type] || typeof raw.name !== 'string' || !raw.name.trim()) return null;
+  const st = raw.stats;
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return null;
+  for (const key of ['damage', 'fireRate', 'mag', 'reload', 'spread', 'pellets', 'crit', 'falloff']) {
+    if (!Number.isFinite(Number(st[key]))) return null;
+  }
+  const stats = {
+    damage: Math.max(1, Math.round(numberIn(st.damage, 1, 1e9, 1))),
+    fireRate: Math.round(numberIn(st.fireRate, 0.3, 1e6, 0.3) * 100) / 100,
+    mag: Math.round(numberIn(st.mag, 1, 1e6, 1)),
+    reload: Math.round(numberIn(st.reload, 0.5, 1e6, 0.5) * 100) / 100,
+    spread: Math.round(numberIn(st.spread, 0.0005, 1e6, 0.0005) * 10000) / 10000,
+    pellets: Math.round(numberIn(st.pellets, 1, 1e6, 1)),
+    crit: Math.round(numberIn(st.crit, 0, 1e6, 1) * 100) / 100,
+    falloff: numberIn(st.falloff, 0, 1e6, 0),
+    effect: typeof st.effect === 'string' ? st.effect.slice(0, 40) : null,
+  };
+  const name = raw.name.trim().slice(0, 80);
+  const known = LEGENDARIES.find((l) => l.name === raw.name);
+  const effect = typeof raw.effect === 'string' ? raw.effect.slice(0, 40) : null;
+  return {
+    id: Math.round(numberIn(raw.id, 0, 1e9, 0)),
+    name,
+    prefix: shortText(raw.prefix, 40),
+    baseName: shortText(raw.baseName, 80) || name,
+    manufacturer: shortText(raw.manufacturer, 60),
+    manufacturerKey: shortText(raw.manufacturerKey, 40),
+    type: raw.type,
+    typeName: shortText(raw.typeName, 60) || TYPES[raw.type].name,
+    rarity: raw.rarity,
+    element: ELEMENTS[raw.element] ? raw.element : 'none',
+    level: Math.round(numberIn(raw.level, 1, 9999, 1)),
+    auto: !!raw.auto,
+    effect,
+    legendary: raw.rarity === 'legendary' ? (known ? { ...known, name: known.name } : { name }) : null,
+    redText: typeof raw.redText === 'string' ? raw.redText.slice(0, 160) : null,
+    desc: typeof raw.desc === 'string' ? raw.desc.slice(0, 300) : null,
+    affixes: (Array.isArray(raw.affixes) ? raw.affixes.slice(0, 8) : []).filter((a) => a && typeof a === 'object' && !Array.isArray(a))
+      .map((a) => ({ key: shortText(a.key, 40), label: shortText(a.label, 40), text: shortText(a.text, 120) })),
+    stats,
+    dps: Math.round(numberIn(raw.dps, 0, 1e9, 0)),
+    score: Math.round(numberIn(raw.score, 0, 1e9, 0)),
+    mag: Math.round(numberIn(raw.mag, 0, 1e6, stats.mag)),
+    reserve: Math.round(numberIn(raw.reserve, 0, 1e6, 0)),
+    reserveMax: Math.round(numberIn(raw.reserveMax, 0, 1e6, 0)),
+    value: Math.round(numberIn(raw.value, 0, 1e9, 0)),
+    infinite: !!raw.infinite,
+    locked: !!raw.locked,
+  };
+}
+
+// Echoes from storage or a save code, with a clean gun in each entry. Bad entries are dropped.
+export function normalizeEchoes(raw) {
+  const out = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const depth = Math.round(numberIn(entry.depth, 0, 9999, 0));
+    if (depth < 1) continue;
+    const gun = cleanEchoGun(entry.gun);
+    if (!gun) continue;
+    out.push({ depth, gun, at: Math.round(numberIn(entry.at, 0, Number.MAX_SAFE_INTEGER, 0)) });
+  }
+  return out;
+}
+
+const echoTier = (w) => RARITIES[w.rarity]?.tier ?? 0;
+const betterEchoGun = (a, b) => (echoTier(a) !== echoTier(b) ? echoTier(a) > echoTier(b) : (Number(a.score) || 0) > (Number(b.score) || 0));
+
+// Merge two echo lists: one echo per depth, the better gun kept, newest first, at most 5.
+export function mergeEchoes(current, imported) {
+  const byDepth = new Map();
+  for (const entry of [...normalizeEchoes(current), ...normalizeEchoes(imported)]) {
+    const old = byDepth.get(entry.depth);
+    if (!old || betterEchoGun(entry.gun, old.gun)) byDepth.set(entry.depth, entry);
+  }
+  return [...byDepth.values()].sort((a, b) => b.at - a.at).slice(0, MAX_ECHOES);
+}
+
 export function createEchoes({
   state, player, pickups, scene, glowTex, newPickupId, readStorage, writeStorage, removePickupAt,
   spawnEnemy, spawnWeaponPickup, spawnPickup, addCredits, wallBetween, world, sparks, audio, showBanner, showToast,
@@ -35,8 +123,7 @@ export function createEchoes({
   const skip = () => state.seed.kind === 'daily' || state.seed.kind === 'weekly';
 
   function list() {
-    const saved = readStorage(KEY, null);
-    return Array.isArray(saved) ? saved.filter((e) => e && e.depth >= 1 && e.gun && RARITIES[e.gun.rarity]) : [];
+    return normalizeEchoes(readStorage(KEY, null));
   }
 
   // Strike a beaten echo, once the run has moved on with the gun.

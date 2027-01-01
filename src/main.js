@@ -12,14 +12,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { createWorld } from './world.js';
 import { generateLayout, floorKind, clockGrade, clockCarry, CHAMPIONS } from './dungeon.js';
-import { createEchoes } from './echoes.js';
+import { createEchoes, ECHOES_KEY } from './echoes.js';
 import { createChampion } from './champion.js';
 import { createWar } from './war.js';
 import { createPractice } from './practice.js';
 import { createCodex } from './codex.js';
-import { createHistory } from './history.js';
+import { createHistory, HISTORY_KEY } from './history.js';
 import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
-import { createTrophies } from './trophies.js';
+import { createTrophies, TROPHY_KEY } from './trophies.js';
 import { createDamage } from './damage.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap } from './quality.js';
@@ -1716,7 +1716,13 @@ function openTransfer(mode) {
   els.menu.classList.add('hidden');
   els.transfer.classList.remove('hidden');
   if (mode === 'export') {
-    els.transferCode.value = encodeSave({ record, settings: currentSettings() });
+    els.transferCode.value = encodeSave({
+      record,
+      settings: currentSettings(),
+      trophies: readStorage(TROPHY_KEY, null),
+      echoes: readStorage(ECHOES_KEY, null),
+      history: readStorage(HISTORY_KEY, []),
+    });
     setTransferStatus('Code ready. Copy or download it.');
   } else {
     els.transferCode.value = '';
@@ -1774,7 +1780,13 @@ function downloadTransferCode() {
 function importTransferCode() {
   const decoded = decodeSave(els.transferCode.value);
   if (!decoded.ok) { setTransferStatus(decoded.error, true); return; }
-  const merged = mergeTransfer({ record, settings: currentSettings() }, decoded);
+  const merged = mergeTransfer({
+    record,
+    settings: currentSettings(),
+    trophies: readStorage(TROPHY_KEY, null),
+    echoes: readStorage(ECHOES_KEY, null),
+    history: readStorage(HISTORY_KEY, []),
+  }, decoded);
   record.bestWave = merged.record.bestWave;
   record.totalKills = merged.record.totalKills;
   record.legendaries = merged.record.legendaries;
@@ -1786,7 +1798,11 @@ function importTransferCode() {
   saveStamp = Date.now();
   writeSettings();
   writeStorage(RECORD_KEY, record);
+  writeStorage(TROPHY_KEY, merged.trophies);
+  writeStorage(ECHOES_KEY, merged.echoes);
+  writeStorage(HISTORY_KEY, merged.history);
   pushCloudSave();
+  trophies.render();
   refreshRecordUI();
   syncSettingsUI(false);
   renderKeybinds();

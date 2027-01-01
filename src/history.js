@@ -3,7 +3,8 @@
 
 import { GAME_URL } from './run.js';
 
-const KEY = 'dust-and-bone-history-v1';
+export const HISTORY_KEY = 'dust-and-bone-history-v1';
+const KEY = HISTORY_KEY;
 export const HISTORY_CAP = 20;
 export const FLOOR_CAP = 40; // floor times kept for one run, newest last
 const GRADES = ['swift', 'steady', 'scraped'];
@@ -34,6 +35,16 @@ export function normalizeRun(r) {
 }
 
 export const normalizeHistory = (list) => (Array.isArray(list) ? list.map(normalizeRun).filter(Boolean).slice(0, HISTORY_CAP) : []);
+
+// Merge two lists: each run kept once, a win beats a loss, newest first, at most 20.
+export function mergeHistory(a, b) {
+  const byId = new Map();
+  for (const run of [...normalizeHistory(a), ...normalizeHistory(b)]) {
+    const old = byId.get(run.id);
+    if (!old || (run.won && !old.won)) byId.set(run.id, run);
+  }
+  return [...byId.values()].sort((x, y) => y.id - x.id).slice(0, HISTORY_CAP);
+}
 
 // Newest first. A run already listed (one that went on after winning) is updated.
 export function addRun(list, entry) {
