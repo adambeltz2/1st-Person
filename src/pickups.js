@@ -11,7 +11,7 @@ import { marketStock, MARKET_TIME } from './market.js';
 import { sigilPowerText } from './relic.js';
 
 export function createPickups({
-  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, openChest, wakeEcho, openWarMap, interactKey, openCage, onBountyEvent = null,
+  glowTex, scene, newPickupId, pickups, state, addLootFeed, audio, showToast, player, releaseControls, els, ensurePadFocus, updateCreditsHud, updateVitalsHud, lootLevel, clearKeys, requestLock, disposeTree, spawnFloaterAtPlayer, updateHudWeapons, ownedCount, world, canAutoTake, pickupWeapon, pickupGear, openBench, useTraining, openChest, wakeEcho, openWarMap, interactKey, openCage, onBountyEvent = null,
 }) {
   const interactKbd = () => `<kbd>${interactKey()}</kbd>`;
   // ---------------------------------------------------------------------------
@@ -474,6 +474,12 @@ export function createPickups({
       els.interactPrompt.classList.remove('hidden');
       return;
     }
+    if (nearest.kind === 'training') {
+      els.interactPrompt.style.setProperty('--rc', '#ffc24a');
+      els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL · BOMBS, DASH, POWERS</span></div><div class="ip-name">Training Post</div></div><span class="ip-hint">LEARN</span>`;
+      els.interactPrompt.classList.remove('hidden');
+      return;
+    }
     if (nearest.kind === 'bench') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
       els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">COMPARE AND EQUIP</span></div><div class="ip-name">Arsenal Bench</div></div><span class="ip-hint">OPEN</span>`;
@@ -537,7 +543,7 @@ export function createPickups({
         if (state.mode === 'playing' && !p.woken && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
         continue;
       }
-      if (p.kind === 'market' || p.kind === 'bench' || p.kind === 'wartable') {
+      if (p.kind === 'market' || p.kind === 'bench' || p.kind === 'wartable' || p.kind === 'training') {
         const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
         if (state.mode === 'playing' && d < 2.8 && d < nearestD) { nearestD = d; nearest = p; }
         continue;
@@ -612,6 +618,7 @@ export function createPickups({
     else if (p.kind === 'gear') pickupGear(p);
     else if (p.kind === 'market') openMarket(p);
     else if (p.kind === 'bench') openBench();
+    else if (p.kind === 'training') useTraining();
     else if (p.kind === 'cage') openCage();
     else if (p.kind === 'wartable') openWarMap();
     else if (p.kind === 'chest') openChest(p);

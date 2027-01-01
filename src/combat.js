@@ -117,7 +117,7 @@ export function createCombat({
     }
     if (source === 'barrel' && killed >= 3 && onBarrelKills) onBarrelKills(killed);
     const share = blastShare(at, player.pos.x, player.pos.z, BARREL_RADIUS);
-    if (share) damagePlayer(selfDamage * scale.dmg * share, x, z);
+    if (share && selfDamage) damagePlayer(selfDamage * scale.dmg * share, x, z);
   }
 
   function explodeBarrel(barrel) {
@@ -150,9 +150,8 @@ export function createCombat({
 
   function throwBomb() {
     if (state.mode !== 'playing' || player.bombCooldown > 0) return;
-    // The prep room is safe: nothing in it may hurt you.
-    if (state.prep) { showToast('No bombs in the prep room.', 1500); return; }
-    player.bombCooldown = BOMB_COOLDOWN;
+    // Practice throws in the safe room come back quickly.
+    player.bombCooldown = state.prep ? 1 : BOMB_COOLDOWN;
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
     const mesh = new THREE.Mesh(bombGeo, bombMat);
@@ -190,7 +189,8 @@ export function createCombat({
       if (bomb.fuse > 0 && !struck) continue;
       scene.remove(bomb.mesh);
       bombs.splice(i, 1);
-      detonate(p.x, p.z, BOMB_DAMAGE, BOMB_SELF_DAMAGE, 'bomb');
+      // The prep room is safe: nothing in it may hurt you.
+      detonate(p.x, p.z, BOMB_DAMAGE, state.prep ? 0 : BOMB_SELF_DAMAGE, 'bomb');
       if (state.mode !== 'playing') return;
     }
   }
