@@ -21,13 +21,13 @@ import { refreshDot } from '../src/status.js';
 import { createRange } from '../src/range.js';
 import { createPresets, PRESET_COUNT } from '../src/presets.js';
 import { createResume } from '../src/resume.js';
-import { echoStats } from '../src/echoes.js';
+import { echoStats, normalizeEchoes, mergeEchoes, ECHOES_KEY, MAX_ECHOES } from '../src/echoes.js';
 import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, PAD_ACTIONS, DEFAULT_PAD_BINDINGS, PAD_CANCEL_BUTTON, isPadButton, normalizePadBindings, padButtonLabel, setPadBinding, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { RANKS, rankFor, rankLine, gloryFor, rankReward } from '../src/glory.js';
-import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, runHTML, runCard, HISTORY_CAP } from '../src/history.js';
+import { addRun, historyReport, historyTotals, depthTotals, normalizeHistory, mergeHistory, runHTML, runCard, HISTORY_CAP, HISTORY_KEY } from '../src/history.js';
 import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorRule, applyRule } from '../src/rules.js';
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { slotFor, isBetter, arrange } from '../src/slots.js';
@@ -51,7 +51,7 @@ import { THEMES, THEME_KEYS, themeFor } from '../src/themes.js';
 import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
-import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
+import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, mergeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
 let failures = 0;
@@ -952,19 +952,48 @@ const pageSource = readFileSync(new URL('../index.html', import.meta.url), 'utf8
 check('the page links the manifest and touch icon', pageSource.includes('rel="manifest"') && pageSource.includes('manifest.webmanifest') && pageSource.includes('rel="apple-touch-icon"'));
 check('the service worker is generated into the build with the game version', readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8').includes('dust-and-bone-v${pkg.version}') && readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes("import.meta.env.PROD") && readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('sw.js'));
 const transferSettings = { ...normalizeSettings({}), volume: 0.2, sensitivity: 2, invertY: true, bindings: { ...normalizeSettings({}).bindings, forward: 'KeyI' }, padBindings: padSwap };
-const transferSave = { record: { bestWave: 4, totalKills: 120, legendaries: 2 }, settings: transferSettings, daily: { date: '2026-12-30', depth: 9, kills: 99 }, streak: { last: '2026-12-30', count: 5 } };
+const transferGun = generateWeapon({ type: 'pistol', rarity: 'rare', level: 2 });
+const transferEcho = { depth: 3, gun: transferGun, at: 1760000000000 };
+const transferRun = { id: 1760000000001, seed: 'SMOKE LINK', outcome: 'fell', depth: 3, kills: 12, seconds: 100, grades: { swift: 1, steady: 0, scraped: 0 }, gun: 'Test Gun', floors: [{ d: 1, s: 42, g: 'swift' }] };
+const transferSave = {
+  record: { bestWave: 4, totalKills: 120, legendaries: 2 }, settings: transferSettings,
+  trophies: { unlocked: { 'first-blood': true, 'second-wind': true }, counters: { scrapped: 7, deaths: 2 } },
+  echoes: [transferEcho], history: [transferRun],
+  daily: { date: '2026-12-30', depth: 9, kills: 99 }, streak: { last: '2026-12-30', count: 5 },
+};
 const saveCode = encodeSave(transferSave);
 const decodedSave = decodeSave(saveCode);
-check('a save code starts with its prefix and stays short', saveCode.startsWith(TRANSFER_PREFIX) && saveCode.length < 800, `${saveCode.length} chars`);
+check('a save code starts with its prefix and stays reasonable', saveCode.startsWith(TRANSFER_PREFIX) && saveCode.length < 40000, `${saveCode.length} chars`);
 check('a save code carries records and settings', decodedSave.ok && decodedSave.record.bestWave === 4 && decodedSave.record.totalKills === 120 && decodedSave.record.legendaries === 2 && decodedSave.settings.volume === 0.2 && decodedSave.settings.sensitivity === 2 && decodedSave.settings.invertY === true && decodedSave.settings.bindings.forward === 'KeyI' && decodedSave.settings.padBindings.jump === PAD_BUTTONS.RB, JSON.stringify(decodedSave));
-check('a save code never carries the Daily Pit best or streak', encodeSave({ ...transferSave, daily: null, streak: null }) === saveCode && Object.keys(decodedSave).sort().join() === 'ok,record,settings', Object.keys(decodedSave).join());
+check('a save code carries trophies, echoes and run history', decodedSave.trophies.unlocked['first-blood'] === true && decodedSave.trophies.unlocked['second-wind'] === true && decodedSave.trophies.counters.scrapped === 7 && decodedSave.trophies.counters.deaths === 2 && decodedSave.echoes.length === 1 && decodedSave.echoes[0].depth === 3 && decodedSave.echoes[0].gun.name === transferGun.name && decodedSave.echoes[0].gun.rarity === 'rare' && decodedSave.echoes[0].gun.stats.damage === transferGun.stats.damage && decodedSave.history.length === 1 && decodedSave.history[0].id === transferRun.id && decodedSave.history[0].floors[0].s === 42, JSON.stringify({ trophies: decodedSave.trophies, echoes: decodedSave.echoes.length, history: decodedSave.history.length }));
+check('a save code never carries the Daily Pit best or streak', encodeSave({ ...transferSave, daily: null, streak: null }) === saveCode && Object.keys(decodedSave).sort().join() === 'echoes,history,ok,record,settings,trophies' && !('daily' in decodedSave) && !('streak' in decodedSave), Object.keys(decodedSave).join());
 check('a save code with defaults is very short', encodeSave({ record: {}, settings: {} }).length < 60 && decodeSave(encodeSave({ record: {}, settings: {} })).ok);
 const fakeCode = (obj) => TRANSFER_PREFIX + Buffer.from(JSON.stringify(obj)).toString('base64url');
 check('empty and unknown save codes are rejected with a reason', !decodeSave('').ok && decodeSave('').error.includes('Paste') && !decodeSave('hello').ok && decodeSave('hello').error.includes('not a DUST') && !decodeSave('DB1-%%%%').ok && !decodeSave(TRANSFER_PREFIX + Buffer.from('not json').toString('base64url')).ok);
 check('a save code from a newer game version is rejected', !decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).ok && decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).error.includes('newer version'));
 check('a save code missing records or settings is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2], s: {} })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: null })).ok && !decodeSave(fakeCode({ v: 1, r: ['x', 1, 2], s: {} })).ok && decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {} })).ok);
-const mergedTransfer = mergeTransfer({ record: { bestWave: 7, totalKills: 10, legendaries: 5 }, settings: normalizeSettings({}) }, decodedSave);
+const oldCode = decodeSave(fakeCode({ v: 1, r: [3, 40, 1], s: {} }));
+check('old save codes still import, with empty trophies, echoes and history', oldCode.ok && oldCode.record.bestWave === 3 && Object.keys(oldCode.trophies.unlocked).length === 0 && oldCode.trophies.counters.scrapped === 0 && oldCode.echoes.length === 0 && oldCode.history.length === 0, JSON.stringify(oldCode));
+check('a save code with damaged trophies, echoes or history is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, t: 'bad' })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, e: [{ depth: 3, gun: null, at: 1 }] })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, h: 'bad' })).ok);
+const currentGun = generateWeapon({ type: 'pistol', rarity: 'common', level: 1 });
+const currentRun = { id: 1760000000002, seed: 'OTHER', outcome: 'sealed', depth: 2, kills: 5, seconds: 60, grades: { swift: 0, steady: 0, scraped: 1 }, gun: 'Gun', floors: [] };
+const mergedTransfer = mergeTransfer({
+  record: { bestWave: 7, totalKills: 10, legendaries: 5 }, settings: normalizeSettings({}),
+  trophies: { unlocked: { champion: true }, counters: { scrapped: 80, deaths: 1 } },
+  echoes: [{ depth: 3, gun: currentGun, at: 1750000000000 }], history: [currentRun],
+}, decodedSave);
 check('importing a code keeps the best records and takes the code settings', mergedTransfer.record.bestWave === 7 && mergedTransfer.record.totalKills === 120 && mergedTransfer.record.legendaries === 5 && mergedTransfer.settings.volume === 0.2 && mergedTransfer.settings.bindings.forward === 'KeyI' && mergedTransfer.settings.padBindings.jump === PAD_BUTTONS.RB && !('daily' in mergedTransfer));
+check('importing a code merges trophies, echoes and run history', mergedTransfer.trophies.unlocked.champion === true && mergedTransfer.trophies.unlocked['first-blood'] === true && mergedTransfer.trophies.counters.scrapped === 80 && mergedTransfer.trophies.counters.deaths === 2 && mergedTransfer.echoes.length === 1 && mergedTransfer.echoes[0].gun.rarity === 'rare' && mergedTransfer.echoes[0].gun.name === transferGun.name && mergedTransfer.history.length === 2 && mergedTransfer.history[0].id === currentRun.id && mergedTransfer.history[1].id === transferRun.id, JSON.stringify({ trophies: mergedTransfer.trophies, echoes: mergedTransfer.echoes.length, history: mergedTransfer.history.map((r) => r.id) }));
+check('trophy merge keeps every trophy and the higher counters', mergeTrophies({ unlocked: { champion: true }, counters: { scrapped: 3, deaths: 9 } }, { unlocked: { 'first-blood': true }, counters: { scrapped: 50, deaths: 1 } }).counters.scrapped === 50 && mergeTrophies({ unlocked: { champion: true }, counters: { scrapped: 3, deaths: 9 } }, { unlocked: { 'first-blood': true }, counters: { scrapped: 50, deaths: 1 } }).counters.deaths === 9 && mergeTrophies({ unlocked: { champion: true } }, { unlocked: { 'first-blood': true } }).unlocked['first-blood'] === true);
+const betterGun = generateWeapon({ type: 'pistol', rarity: 'legendary', level: 1 });
+const echoMerge = mergeEchoes([{ depth: 3, gun: currentGun, at: 1 }], [{ depth: 3, gun: betterGun, at: 2 }, { depth: 4, gun: transferGun, at: 3 }]);
+check('echo merge keeps one echo per depth and the better gun', echoMerge.length === 2 && echoMerge.find((e) => e.depth === 3).gun.rarity === 'legendary' && echoMerge.find((e) => e.depth === 4).gun.name === transferGun.name, JSON.stringify(echoMerge.map((e) => [e.depth, e.gun.rarity])));
+const manyEchoes = Array.from({ length: MAX_ECHOES + 2 }, (_, i) => ({ depth: i + 1, gun: currentGun, at: i + 1 }));
+check('echo merge keeps at most five echoes, newest first', mergeEchoes([], manyEchoes).length === MAX_ECHOES && mergeEchoes([], manyEchoes)[0].depth === MAX_ECHOES + 2);
+check('bad echo entries are dropped when echoes load', normalizeEchoes([null, { depth: 0, gun: transferGun, at: 1 }, { depth: 2, gun: null, at: 1 }, transferEcho]).length === 1);
+const wonRun = { ...transferRun, outcome: 'won', won: true };
+const mergedHistory = mergeHistory([transferRun], [wonRun, { ...transferRun, id: 1760000000003, outcome: 'quit' }]);
+check('run history merge keeps one entry per run, a win over a loss and the newest first', mergedHistory.length === 2 && mergedHistory[0].id === 1760000000003 && mergedHistory.find((r) => r.id === transferRun.id).won === true && HISTORY_KEY === 'dust-and-bone-history-v1' && ECHOES_KEY === 'dust-and-bone-echoes-v1' && TROPHY_KEY === 'dust-and-bone-trophies-v1', JSON.stringify(mergedHistory.map((r) => [r.id, r.won])));
 check('junk records are clamped and never negative', normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).bestWave === 0 && normalizeRecord({ bestWave: -3, totalKills: 'abc', legendaries: 1e12 }).totalKills === 0 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).bestWave === 9999 && normalizeRecord({ bestWave: 1e6, totalKills: 5, legendaries: 1e12 }).legendaries === 1e9);
 check('the import report lists what was restored', transferReport(mergedTransfer.record) === 'Imported. Best depth 7, 120 kills, 5 legendaries. Settings restored.');
 const sampleNews = `# Changelog\n\n## [Unreleased]\n\n- Not released yet (#1).\n\n## [9.9.9] - 2026-12-30\n\n### Added\n\n- A **bold** line with \`code\` (#2).\n- A second line (#3, #4).\n- Three.\n- Four.\n- Five.\n`;

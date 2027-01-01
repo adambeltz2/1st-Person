@@ -226,11 +226,16 @@ export default async function endings({ page, until, sleep, key, check, startRun
     localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 4, totalKills: 120, legendaries: 2 }));
     localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true, volume: 0.2, sensitivity: 2, invertY: true }));
+    const gun = window.__game.generateWeapon({ type: 'pistol', rarity: 'rare', level: 2 });
+    localStorage.setItem('smoke-gun-name', gun.name);
+    localStorage.setItem('dust-and-bone-trophies-v1', JSON.stringify({ unlocked: { 'first-blood': true, 'second-wind': true }, counters: { scrapped: 7, deaths: 2 } }));
+    localStorage.setItem('dust-and-bone-echoes-v1', JSON.stringify([{ depth: 3, gun, at: 1760000000000 }]));
+    localStorage.setItem('dust-and-bone-history-v1', JSON.stringify([{ id: 1760000000001, seed: 'SMOKE LINK', outcome: 'fell', depth: 3, kills: 12, seconds: 100, grades: { swift: 1, steady: 0, scraped: 0 }, gun: 'Test Gun', floors: [{ d: 1, s: 42, g: 'swift' }] }]));
   });
   await reload();
   await page(() => document.querySelector('#btn-export-save').click());
   const exported = await page(() => ({ open: !document.querySelector('#transfer').classList.contains('hidden'), hidden: document.querySelector('#menu').classList.contains('hidden'), code: document.querySelector('#transfer-code').value, status: document.querySelector('#transfer-status').textContent }));
-  check('Export save opens a short save code on the title', exported.open && exported.hidden && exported.code.startsWith('DB1-') && exported.code.length < 800 && exported.status === 'Code ready. Copy or download it.', JSON.stringify(exported));
+  check('Export save opens a save code on the title', exported.open && exported.hidden && exported.code.startsWith('DB1-') && exported.code.length > 800 && exported.code.length < 40000 && exported.status === 'Code ready. Copy or download it.', JSON.stringify({ ...exported, code: `${exported.code.length} chars` }));
   await page(() => {
     window.__smokeClip = '';
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__smokeClip = t; return Promise.resolve(); } } });
@@ -258,6 +263,9 @@ export default async function endings({ page, until, sleep, key, check, startRun
     localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 1, totalKills: 10, legendaries: 0 }));
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true }));
     localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
+    localStorage.setItem('dust-and-bone-trophies-v1', JSON.stringify({ unlocked: { champion: true }, counters: { scrapped: 80, deaths: 1 } }));
+    localStorage.removeItem('dust-and-bone-echoes-v1');
+    localStorage.removeItem('dust-and-bone-history-v1');
   });
   await reload();
   await page(() => document.querySelector('#btn-import-save').click());
@@ -267,12 +275,18 @@ export default async function endings({ page, until, sleep, key, check, startRun
     record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}'),
     settings: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}'),
     daily: JSON.parse(localStorage.getItem('dust-and-bone-daily-v1') || 'null'),
+    trophies: JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}'),
+    echoes: JSON.parse(localStorage.getItem('dust-and-bone-echoes-v1') || '[]'),
+    history: JSON.parse(localStorage.getItem('dust-and-bone-history-v1') || '[]'),
+    gunName: localStorage.getItem('smoke-gun-name'),
+    echoNote: document.querySelector('#echo-note').textContent,
     title: { wave: document.querySelector('#menu-best-wave').textContent, kills: document.querySelector('#menu-best-kills').textContent, legs: document.querySelector('#menu-best-legs').textContent, sensitivity: document.querySelector('#set-sensitivity').value, invert: document.querySelector('#set-invert').textContent },
     status: document.querySelector('#transfer-status').textContent,
     error: document.querySelector('#transfer-status').classList.contains('error'),
   }));
   check('Import save opens an empty code box', importOpen.open && importOpen.empty && importOpen.status === 'Paste a save code, then press Import code.', JSON.stringify(importOpen));
   check('Import restores records and settings but never the Daily Pit best', imported.record.bestWave === 4 && imported.record.totalKills === 120 && imported.record.legendaries === 2 && imported.settings.volume === 0.2 && imported.settings.sensitivity === 2 && imported.settings.invertY === true && imported.title.wave === '4' && imported.title.kills === '120' && imported.title.legs === '2' && imported.title.sensitivity === '200' && imported.title.invert === 'ON' && imported.daily?.date === '2099-01-02' && imported.daily?.depth === 7 && imported.daily?.kills === 77 && imported.status === 'Imported. Best depth 4, 120 kills, 2 legendaries. Settings restored.' && !imported.error, JSON.stringify(imported));
+  check('Import merges trophies, echoes and run history', imported.trophies.unlocked['first-blood'] === true && imported.trophies.unlocked['second-wind'] === true && imported.trophies.unlocked.champion === true && imported.trophies.counters.scrapped === 80 && imported.trophies.counters.deaths === 2 && imported.echoes.length === 1 && imported.echoes[0].depth === 3 && imported.echoes[0].gun.name === imported.gunName && imported.echoes[0].gun.rarity === 'rare' && imported.history.length === 1 && imported.history[0].id === 1760000000001 && imported.history[0].kills === 12 && imported.echoNote.includes('DEPTH 3'), JSON.stringify({ trophies: imported.trophies, echoes: imported.echoes.length, history: imported.history.length, note: imported.echoNote }));
   await page(() => { document.querySelector('#transfer-code').value = 'not a save'; document.querySelector('#btn-transfer-import').click(); });
   const rejectedCode = await page(() => ({ status: document.querySelector('#transfer-status').textContent, error: document.querySelector('#transfer-status').classList.contains('error'), record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}') }));
   check('a bad save code is rejected and changes nothing', rejectedCode.error && rejectedCode.status === 'That is not a DUST & BONE save code.' && rejectedCode.record.bestWave === 4 && rejectedCode.record.totalKills === 120, JSON.stringify(rejectedCode));
