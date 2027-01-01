@@ -442,6 +442,7 @@ export function createPickups({
       els.interactPrompt.classList.add('hidden');
       return;
     }
+    els.interactPrompt.classList.toggle('is-chest', nearest.kind === 'chest');
     if (nearest.kind === 'market') {
       els.interactPrompt.style.setProperty('--rc', '#ffc24a');
       els.interactPrompt.innerHTML = `${interactKbd()}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">OPTIONAL</span></div><div class="ip-name">Ash Market</div></div><span class="ip-hint">TRADE</span>`;
@@ -449,9 +450,9 @@ export function createPickups({
       return;
     }
     if (nearest.kind === 'chest') {
-      const live = state.waveInProgress;
+      const live = state.floorCleared;
       els.interactPrompt.style.setProperty('--rc', '#c04bff');
-      els.interactPrompt.innerHTML = `${live ? interactKbd() : ''}<div class="ip-body"><div class="ip-top"><span class="ip-rarity">${live ? 'OPTIONAL · THE CLOCK KEEPS RUNNING' : 'THE CURSE HAS FADED'}</span></div><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Wakes ${nearest.guards.length} enemies · drops a rare gun and rare gear` : 'Open it before the floor is cleared'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
+      els.interactPrompt.innerHTML = `${live ? interactKbd() : ''}<div class="ip-body"><div class="ip-name">Cursed Chest</div><div class="ip-gear">${live ? `Risk it: ${nearest.guards.length + 1} enemies, then rare loot` : 'Clear the floor first'}</div></div><span class="ip-hint">${live ? 'OPEN' : 'SEALED'}</span>`;
       els.interactPrompt.classList.remove('hidden');
       return;
     }

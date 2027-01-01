@@ -846,7 +846,7 @@ function refreshBountyHud() {
 }
 function startBounty(layout, depth) {
   const warMission = !!(state.war && state.war.mission);
-  const input = { depth, kind: layout?.kind, hasChest: !!layout?.chest, clockLimit: layout?.clockLimit || 0 };
+  const input = { depth, kind: layout?.kind, clockLimit: layout?.clockLimit || 0 };
   const picked = warMission
     ? chooseWarBounty({ ...input, seed: state.war.missionSeed >>> 0 })
     : chooseBounty({ ...input, seed: state.seed.seed });
@@ -2759,8 +2759,14 @@ function firstSolid(from, dir, far) {
 function crosshairOnEnemy() {
   camera.getWorldDirection(sightDir);
   // A shotgun is wasted at long range, so it waits until the enemy is close.
-  const enemy = firstSolid(camera.position, sightDir, activeWeapon()?.type === 'shotgun' ? 14 : 60)?.object.userData.enemy;
-  return !!enemy && !enemy.dead;
+  const seen = firstSolid(camera.position, sightDir, activeWeapon()?.type === 'shotgun' ? 14 : 60)?.object.userData;
+  const barrel = seen?.barrel;
+  // Auto-fire also takes a barrel with enemies beside it, when you are clear of the blast.
+  if (barrel) {
+    return Math.hypot(barrel.x - player.pos.x, barrel.z - player.pos.z) > 5.5
+      && enemies.some((e) => !e.dead && !e.dummy && Math.hypot(e.x - barrel.x, e.z - barrel.z) < 4);
+  }
+  return !!seen?.enemy && !seen.enemy.dead;
 }
 // Enemies in sight, as offsets from the eye to their chest, nearest the crosshair first.
 function enemiesInSight() {

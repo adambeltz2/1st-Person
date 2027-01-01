@@ -1,6 +1,6 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
-import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH, isExplosiveBarrel } from '../src/dungeon.js';
+import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
 import { ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS, CANTOR_SLOW } from '../src/enemies.js';
 import { generateWeapon, LEGENDARIES, generateGear, activeSets, setPiecesNeeded, setText, setChange, GEAR_SETS, GEAR_ORDER, GEAR_SLOTS, GEAR_LEGENDARIES, GEAR_STAT_INFO, gearStatText, gearStatValue, gearIcon, RARITIES, salvageRefund, salvageNeedsConfirm, bulkSalvageCandidates, SALVAGE_RATE, SALVAGE_LEGENDARY_RATE, upgradePrice, canUpgrade, upgradeItem, UPGRADE_CAP } from '../src/loot.js';
 import { BOUNTIES, BOUNTY_IDS, BOUNTY_NO_DAMAGE_SECONDS, WAR_BOUNTY_GLORY, chooseBounty, chooseWarBounty, bountyPool, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from '../src/bounties.js';
@@ -169,20 +169,18 @@ const bountyA = chooseBounty(bountyInput);
 const bountyB = chooseBounty(bountyInput);
 check('a floor bounty is the same for the same seed and depth', !!bountyA && bountyA.id === bountyB.id && BOUNTY_IDS.includes(bountyA.id) && chooseBounty({ ...bountyInput, kind: 'arena' }).id === chooseBounty({ ...bountyInput, kind: 'arena' }).id, JSON.stringify({ a: bountyA && bountyA.id, b: bountyB && bountyB.id }));
 const bountySeen = new Set();
-let chestSeen = false, noChestBlocked = true, noClockBlocked = true, bossNoHunter = true;
+let noClockBlocked = true, bossNoHunter = true;
 for (let seed = 1; seed <= 400; seed++) {
   for (let depth = 1; depth <= 12; depth++) {
-    const full = chooseBounty({ seed, depth, kind: 'dungeon', hasChest: true, clockLimit: 90 });
-    if (full) { bountySeen.add(full.id); if (full.id === 'chest') chestSeen = true; }
-    const dry = chooseBounty({ seed, depth, kind: 'dungeon', hasChest: false, clockLimit: 0 });
-    if (dry && (dry.id === 'chest' || dry.id === 'untouched' || dry.id === 'clock')) noChestBlocked = false;
-    if (dry) noChestBlocked = noChestBlocked && dry.id !== 'chest';
-    if (dry) noClockBlocked = noClockBlocked && dry.id !== 'untouched' && dry.id !== 'clock';
-    const boss = chooseBounty({ seed, depth: 5, kind: 'boss', hasChest: true, clockLimit: 90 });
+    const full = chooseBounty({ seed, depth, kind: 'dungeon', clockLimit: 90 });
+    if (full) bountySeen.add(full.id);
+    const dry = chooseBounty({ seed, depth, kind: 'dungeon', clockLimit: 0 });
+    if (dry && (dry.id === 'untouched' || dry.id === 'clock')) noClockBlocked = false;
+    const boss = chooseBounty({ seed, depth: 5, kind: 'boss', clockLimit: 90 });
     if (boss && boss.id === 'hunter') bossNoHunter = false;
   }
 }
-check('bounty pools fit the floor and cover every kind across seeds', bountySeen.size === BOUNTY_IDS.length && chestSeen && noChestBlocked && noClockBlocked && bossNoHunter && bountyPool({ kind: 'boss', hasChest: false, clockLimit: 0 }).includes('chest') === false, JSON.stringify({ seen: [...bountySeen].sort(), noChestBlocked, noClockBlocked, bossNoHunter }));
+check('bounty pools fit the floor and cover every kind across seeds', bountySeen.size === BOUNTY_IDS.length && noClockBlocked && bossNoHunter && !bountyPool({ kind: 'dungeon', clockLimit: 0 }).includes('clock'), JSON.stringify({ seen: [...bountySeen].sort(), noClockBlocked, bossNoHunter }));
 const hunterB = { ...BOUNTIES.hunter, done: false, failed: false, kills: 0 };
 applyBountyEvent(hunterB, { type: 'kill', melee: false });
 applyBountyEvent(hunterB, { type: 'kill', melee: false });
@@ -194,11 +192,6 @@ applyBountyEvent(brawlerB, { type: 'kill', melee: false });
 const brawlerGun = brawlerB.done;
 applyBountyEvent(brawlerB, { type: 'kill', melee: true });
 check('the melee bounty only counts a melee kill', brawlerGun === false && brawlerB.done === true);
-const chestB = { ...BOUNTIES.chest, done: false, failed: false };
-applyBountyEvent(chestB, { type: 'kill', melee: true });
-const chestBefore = chestB.done;
-applyBountyEvent(chestB, { type: 'chest' });
-check('the chest bounty opens with the cursed chest only', chestBefore === false && chestB.done === true);
 const untouchedB = { ...BOUNTIES.untouched, done: false, failed: false, timer: 0 };
 applyBountyEvent(untouchedB, { type: 'tick', dt: 12 });
 applyBountyEvent(untouchedB, { type: 'damage' });
@@ -888,7 +881,7 @@ const once = addToCareer({}, finished, 7);
 const twice = addToCareer(once, { ...finished, outcome: 'fell', depth: 13, kills: 70, seconds: 800, grades: { swift: 8, steady: 4, scraped: 1 } }, 9);
 check('play stats count runs, deaths, wins and floors once each', once.runs === 1 && once.deaths === 0 && twice.runs === 1 && twice.deaths === 1 && twice.wins === 1 && twice.floors === 13 && twice.kills === 70 && twice.deepest === 13 && twice.level === 9 && addToCareer(twice, { ...finished, id: 2, outcome: 'quit', won: false }).runs === 2, JSON.stringify(twice));
 check('two copies of the play stats keep the higher numbers, and the rules name every field', mergeCareer({ runs: 3, deaths: 1 }, { runs: 2, deaths: 5 }).runs === 3 && mergeCareer({ runs: 3, deaths: 1 }, { runs: 2, deaths: 5 }).deaths === 5 && CAREER_FIELDS.every((k) => readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8').includes(`count(d.${k})`)));
-// Most packs have a red barrel close to them, so there is something worth shooting.
+// Most packs have a barrel close to them, so there is something worth shooting.
 let packs = 0, armed = 0;
 for (let seed = 1; seed <= 80; seed++) {
   const floor = generateLayout({ depth: 3, seed, kind: 'dungeon' });
@@ -896,10 +889,10 @@ for (let seed = 1; seed <= 80; seed++) {
     const pack = floor.spawns.filter((s) => s.room === ri);
     if (pack.length < 2) continue;
     packs++;
-    if (floor.barrels.some((b) => isExplosiveBarrel(b) && pack.some((s) => Math.hypot(s.x - b.x, s.z - b.z) < 4.5))) armed++;
+    if (floor.barrels.some((b) => pack.some((s) => Math.hypot(s.x - b.x, s.z - b.z) < 4.5))) armed++;
   }
 }
-check('at least half of all packs stand near a red barrel', armed / packs >= 0.5, `${armed} of ${packs}`);
+check('at least half of all packs stand near a barrel', armed / packs >= 0.5, `${armed} of ${packs}`);
 // Each depth theme has its own walls, and every wall still stops shots along its length.
 const wallMats = Object.fromEntries(['stone', 'stoneTop', 'dark', 'trim', 'iron'].map((k) => [k, new THREE.MeshBasicMaterial()]));
 const wallLayout = generateLayout({ depth: 3, seed: 11, kind: 'dungeon' });

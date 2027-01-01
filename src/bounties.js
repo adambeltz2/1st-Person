@@ -21,12 +21,6 @@ export const BOUNTIES = {
     text: 'Kill an enemy with melee.',
     reward: { credits: 30 },
   },
-  chest: {
-    id: 'chest',
-    title: 'OPEN THE CURSED CHEST',
-    text: 'Open the cursed chest.',
-    reward: { credits: 30 },
-  },
   clean: {
     id: 'clean',
     title: 'NO HEALING',
@@ -49,20 +43,19 @@ export const BOUNTIES = {
 
 export const BOUNTY_IDS = Object.keys(BOUNTIES);
 
-// Bounties that fit this floor. A floor without a cursed chest or a clock never
-// offers the chest or time bounties, and champion floors skip the three-kill list.
-export function bountyPool({ kind = 'dungeon', hasChest = false, clockLimit = 0 } = {}) {
+// Bounties that fit this floor. A floor without a clock never offers the time
+// bounties, and champion floors skip the three-kill list.
+export function bountyPool({ kind = 'dungeon', clockLimit = 0 } = {}) {
   return BOUNTY_IDS.filter((id) => {
     if (id === 'hunter') return kind !== 'boss';
-    if (id === 'chest') return !!hasChest;
     if (id === 'untouched' || id === 'clock') return clockLimit > 0;
     return true;
   });
 }
 
 // Pure: same seed, depth and floor shape always give the same bounty.
-export function chooseBounty({ seed = 0, depth = 1, kind = 'dungeon', hasChest = false, clockLimit = 0 } = {}) {
-  const pool = bountyPool({ kind, hasChest, clockLimit });
+export function chooseBounty({ seed = 0, depth = 1, kind = 'dungeon', clockLimit = 0 } = {}) {
+  const pool = bountyPool({ kind, clockLimit });
   if (!pool.length) return null;
   const roll = (floorSeed(seed, depth) ^ Math.imul(Math.max(1, depth | 0), 0x9e3779b1)) >>> 0;
   return { ...BOUNTIES[pool[roll % pool.length]] };
@@ -129,8 +122,6 @@ export function applyBountyEvent(bounty, event) {
       bounty.healed = true;
       bounty.failed = true;
     }
-  } else if (event.type === 'chest') {
-    if (bounty.id === 'chest') bounty.done = true;
   }
   return bounty;
 }
