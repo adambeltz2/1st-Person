@@ -31,6 +31,7 @@ import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
 import { createWakeLock } from './wakelock.js';
+import { createUpdateNotice, watchForUpdate } from './update.js';
 import { createRange } from './range.js';
 import { generateWeapon, generateGear, claimItemId, RARITIES, elementOf, featuredLoot, setWeaponArt, setGearArt, GEAR_ORDER, GEAR_SLOTS, GEAR_SETS, activeSets } from './loot.js';
 import { createGunArt } from './gunart.js';
@@ -43,7 +44,7 @@ import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
 import { dressEnemy } from './variants.js';
 import { AudioEngine } from './audio.js';
-import { vibratePad, touchOnlyDevice } from './gamepad.js';
+import { vibratePad, vibratePhone, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
@@ -136,6 +137,7 @@ const els = {
   btnCodex: $('btn-codex'), btnPauseCodex: $('btn-pause-codex'), btnCodexClose: $('btn-codex-close'),
   whatsNew: $('whats-new'), whatsNewVersion: $('whats-new-version'), whatsNewList: $('whats-new-list'), btnWhatsNewClose: $('btn-whats-new-close'),
   btnTrophies: $('btn-trophies'), btnTrophiesClose: $('btn-trophies-close'), trophies: $('trophies'), trophiesScroll: document.querySelector('#trophies .codex-wrap'), trophyList: $('trophy-list'), trophyCount: $('trophy-count'), trophyBanner: $('trophy-banner'),
+  updateNote: $('update-note'), btnUpdateReload: $('btn-update-reload'),
 };
 
 // ---------------------------------------------------------------------------
@@ -732,6 +734,7 @@ function damagePlayer(amount, srcX, srcZ) {
   if (state.mode === 'playing' && state.waveInProgress) state.run.floorHurt = true;
   bountyEvent({ type: 'damage' });
   vibratePad(input.pad, settings, 'hurt');
+  vibratePhone(navigator, settings, 'hurt');
   updateVitalsHud();
   if (shieldBroken && player.hp > 0 && player.gearMods.effects.thorns) thornBurst();
   if (player.hp <= 0) {
@@ -831,6 +834,7 @@ function killEnemy(enemy, opts = {}) {
   addCredits(randInt(enemy.info.credits[0], enemy.info.credits[1]) * (RULES[state.layout?.rule]?.credits || 1));
   addXp(enemy.xpValue);
   audio.kill();
+  vibratePhone(navigator, settings, 'kill');
   triggerHitmarker(true, !!opts.isCrit);
   const p = new THREE.Vector3(enemy.x, Math.min(1.4, enemy.height * 0.55), enemy.z);
   sparks.burst(p, '#ffb060', 14, { speedMin: 1.5, speedMax: 5.5, lifeMin: 0.25, lifeMax: 0.55, gravity: -6 });
@@ -2360,6 +2364,7 @@ const animate = guardLoop((now) => {
   tutorial.update(dt);
   training.update(dt);
   wakeLock.sync();
+  updateNotice.sync();
   audio.setMood(musicMood());
   // No music on the title screen; it starts with the run.
   const titleScreen = state.mode === 'menu' || state.mode === 'manual';
@@ -2790,6 +2795,7 @@ const {
 // The screen stays on while you play; it lets go on pause, the title, the end screens
 // and a hidden tab.
 const wakeLock = createWakeLock({ canPlay: () => state.mode === 'playing' && !document.hidden });
+const updateNotice = createUpdateNotice({ el: els.updateNote, button: els.btnUpdateReload, state });
 const tutorial = createTutorial({
   els, settings, state, player, pickups, enemies, activeWeapon, saveSettings: () => saveSettings(),
 });
@@ -2851,7 +2857,7 @@ els.btnEchoEnd.addEventListener('click', echoTime.decline);
 
 // ---------------------------------------------------------------------------
 if (import.meta.env.DEV) window.__game = {
-  audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial, wakeLock,
+  audio, state, player, input, enemies, pickups, bolts, world, exitLine, camera, scene, renderer, composer, scenePass, sceneTarget, tutorial, wakeLock, updateNotice,
   startGame, resetRun, spawnEnemy, applyDamage, killEnemy, handleOnHit, explodeBarrel, meleeStrike, throwBomb, useRelic, useBootDash, updateRelicTimers, updateBootTimers, bombs, beginFloor, endFloor, descendFloor, generateLayout, floorKind,
   bounty: { event: (...args) => bountyEvent(...args), tick: bountyTick },
   renderAccountUI, localCareer, wearFromBag, dropFromBag, damagePlayer, openMarket, buyMarketItem, closeMarket,   tryInteract, localSaveData, applyCloudSave, getCloudStatus, mergeSave, inkPass, bloomPass, applyGraphicsSettings,
@@ -3039,7 +3045,11 @@ boot();
 function registerServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {});
+    watchForUpdate({
+      sw: navigator.serviceWorker,
+      register: navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }),
+      onReady: () => updateNotice.markReady(),
+    });
   });
 }
 registerServiceWorker();

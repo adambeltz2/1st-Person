@@ -26,7 +26,7 @@ import { createRange } from '../src/range.js';
 import { createPresets, PRESET_COUNT } from '../src/presets.js';
 import { createResume } from '../src/resume.js';
 import { echoStats, normalizeEchoes, mergeEchoes, ECHOES_KEY, MAX_ECHOES } from '../src/echoes.js';
-import { readPad, applyDeadzone, vibratePad, PAD_BUTTONS, PAD_ACTIONS, DEFAULT_PAD_BINDINGS, PAD_CANCEL_BUTTON, isPadButton, normalizePadBindings, padButtonLabel, setPadBinding, touchOnlyDevice } from '../src/gamepad.js';
+import { readPad, applyDeadzone, vibratePad, vibratePhone, PAD_BUTTONS, PAD_ACTIONS, DEFAULT_PAD_BINDINGS, PAD_CANCEL_BUTTON, isPadButton, normalizePadBindings, padButtonLabel, setPadBinding, touchOnlyDevice } from '../src/gamepad.js';
 import * as THREE from 'three';
 import { mergeStatic } from '../src/merge.js';
 import { existsSync, readFileSync } from 'node:fs';
@@ -56,6 +56,7 @@ import { campStores, STORE_PILES, MISSIONS, createWar } from '../src/war.js';
 import { createSlowHint, shouldSuggestLowQuality, SLOW_FRAME_MS, SLOW_SECONDS } from '../src/slowframes.js';
 import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.js';
 import { createWakeLock } from '../src/wakelock.js';
+import { createUpdateNotice, watchForUpdate } from '../src/update.js';
 import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, mergeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
 import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
@@ -266,6 +267,12 @@ check('vibration off does nothing', vibratePad(buzzPad, { vibration: false }, 'h
 check('vibration without browser support does nothing', vibratePad({}, { vibration: true }, 'hurt') === false && vibratePad(null, { vibration: true }, 'hurt') === false);
 check('vibration failure is ignored', vibratePad({ vibrationActuator: { playEffect: () => { throw new Error('unsupported'); } } }, { vibration: true }, 'hurt') === false);
 check('vibration plays when on and supported', vibratePad(buzzPad, { vibration: true }, 'hurt') === true && buzz && buzz.type === 'dual-rumble' && buzz.duration > 0);
+const phoneBuzzer = [];
+const buzzNav = { vibrate: (pattern) => { phoneBuzzer.push(pattern); return true; } };
+check('phone vibration off does nothing', vibratePhone(buzzNav, { vibration: false }, 'hurt') === false && phoneBuzzer.length === 0);
+check('phone vibration without browser support does nothing', vibratePhone({}, { vibration: true }, 'hurt') === false && vibratePhone(null, { vibration: true }, 'hurt') === false);
+check('phone vibration failure is ignored', vibratePhone({ vibrate: () => { throw new Error('unsupported'); } }, { vibration: true }, 'hurt') === false);
+check('phone vibration pulses on hurt and kills, and not on shots', vibratePhone(buzzNav, { vibration: true }, 'hurt') === true && phoneBuzzer[0].length === 3 && vibratePhone(buzzNav, { vibration: true }, 'kill') === true && phoneBuzzer[1].length === 1 && vibratePhone(buzzNav, { vibration: true }, 'shoot') === false && phoneBuzzer.length === 2);
 check('no pad gives no input', readPad([null, undefined], []) === null && readPad([], []) === null);
 const tilt = readPad([mockPad([0.9, -1, 0.8, 0], [PAD_BUTTONS.LT, PAD_BUTTONS.RT])], []);
 check('left stick moves and LT sprints', tilt && tilt.moveX > 0.8 && tilt.moveY < -0.9 && tilt.sprint, JSON.stringify(tilt && { mx: tilt.moveX, my: tilt.moveY }));
@@ -430,6 +437,43 @@ const refusedWake = createWakeLock({ canPlay: () => true, nav: () => ({ wakeLock
 refusedWake.sync();
 await new Promise((done) => setTimeout(done, 0));
 check('a refused screen wake lock does not throw or count as held', !refusedWake.held);
+
+// --- New-version notice ------------------------------------------------------
+const noticeState = { mode: 'menu' };
+const noticeEl = { hidden: true, classList: { toggle(cls, on) { if (cls === 'hidden') noticeEl.hidden = on; } } };
+let noticeClicks = 0;
+const noticeButton = { addEventListener(type, fn) { if (type === 'click') noticeButton.click = fn; } };
+const notice = createUpdateNotice({ el: noticeEl, button: noticeButton, state: noticeState, reload: () => { noticeClicks += 1; } });
+notice.sync();
+check('the update notice starts hidden and a click before it is ready does nothing', noticeEl.hidden && !notice.ready() && (noticeButton.click(), noticeClicks === 0));
+notice.markReady();
+check('the update notice shows on the title screen', notice.ready() && !noticeEl.hidden && notice.isShown());
+noticeState.mode = 'playing';
+notice.sync();
+check('the update notice hides during a run', noticeEl.hidden && !notice.isShown());
+noticeState.mode = 'paused';
+notice.sync();
+check('the update notice shows on the pause screen', !noticeEl.hidden && notice.isShown());
+noticeButton.click();
+check('the reload button reloads only after a click', noticeClicks === 1);
+const swFirst = { controller: null, addEventListener(type, fn) { swFirst[type] = fn; } };
+let readyFirst = 0;
+watchForUpdate({ sw: swFirst, register: null, onReady: () => { readyFirst += 1; } });
+swFirst.controllerchange();
+const firstClaim = readyFirst;
+swFirst.controllerchange();
+check('the first service worker claim shows no notice, a later one does', firstClaim === 0 && readyFirst === 1, `${firstClaim},${readyFirst}`);
+const swNext = { controller: {}, addEventListener(type, fn) { swNext[type] = fn; } };
+const regNext = { waiting: null, installing: null, addEventListener(type, fn) { regNext[type] = fn; } };
+let readyNext = 0;
+watchForUpdate({ sw: swNext, register: Promise.resolve(regNext), onReady: () => { readyNext += 1; } });
+await new Promise((done) => setTimeout(done, 0));
+const workerNext = { state: 'installing', addEventListener(type, fn) { workerNext[type] = fn; } };
+regNext.installing = workerNext;
+regNext.updatefound();
+workerNext.state = 'installed';
+workerNext.statechange();
+check('an installed service worker also marks the new version ready', readyNext === 1, `${readyNext}`);
 
 // --- Slow-frame low-quality hint ---------------------------------------------
 // Frames must stay slow for a few seconds in a row before the hint asks.
