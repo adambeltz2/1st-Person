@@ -25,6 +25,7 @@ export const TROPHIES = [
   { id: 'champion', name: 'Champion', desc: 'Become champion.' },
   { id: 'face-yourself', name: 'Face Yourself', desc: 'Defeat your echo.' },
   { id: 'back-again', name: 'Back Again', desc: 'Die 10 times.' },
+  { id: 'second-wind', name: 'Second Wind', desc: 'Rise again with echo time.' },
 ];
 
 export const TROPHY_IDS = TROPHIES.map((t) => t.id);
@@ -69,7 +70,7 @@ export function isUnlocked(raw, id) {
 // Apply one game event. Returns the new save and the ids unlocked by this event.
 // Events: kill { kind, headshots, meleeKills, barrelKills }, floor { depth, swiftFloors, clean },
 // depth { depth }, legendary, loadout { worn, weapons }, scrap { count }, credits { amount },
-// champion, death.
+// champion, death, rise.
 export function applyTrophyEvent(raw, event) {
   const save = normalizeTrophies(raw);
   const got = [];
@@ -115,6 +116,9 @@ export function applyTrophyEvent(raw, event) {
       break;
     case 'champion':
       unlock('champion');
+      break;
+    case 'rise':
+      unlock('second-wind');
       break;
     case 'death':
       save.counters.deaths = count(save.counters.deaths + 1, 1e9);
