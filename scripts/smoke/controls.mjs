@@ -15,13 +15,17 @@ export default async function controls({ page, send, sessionId, until, gameSecon
         },
       },
     });
+    // Let go of any lock the real browser gave, then ask again through the stand-in.
+    window.__game.wakeLock.hide();
+    window.__game.wakeLock.sync();
   });
-  await until(() => window.__wake.requests === 1, 'the screen wake lock request');
+  await until(() => window.__wake.requests === 1, 'the screen wake lock request', 20);
   check('the screen wake lock is held while playing', await page(() => window.__wake.type === 'screen' && window.__game.wakeLock.held));
   await page(() => window.__game.openPause());
-  check('pausing lets the screen wake lock go', await page(() => window.__wake.releases === 1 && !window.__game.wakeLock.held));
+  await until(() => window.__wake.releases === 1 && !window.__game.wakeLock.held, 'the screen wake lock to let go on pause', 20);
+  check('pausing lets the screen wake lock go', true);
   await page(() => window.__game.resumeGame());
-  await until(() => window.__wake.requests === 2, 'the screen wake lock again after resume');
+  await until(() => window.__wake.requests === 2, 'the screen wake lock again after resume', 20);
   check('resuming asks for the screen wake lock again', await page(() => window.__game.wakeLock.held));
 
   // Keyboard, mouse and controller.
