@@ -233,7 +233,7 @@ export function createWeapons({
   }
 
   // Each kind of gun has its own slot. Walking over one (`auto`) puts it there when it
-  // is better than what you have and stores it otherwise. Taking one by hand equips it.
+  // is better than what you have, and switches to it; otherwise it is stored. Taking one by hand equips it.
   function pickupWeapon(pickup, auto = false) {
     if (!pickup || pickup.kind !== 'weapon' || !pickups.includes(pickup)) return;
     const w = pickup.weapon;
@@ -249,7 +249,9 @@ export function createWeapons({
     }
     player.weapons[idx] = w;
     lendAmmo(w);
+    // An upgrade flips to your hands. A first gun of a kind waits in its slot.
     if (!auto || idx === player.slot || !activeWeapon()) equipWeapon(idx, false);
+    else if (old) equipWeapon(idx, true);
     else updateHudWeapons();
     onWeaponPicked(w);
     if (!old) return;
