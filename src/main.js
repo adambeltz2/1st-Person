@@ -41,7 +41,7 @@ import { createInkPass } from './grit.js';
 import { createEnemyModel, preloadEnemyModels, ENEMY_INFO, cantorSlowFactor, CANTOR_SLOW_RADIUS } from './enemies.js';
 import { dressEnemy } from './variants.js';
 import { AudioEngine } from './audio.js';
-import { vibratePad, touchOnlyDevice } from './gamepad.js';
+import { vibratePad, vibratePhone, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
 import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
@@ -728,6 +728,7 @@ function damagePlayer(amount, srcX, srcZ) {
   if (state.mode === 'playing' && state.waveInProgress) state.run.floorHurt = true;
   bountyEvent({ type: 'damage' });
   vibratePad(input.pad, settings, 'hurt');
+  vibratePhone(navigator, settings, 'hurt');
   updateVitalsHud();
   if (shieldBroken && player.hp > 0 && player.gearMods.effects.thorns) thornBurst();
   if (player.hp <= 0) {
@@ -827,6 +828,7 @@ function killEnemy(enemy, opts = {}) {
   addCredits(randInt(enemy.info.credits[0], enemy.info.credits[1]) * (RULES[state.layout?.rule]?.credits || 1));
   addXp(enemy.xpValue);
   audio.kill();
+  vibratePhone(navigator, settings, 'kill');
   triggerHitmarker(true, !!opts.isCrit);
   const p = new THREE.Vector3(enemy.x, Math.min(1.4, enemy.height * 0.55), enemy.z);
   sparks.burst(p, '#ffb060', 14, { speedMin: 1.5, speedMax: 5.5, lifeMin: 0.25, lifeMax: 0.55, gravity: -6 });

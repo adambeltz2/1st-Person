@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - On a phone or tablet the screen stays on while you play. It lets go on pause, on the title screen, on the end screens and when you switch tabs.
+- On a phone, a short buzz tells you when you are hurt and when you kill an enemy. The VIBRATION button on the pause screen turns it on; the gamepad uses the same switch.
 
 ## [1.64.0] - 2027-01-01
 

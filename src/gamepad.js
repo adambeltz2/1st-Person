@@ -121,6 +121,30 @@ export function vibratePad(pad, settings, kind = 'hit') {
   }
 }
 
+// Phone vibration: short pulses on hurt and on kills. `navigator.vibrate` takes a
+// pattern in milliseconds. The same `vibration` setting turns both the phone and a
+// controller on or off, so the save shape does not change. `nav` mirrors `navigator`.
+const PHONE_VIBRATION = {
+  hurt: [45, 40, 45],
+  kill: [18],
+};
+const PHONE_GAP = { hurt: 120, kill: 45 }; // ms before the same pulse can play again
+const lastPhoneBuzz = {};
+export function vibratePhone(nav, settings, kind = 'hurt') {
+  if (!settings || !settings.vibration || !nav || typeof nav.vibrate !== 'function') return false;
+  const pattern = PHONE_VIBRATION[kind];
+  if (!pattern) return false;
+  const now = Date.now();
+  if (now - (lastPhoneBuzz[kind] || 0) < (PHONE_GAP[kind] || 0)) return false;
+  try {
+    if (nav.vibrate(pattern) === false) return false;
+    lastPhoneBuzz[kind] = now;
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
 // Read the first connected pad into game actions.
 // prevButtons is the button map from the last frame, used for "just pressed" edges.
 // options.deadzone sets the stick threshold; it defaults to 0.18.
