@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.67.0] - 2027-01-02
+
 ### Added
 
 - The Ash Wyrm, a dragon to battle, under Boss Practice on the title screen. It bites and sweeps its tail, takes wing and breathes lines of fire that rocks can stop, and falls when you shoot out its wings.
