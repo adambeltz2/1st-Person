@@ -9,6 +9,7 @@ export const PRACTICE = {
   tyrant: { name: 'THE BELL TYRANT', depth: 5, rarity: 'rare' },
   pulpit: { name: 'THE PULPIT', depth: 10, rarity: 'epic' },
   mother: { name: 'THE IRON MOTHER', depth: 9, rarity: 'rare', kind: 'arena' },
+  wyrm: { name: 'THE ASH WYRM', depth: 9, rarity: 'epic', kind: 'arena' },
 };
 export const PRACTICE_BEST_KEY = 'dust-and-bone-practice-v1';
 const LEAVE_SECONDS = 2.5; // time to watch the boss go down

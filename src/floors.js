@@ -135,6 +135,8 @@ export function createFloors({
     layout.theme = themeFor(n, state.seed.seed);
     if (!state.war && !state.practice && layout.kind !== 'boss') applyRule(layout, floorRule(n, state.seed));
     if (state.practice === 'mother') { layout.land = 'salt'; mothersFlats(layout); }
+    // The dragon fights over the same kind of ground: open, with rocks to hide behind.
+    if (state.practice === 'wyrm') { layout.land = 'salt'; mothersFlats(layout, 'wyrm'); }
     // Build the enemy models this floor uses now, during the floor load, so they do
     // not stall a frame when a pack wakes. Kinds not built yet are made on first spawn.
     const kinds = new Set();

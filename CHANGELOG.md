@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- The Ash Wyrm, a dragon to battle, under Boss Practice on the title screen. It bites and sweeps its tail, takes wing and breathes lines of fire that rocks can stop, and falls when you shoot out its wings.
+
 ### Changed
 
 - Enemies move more naturally: they speed up and slow down, step in time with the ground they cover, lean into a sidestep, shift their weight when still and no longer stand inside one another.

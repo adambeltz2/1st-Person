@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { clamp } from './render.js';
 import { createRigMoves } from './rigmoves.js';
+import { createWyrmMoves } from './dragon.js';
 
 export const SWEEP_RADIUS = 7.5;
 export const SWEEP_HALF_ARC = 1.75; // radians either side of where the Tyrant faces
@@ -21,6 +22,10 @@ export function createBossMoves({
   const rig = createRigMoves({
     state, player, audio, sparks, dust, damagePlayer, resolveEnemyCircle, resolvePlayer, showBanner, addShake,
     fan: (e) => fan(e, ...towardPlayer(e)),
+  });
+  const wyrm = createWyrmMoves({
+    state, player, audio, sparks, dust, damagePlayer, resolveEnemyCircle, showBanner, addShake,
+    rocks: () => state.layout?.obstacles || [],
   });
   const towardPlayer = (e) => {
     const dx = player.pos.x - e.x, dz = player.pos.z - e.z, d = Math.hypot(dx, dz) || 1;
@@ -39,6 +44,11 @@ export function createBossMoves({
       e.preacher = { hp, maxHp: hp }; // the wheels
       e.summonsAt = [0.66, 0.33];
       rig.setup(e);
+    }
+    if (e.info.wyrm) {
+      const hp = Math.round(e.maxHp * 0.22);
+      e.preacher = { hp, maxHp: hp }; // the wings
+      wyrm.setup(e);
     }
     els.bossPreacher.classList.toggle('hidden', !e.preacher);
   }
@@ -160,6 +170,7 @@ export function createBossMoves({
   // --- Each frame ------------------------------------------------------------
   function update(e, dt, { dist, nx, nz, gx, gz, slowMul }) {
     if (e.info.rig) return rig.update(e, dt, { dist, slowMul });
+    if (e.info.wyrm) return wyrm.update(e, dt, { dist, slowMul });
     const out = { moveX: 0, moveZ: 0, moveSpeed: 0, attackT: null, attackType: null };
     e.chargeCooldown -= dt;
     e.strafeTimer -= dt;
@@ -226,7 +237,9 @@ export function createBossMoves({
     e.flash = 1;
     state.run.damageDealt += dealt;
     if (opts.hitPoint) spawnFloater(new THREE.Vector3(opts.hitPoint.x, opts.hitPoint.y + 0.22, opts.hitPoint.z), dealt, opts.isCrit ? 'crit' : '');
-    if (p.hp <= 0 && e.info.rig) {
+    if (p.hp <= 0 && e.info.wyrm) {
+      wyrm.wingsBroken(e);
+    } else if (p.hp <= 0 && e.info.rig) {
       rig.wheelsBroken(e);
     } else if (p.hp <= 0) {
       e.berserk = true;
@@ -245,7 +258,7 @@ export function createBossMoves({
   function drawBar(boss) {
     if (!boss.preacher) return;
     els.bossPreacherFill.style.width = `${clamp((boss.preacher.hp / boss.preacher.maxHp) * 100, 0, 100)}%`;
-    const [whole, broken] = boss.info.rig ? ['WHEELS', 'WHEELS BROKEN · STRANDED'] : ['PREACHER', 'PREACHER DOWN · BERSERK'];
+    const [whole, broken] = boss.info.wyrm ? ['WINGS', 'WINGS BROKEN · GROUNDED'] : boss.info.rig ? ['WHEELS', 'WHEELS BROKEN · STRANDED'] : ['PREACHER', 'PREACHER DOWN · BERSERK'];
     els.bossPreacherName.textContent = boss.preacher.hp > 0 ? whole : broken;
   }
 

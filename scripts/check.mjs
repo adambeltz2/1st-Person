@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { laneReach, inLane, wantsAir, LANE_LENGTH } from '../src/dragon.js';
 import { glide, leanFor, spread, LEAN_MAX } from '../src/gait.js';
 import { knockBack, LEAP_STUN, LEAP_BOSS_STUN } from '../src/powers.js';
 import { isBetterGear } from '../src/loot.js';
@@ -538,6 +539,9 @@ const held = [{ x: 0, z: 0, radius: 0.5, info: { boss: true } }, { x: 0.1, z: 0,
 spread(held, 1);
 check('enemies move apart and a boss is never shoved', Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 1 && held[0].x === 0 && held[1].x === 0.1);
 check('the lean into a sidestep stays small', leanFor(100, 0, 0) === -LEAN_MAX && leanFor(0, 5, 0) === 0);
+const rock = [{ x: 0, z: 10, r: 1.7 }];
+check('a rock stops the dragon\'s fire and shelters what is behind it', laneReach(0, 0, 0, rock) === 10 && laneReach(0, 0, Math.PI, rock) === LANE_LENGTH && inLane(0, 6, 0, 0, 0, 10) && !inLane(0, 14, 0, 0, 0, 10) && !inLane(4, 6, 0, 0, 0, 10));
+check('the dragon flies only while hurt, strong enough and winged', !wantsAir(1, true) && wantsAir(0.5, true) && !wantsAir(0.5, false) && !wantsAir(0.2, true));
 check('sigil cards name the power and cooldown', sigilPowerText(plainSigil) === 'Hold the Bell · 45s cooldown' && sigilPowerText(hareSigil) === "Hare's Leap · 60s cooldown" && sigilPowerText(null) === '' && sigilPowerText(generateGear({ slot: 'boots' })) === '' && gearCardHTML(plainSigil).includes('POWER: Hold the Bell · 45s cooldown') && gearCardHTML(hareSigil).includes("POWER: Hare's Leap · 60s cooldown") && !gearCardHTML(generateGear({ slot: 'boots', rarity: 'common', level: 1 })).includes('POWER:'));
 check('sigil power numbers stay modest', SIGIL_POWERS.bell.cooldown === 45 && SIGIL_POWERS.hare.cooldown === 60 && RELIC_CLOCK_STOP === 3 && RELIC_BELL_COOLDOWN === 45 && RELIC_HARE_CLOCK === 4 && RELIC_HARE_SPEED === 0.2 && RELIC_HARE_SPEED_TIME === 2 && RELIC_HARE_COOLDOWN === 60);
 check('the cooldown helper counts down and stops at zero', tickRelicCooldown(45, 10) === 35 && tickRelicCooldown(0.5, 1) === 0 && tickRelicCooldown(10, -3) === 10 && tickRelicCooldown(-5, 1) === 0);
