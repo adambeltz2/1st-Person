@@ -461,11 +461,13 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const boss = !!ENEMY_INFO[kind].boss;
   const strideFreq = kind === 'husk' ? 6.5 : boss ? 5.2 : 9.5;
   const swingAmt = boss ? 0.34 : kind === 'husk' ? 0.5 : 0.72;
-  const sw = Math.sin(time * strideFreq + phase) * swingAmt * move;
+  // Legs follow the ground covered, so a slowed enemy steps slower instead of sliding.
+  const gait = opts.stride === undefined ? time * strideFreq : (opts.stride * strideFreq) / (ENEMY_INFO[kind].speed || 1);
+  const sw = Math.sin(gait + phase) * swingAmt * move;
   if (p.legL) p.legL.rotation.x = sw;
   if (p.legR) p.legR.rotation.x = -sw;
 
-  const bob = Math.abs(Math.sin(time * strideFreq + phase)) * (kind === 'husk' ? 0.06 : 0.04) * move;
+  const bob = Math.abs(Math.sin(gait + phase)) * (kind === 'husk' ? 0.06 : 0.04) * move;
   const float = boss ? Math.sin(time * 1.6 + phase) * 0.025 : 0; // heavy breathing
   p.body.position.y = p.bodyBaseY + bob + float;
 
@@ -475,13 +477,13 @@ export function animateEnemy(model, dt, time, opts = {}) {
   let armRTarget = p.armBase.R ?? 0;
 
   if (kind === 'bomber') {
-    armLTarget += Math.sin(time * strideFreq + phase) * 0.4 * move;
-    armRTarget -= Math.sin(time * strideFreq + phase) * 0.4 * move;
+    armLTarget += Math.sin(gait + phase) * 0.4 * move;
+    armRTarget -= Math.sin(gait + phase) * 0.4 * move;
     // The fuse spark flickers, and swells once it is lit.
     if (p.core) p.core.scale.setScalar(1 + Math.sin(time * (opts.lit ? 46 : 14) + phase) * 0.3 + (opts.lit ? 1.1 : 0));
   } else if (kind === 'stalker' || kind === 'husk') {
-    armLTarget += Math.sin(time * strideFreq + phase) * 0.26 * move;
-    armRTarget -= Math.sin(time * strideFreq + phase) * 0.26 * move;
+    armLTarget += Math.sin(gait + phase) * 0.26 * move;
+    armRTarget -= Math.sin(gait + phase) * 0.26 * move;
     if (t !== undefined && t !== null) {
       const raiseAmt = kind === 'husk' ? 2.0 : 1.75;
       const c = attackCurve(t, 0.46, 0.2, 0.34);
@@ -497,8 +499,8 @@ export function animateEnemy(model, dt, time, opts = {}) {
       armRTarget = p.armBase.R + offset;
     }
   } else if (kind === 'choirman' || kind === 'shade') {
-    armLTarget += Math.sin(time * strideFreq + phase) * 0.25 * move;
-    armRTarget += Math.sin(time * strideFreq + phase) * 0.07 * move;
+    armLTarget += Math.sin(gait + phase) * 0.25 * move;
+    armRTarget += Math.sin(gait + phase) * 0.07 * move;
     if (p.gun) p.gun.position.z = p.gunBaseZ - (opts.recoil || 0) * 0.1;
     lean -= (opts.recoil || 0) * 0.025;
   } else if (kind === 'cantor') {
@@ -509,7 +511,7 @@ export function animateEnemy(model, dt, time, opts = {}) {
     // The Pulpit walks on its knuckles, so its arms stride; the Tyrant's only sway.
     const type = opts.attackType;
     const running = type === 'charge';
-    const step = running ? Math.sin(time * 15 + phase) * 0.55 : Math.sin(time * strideFreq + phase) * move * (kind === 'pulpit' ? 0.3 : 0.1);
+    const step = running ? Math.sin(time * 15 + phase) * 0.55 : Math.sin(gait + phase) * move * (kind === 'pulpit' ? 0.3 : 0.1);
     armLTarget -= step;
     armRTarget += step;
     if (running) {
@@ -554,7 +556,9 @@ export function animateEnemy(model, dt, time, opts = {}) {
   p.body.rotation.x = p.leanNow - back * 0.34;
   p.body.rotation.y = -(opts.kickSide || 0) * kick * 0.4;
   const stagger = opts.stagger || 0;
-  p.body.rotation.z = Math.sin(time * 48 + phase) * 0.13 * stagger;
+  // Standing still, it shifts its weight from foot to foot.
+  const idle = boss ? 0 : Math.sin(time * 1.3 + phase) * 0.028 * Math.max(0, 1 - move);
+  p.body.rotation.z = Math.sin(time * 48 + phase) * 0.13 * stagger + idle;
   if (p.head) {
     p.headNow = damp(p.headNow ?? p.head.rotation.x, boss ? -0.05 : 0.02, 5, dt);
     p.head.rotation.x = p.headNow - back * (opts.kickHead ? 0.8 : 0.18);
