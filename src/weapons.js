@@ -4,6 +4,7 @@ import { RARITIES, rarityOf, elementOf, salvageRefund } from './loot.js';
 import { vibratePad } from './gamepad.js';
 import { GUN_SLOTS, STORE_LIMIT, slotFor, isBetter } from './slots.js';
 import { bufferedClick } from './run.js';
+import { RULES } from './rules.js';
 import { clamp } from './render.js';
 
 export function createWeapons({
@@ -161,6 +162,12 @@ export function createWeapons({
     }
     const w = activeWeapon();
     if (!w) { input.fireJustPressed = false; return; }
+    // SIDEARM ONLY: other guns stay silent for the floor.
+    if (RULES[state.layout?.rule]?.pistolOnly && w.type !== 'pistol') {
+      if (input.fireJustPressed) { audio.empty(); showToast('SIDEARM ONLY · Only pistols fire on this floor.', 1500); }
+      input.fireJustPressed = false;
+      return;
+    }
     // A semi-automatic gun keeps a click for a moment if the gun is not ready yet.
     const want = w.auto ? input.fireHeld : bufferedClick(performance.now(), input.fireBufferedAt, input.fireJustPressed);
     if (want && player.fireCooldown <= 0 && player.swapTimer <= 0) {

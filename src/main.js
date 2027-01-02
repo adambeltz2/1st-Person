@@ -15,7 +15,7 @@ import { generateLayout, floorKind, clockGrade, clockCarry, CHAMPIONS } from './
 import { createEchoes, ECHOES_KEY } from './echoes.js';
 import { createChampion } from './champion.js';
 import { createWar, WAR_KEY } from './war.js';
-import { createPractice } from './practice.js';
+import { createPractice, PRACTICE_BEST_KEY } from './practice.js';
 import { createCodex } from './codex.js';
 import { createHistory, HISTORY_KEY } from './history.js';
 import { createWhatsNew, PLAYED_KEYS } from './whatsnew.js';
@@ -26,9 +26,9 @@ import { createAutoQuality } from './autoquality.js';
 import { createBrightnessPass } from './brightness.js';
 import { createPowerDemo } from './powerdemo.js';
 import { createPowerFx, knockBack, LEAP_TIME, LEAP_REACH } from './powers.js';
-import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
+import { createOptions, KEYBIND_HELP, PADBIND_HELP, ACCESS_KEY } from './options.js';
 import { QUALITY, pixelCap, shadowSize, PHONE } from './quality.js';
-import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
+import { encodeSave, decodeSave, mergeTransfer, transferReport, normalizePractice, mergePractice } from './transfer.js';
 import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
 import { createSlowHint, shouldSuggestLowQuality } from './slowframes.js';
@@ -49,7 +49,7 @@ import { AudioEngine } from './audio.js';
 import { vibratePad, vibratePhone, touchOnlyDevice } from './gamepad.js';
 import { normalizeSettings } from './settings.js';
 import { actionKeyLabel, isActionDown } from './keys.js';
-import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText } from './run.js';
+import { parseSeed, randomSeed, dailySeed, weeklySeed, betterDaily, betterWeekly, readSeedLink, localDay, updateStreak, currentStreak, streakText, streakReward, secondsText } from './run.js';
 import { BOUNTIES, chooseBounty, chooseWarBounty, applyBountyEvent, resolveBountyAtClear, bountyRewardText, bountyProgressText } from './bounties.js';
 import { makeSparkTexture, clamp, lerp, damp, randRange, outlineMaterial } from './render.js';
 import { menuCardHTML } from './ui.js';
@@ -256,6 +256,7 @@ const SETTINGS_KEY = 'dust-and-bone-settings-v1';
 const DAILY_KEY = 'dust-and-bone-daily-v1';
 const WEEKLY_KEY = 'dust-and-bone-weekly-v1';
 const STREAK_KEY = 'dust-and-bone-streak-v1';
+const STREAK_REWARD_KEY = 'dust-and-bone-streak-reward-v1'; // highest streak milestone paid
 
 function readStorage(key, fallback) {
   try {
@@ -1178,11 +1179,13 @@ function updatePlayer(dt, t) {
     player.bobTime += dt * 1.1;
   }
   // Shield recharge: only plating gives a shield. Gear can shorten the wait and speed the refill.
+  // NO RECHARGE stops the refill for the floor; clearing a floor still fills it again.
   const shieldDelay = 3.4 * (1 - clamp((gm.delay || 0) / 100, 0, 0.6));
-  if (player.maxShield > 0 && state.time - player.lastHurt > shieldDelay && player.shield < player.maxShield && player.hp > 0) {
+  const noRecharge = !!RULES[state.layout?.rule]?.noRecharge;
+  if (player.maxShield > 0 && !noRecharge && state.time - player.lastHurt > shieldDelay && player.shield < player.maxShield && player.hp > 0) {
     if (!player.shieldRecharging) { player.shieldRecharging = true; audio.shieldRecharge(); }
     player.shield = Math.min(player.maxShield, player.shield + 20 * (1 + (gm.recharge || 0) / 100) * dt);
-  } else if (player.maxShield <= 0 || state.time - player.lastHurt <= shieldDelay) {
+  } else if (player.maxShield <= 0 || noRecharge || state.time - player.lastHurt <= shieldDelay) {
     player.shieldRecharging = false;
   }
   player.recoilPitch = damp(player.recoilPitch, 0, 9, dt);
@@ -1475,10 +1478,29 @@ function saveWeeklyResult() {
   writeStorage(WEEKLY_KEY, betterWeekly(readStorage(WEEKLY_KEY, null), result));
 }
 // A cleared Daily Pit floor counts once for the player's local day. Device only.
+// The 3, 7 and 30-day milestones unlock trophies and pay credits once.
 function saveDailyStreak() {
   const s = state.seed;
   if (s.kind !== 'daily' || !state.run.startedAt) return;
-  writeStorage(STREAK_KEY, updateStreak(readStorage(STREAK_KEY, null), localDay()));
+  const next = updateStreak(readStorage(STREAK_KEY, null), localDay());
+  writeStorage(STREAK_KEY, next);
+  trophies.event({ type: 'streak', days: next.count });
+  const paid = Number(readStorage(STREAK_REWARD_KEY, 0)) || 0;
+  const reward = streakReward(paid, next.count);
+  if (reward.paid !== paid) writeStorage(STREAK_REWARD_KEY, reward.paid);
+  if (reward.credits > 0) {
+    addCredits(reward.credits);
+    showToast(`DAILY STREAK · ${next.count} DAYS · +${reward.credits} CREDITS`, 3200);
+  }
+}
+// Best practice times on the title, read from storage. The practice panel keeps its
+// own copy in memory, so an imported best is shown from here.
+function refreshPracticeBests() {
+  const bests = normalizePractice(readStorage(PRACTICE_BEST_KEY, null));
+  for (const el of els.practicePanel.querySelectorAll('[data-best]')) {
+    const t = bests[el.dataset.best];
+    el.textContent = typeof t === 'number' ? `BEST ${secondsText(t)}` : 'BEST —';
+  }
 }
 function refreshDailyUI() {
   const best = readStorage(DAILY_KEY, null);
@@ -1889,6 +1911,11 @@ function openTransfer(mode) {
       trophies: readStorage(TROPHY_KEY, null),
       echoes: readStorage(ECHOES_KEY, null),
       history: readStorage(HISTORY_KEY, []),
+      daily: readStorage(DAILY_KEY, null),
+      weekly: readStorage(WEEKLY_KEY, null),
+      streak: readStorage(STREAK_KEY, null),
+      practice: readStorage(PRACTICE_BEST_KEY, null),
+      access: readStorage(ACCESS_KEY, null),
     });
     setTransferStatus('Code ready. Copy or download it.');
   } else {
@@ -1953,6 +1980,11 @@ function importTransferCode() {
     trophies: readStorage(TROPHY_KEY, null),
     echoes: readStorage(ECHOES_KEY, null),
     history: readStorage(HISTORY_KEY, []),
+    daily: readStorage(DAILY_KEY, null),
+    weekly: readStorage(WEEKLY_KEY, null),
+    streak: readStorage(STREAK_KEY, null),
+    practice: readStorage(PRACTICE_BEST_KEY, null),
+    access: readStorage(ACCESS_KEY, null),
   }, decoded);
   record.bestWave = merged.record.bestWave;
   record.totalKills = merged.record.totalKills;
@@ -1968,9 +2000,16 @@ function importTransferCode() {
   writeStorage(TROPHY_KEY, merged.trophies);
   writeStorage(ECHOES_KEY, merged.echoes);
   writeStorage(HISTORY_KEY, merged.history);
+  if (merged.daily) writeStorage(DAILY_KEY, merged.daily);
+  if (merged.weekly) writeStorage(WEEKLY_KEY, merged.weekly);
+  if (merged.streak) writeStorage(STREAK_KEY, merged.streak);
+  if (Object.keys(merged.practice).length) writeStorage(PRACTICE_BEST_KEY, merged.practice);
+  applyAccess(merged.access);
   pushCloudSave();
   trophies.render();
   refreshRecordUI();
+  refreshDailyUI();
+  refreshPracticeBests();
   syncSettingsUI(false);
   renderKeybinds();
   updateHudWeapons();
@@ -2612,6 +2651,7 @@ function registerEvents() {
   els.btnPractice.addEventListener('click', () => {
     els.practiceResult.textContent = '';
     els.practicePanel.classList.toggle('hidden');
+    refreshPracticeBests();
     ensurePadFocus();
   });
   for (const btn of els.practicePanel.querySelectorAll('[data-fight]')) btn.addEventListener('click', () => { startGame({ practice: btn.dataset.fight }); });
@@ -2702,7 +2742,7 @@ const {
 
 const {
   preview, suggestQuality, needsQuietCheck,
-  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality,
+  registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality, applyAccess,
 } = createOptions({
   els, state, settings, input, audio, readStorage, writeStorage, saveSettings, applyGraphicsSettings, setBrightness: (value) => brightnessPass.set(value),
   updateHudWeapons: (...args) => updateHudWeapons(...args),
@@ -2718,6 +2758,7 @@ const autoQuality = createAutoQuality({
 const board = createBoard({
   els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date,
   fetchBoard, joinBoard, leaveBoard, signIn: () => signInWithGoogle(),
+  onJoin: () => trophies.event({ type: 'board' }),
 });
 // No database in this build means no scoreboard.
 document.querySelector('#btn-board').classList.toggle('hidden', !cloudReady);
@@ -2834,7 +2875,19 @@ const champion = createChampion({ els, readStorage, writeStorage, removeStorage,
 const practice = createPractice({
   els, state, player, beginFloor: (...args) => beginFloor(...args), clearFloorEntities: (...args) => clearFloorEntities(...args), equipWeapon: (...args) => equipWeapon(...args), refreshGearMods,
   updateHud: () => { updateHudWeapons(); updateVitalsHud(); updateCreditsHud(); },
-  quitToTitle, showBanner, readStorage, writeStorage,
+  quitToTitle, showBanner, readStorage,
+  // Keep the practice panel's memory equal to the saved bests, so an imported best
+  // time or a later slower win never replaces a faster time.
+  writeStorage: (key, value) => {
+    if (key === PRACTICE_BEST_KEY && value && typeof value === 'object') {
+      const merged = mergePractice(readStorage(key, null), value);
+      for (const id of Object.keys(value)) delete value[id];
+      Object.assign(value, merged);
+      writeStorage(key, merged);
+      return;
+    }
+    writeStorage(key, value);
+  },
 });
 
 const war = createWar({
@@ -2843,6 +2896,7 @@ const war = createWar({
   updateHud: () => { updateVitalsHud(); updateCreditsHud(); updateKillsHud(); updateHudWeapons(); },
   releaseControls, requestLock: (...args) => requestLock(...args), clearKeys: (...args) => clearKeys(...args), ensurePadFocus: (...args) => ensurePadFocus(...args),
   audio, showBanner, endScreenReady, champion,
+  onWin: (info) => { trophies.event({ type: 'mission', mission: info.mission }); trophies.event({ type: 'rank', rank: info.rank }); },
 });
 
 const history = createHistory({
@@ -3085,6 +3139,7 @@ function setupTouch() {
     onTarget: crosshairOnEnemy,
     nearTargets: enemiesInSight,
     autoButton: document.querySelector('#btn-auto-fire'),
+    leftHanded: () => !!readStorage(ACCESS_KEY, null)?.leftHanded,
     ammo: () => { const w = activeWeapon(); return !w ? '' : w.infinite ? '∞' : w.mag; },
     available: {
       use: () => !!state.nearestPickup,

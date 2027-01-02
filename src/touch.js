@@ -1,5 +1,6 @@
-// Touch controls for phones and tablets: a stick under the left thumb, drag to look on
-// the right, and buttons for everything a keyboard would do.
+// Touch controls for phones and tablets: a stick under the left thumb (under the
+// right thumb when left-handed), drag to look on the other side, and buttons for
+// everything a keyboard would do.
 
 const STICK_RADIUS = 56; // px of thumb travel for full speed
 const SPRINT_AT = 1.35; // drag this far past full to sprint
@@ -14,6 +15,11 @@ export function stickInput(dx, dy, radius = STICK_RADIUS) {
   if (far < 0.15) return { moveX: 0, moveY: 0, sprint: false };
   const scale = far > 1 ? 1 / far : 1;
   return { moveX: (dx / radius) * scale, moveY: (dy / radius) * scale, sprint: far >= SPRINT_AT && dy < 0 };
+}
+
+// Which side of the screen starts the walking stick. Left-handed players get it on the right.
+export function stickSide(clientX, width, leftHanded = false) {
+  return leftHanded ? clientX > width * 0.55 : clientX < width * 0.45;
 }
 
 // Slow drags stay fine for aiming; quick flicks turn further.
@@ -33,7 +39,7 @@ export function aimAssist(yaw, pitch, dx, dy, dz, dt) {
   return { yaw: turn * part, pitch: tilt * part };
 }
 
-export function createTouch({ root, state, input, player, settings, lookScale, clamp, actions, available, ammo, onTarget, nearTargets, autoButton }) {
+export function createTouch({ root, state, input, player, settings, lookScale, clamp, actions, available, ammo, onTarget, nearTargets, autoButton, leftHanded = () => false }) {
   const stick = root.querySelector('#touch-stick');
   const knob = stick.querySelector('i');
   const rounds = root.querySelector('#touch-ammo');
@@ -114,7 +120,7 @@ export function createTouch({ root, state, input, player, settings, lookScale, c
         actions[action]?.();
         if (state.mode !== 'playing') { ghostFinger = e.pointerId; ghostUntil = Infinity; }
       }
-    } else if (e.clientX < window.innerWidth * 0.45 && ![...fingers.values()].some((o) => o.kind === 'stick')) {
+    } else if (stickSide(e.clientX, window.innerWidth, leftHanded()) && ![...fingers.values()].some((o) => o.kind === 'stick')) {
       f.kind = 'stick';
       stick.style.left = `${e.clientX}px`;
       stick.style.top = `${e.clientY}px`;

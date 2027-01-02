@@ -9,15 +9,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Added
 
 - The Ash Wyrm, a dragon to battle, under Boss Practice on the title screen. It bites and sweeps its tail, takes wing and breathes lines of fire that rocks can stop, and falls when you shoot out its wings.
+- Three new twists for endless floors, the Daily Pit and the Weekly Challenge: SHORT FUSE (−35% Ash Clock, +50% XP), NO RECHARGE (your shield does not refill during a floor, +30% credits) and SIDEARM ONLY (only pistols fire on the floor, +40% XP).
+- Seven new trophies: War Party, Blade and Warbringer for war camp missions and rank; Three Days Running, Full Week and Month of Dust for the Daily Pit streak; and On the Board for joining the Scoreboard.
+- Daily streak rewards: a 3, 7 or 30-day Daily Pit streak pays 50, 150 or 500 credits once.
+- A LEFT-HANDED TOUCH switch on the pause screen: the walking stick moves under the right thumb and the touch buttons move to the left.
 
 ### Changed
 
 - Enemies move more naturally: they speed up and slow down, step in time with the ground they cover, lean into a sidestep, shift their weight when still and no longer stand inside one another.
 - Sigil powers you can see. Hold the Bell now freezes every enemy and enemy shot for 3 seconds, not just the clock. Hare's Leap lunges you forward and throws nearby enemies back. In the safe room they work on the practice targets, without the lunge.
+- Save transfer codes now also carry the Daily Pit and Weekly Challenge bests, the daily streak, boss practice best times, and the colorblind and captions switches. Old codes still import.
+- Importing a save code keeps the faster boss practice time and shows it on the title panel.
+- CI runs the browser test in six groups side by side instead of three, split into smaller areas, so each run finishes faster.
 
 ### Fixed
 
 - On a phone, the safe room line no longer runs under the Bag button.
+- The campaign doc no longer says the war party is saved on this device only.
 
 ## [1.66.1] - 2027-01-02
 

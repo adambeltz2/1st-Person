@@ -1,14 +1,17 @@
-// Save transfer: a text code with local records, settings, trophies, echoes and
-// run history. The code never holds the Daily Pit best, the daily streak or the
-// Weekly Challenge best.
+// Save transfer: a text code with local records, settings, trophies, echoes, run
+// history, the Daily Pit and Weekly Challenge bests, the daily streak, boss practice
+// best times, and the colorblind and captions switches.
 import { normalizeSettings } from './settings.js';
 import { TROPHY_IDS, normalizeTrophies, mergeTrophies } from './trophies.js';
 import { normalizeHistory, mergeHistory } from './history.js';
 import { normalizeEchoes, mergeEchoes } from './echoes.js';
+import { normalizeStreak, normalizeDailyBest, normalizeWeeklyBest, mergeDailyBest, mergeWeeklyBest, mergeStreak } from './run.js';
 
 export const TRANSFER_PREFIX = 'DB1-';
 const CODE_MAX = 100000; // room for a full run history, echoes with guns and every trophy
 const RECORD_MAX = { bestWave: 9999, totalKills: 1e9, legendaries: 1e9 };
+const PRACTICE_MAX = 16; // best-time entries at most
+const PRACTICE_SECONDS_MAX = 86400;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 const toBase64Url = (text) => {
@@ -55,11 +58,40 @@ export function normalizeRecord(raw) {
   };
 }
 
+// Boss practice best times: a small map of boss id to seconds. Lower is better.
+export function normalizePractice(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  let kept = 0;
+  for (const [id, value] of Object.entries(raw)) {
+    if (kept >= PRACTICE_MAX || !/^[a-z0-9-]{1,24}$/.test(id)) continue;
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > PRACTICE_SECONDS_MAX) continue;
+    out[id] = seconds;
+    kept++;
+  }
+  return out;
+}
+
+// Merge two sets of best times: each boss keeps the faster time.
+export function mergePractice(a, b) {
+  const out = normalizePractice(a);
+  for (const [id, seconds] of Object.entries(normalizePractice(b))) {
+    out[id] = id in out ? Math.min(out[id], seconds) : seconds;
+  }
+  return out;
+}
+
+// The accessibility switches that live apart from the synced settings.
+export function normalizeAccess(raw) {
+  return { colorblind: !!raw?.colorblind, captions: !!raw?.captions };
+}
+
 const defaultSettings = normalizeSettings({});
 
 // One text code: DB1- plus base64url JSON. Only settings that differ from the
-// defaults are stored, so codes without extra save data stay short. Daily Pit and
-// Weekly Challenge data is never read.
+// defaults are stored, so codes without extra save data stay short. Old codes without
+// the extra fields still import; the extra fields are simply left at their defaults.
 export function encodeSave(save) {
   const r = normalizeRecord(save?.record);
   const s = normalizeSettings(save?.settings);
@@ -77,11 +109,22 @@ export function encodeSave(save) {
   }
   if (echoes.length) data.e = echoes;
   if (history.length) data.h = history;
+  const daily = normalizeDailyBest(save?.daily);
+  const weekly = normalizeWeeklyBest(save?.weekly);
+  const streak = normalizeStreak(save?.streak);
+  const practice = normalizePractice(save?.practice);
+  const access = normalizeAccess(save?.access);
+  if (daily) data.d = [daily.date, daily.depth, daily.kills];
+  if (weekly) data.w = [weekly.week, weekly.depth, weekly.kills];
+  if (streak) data.k = [streak.last, streak.count];
+  if (Object.keys(practice).length) data.p = practice;
+  if (access.colorblind || access.captions) data.a = [access.colorblind, access.captions];
   return TRANSFER_PREFIX + toBase64Url(JSON.stringify(data));
 }
 
-// Read a code. Returns { ok: true, record, settings, trophies, echoes, history }
-// or { ok: false, error }. Old codes without the last three fields still import.
+// Read a code. Returns { ok: true, record, settings, trophies, echoes, history,
+// daily, weekly, streak, practice, access } or { ok: false, error }. Old codes
+// without the last fields still import, with empty defaults for them.
 export function decodeSave(input) {
   const code = String(input ?? '').trim();
   const damaged = { ok: false, error: 'That save code is damaged. Copy it again.' };
@@ -122,6 +165,36 @@ export function decodeSave(input) {
     history = normalizeHistory(data.h);
     if (history.length !== data.h.length) return damaged;
   }
+  let daily = null;
+  if (data.d !== undefined) {
+    if (!Array.isArray(data.d) || data.d.length !== 3) return damaged;
+    daily = normalizeDailyBest({ date: data.d[0], depth: data.d[1], kills: data.d[2] });
+    if (!daily || typeof data.d[0] !== 'string' || typeof data.d[1] !== 'number' || typeof data.d[2] !== 'number') return damaged;
+  }
+  let weekly = null;
+  if (data.w !== undefined) {
+    if (!Array.isArray(data.w) || data.w.length !== 3) return damaged;
+    weekly = normalizeWeeklyBest({ week: data.w[0], depth: data.w[1], kills: data.w[2] });
+    if (!weekly || typeof data.w[0] !== 'string' || typeof data.w[1] !== 'number' || typeof data.w[2] !== 'number') return damaged;
+  }
+  let streak = null;
+  if (data.k !== undefined) {
+    if (!Array.isArray(data.k) || data.k.length !== 2 || typeof data.k[0] !== 'string' || typeof data.k[1] !== 'number') return damaged;
+    streak = normalizeStreak({ last: data.k[0], count: data.k[1] });
+    if (!streak) return damaged;
+  }
+  let practice = {};
+  if (data.p !== undefined) {
+    if (!data.p || typeof data.p !== 'object' || Array.isArray(data.p)) return damaged;
+    if (Object.values(data.p).some((v) => typeof v !== 'number')) return damaged;
+    practice = normalizePractice(data.p);
+    if (Object.keys(practice).length !== Object.keys(data.p).length) return damaged;
+  }
+  let access = normalizeAccess(null);
+  if (data.a !== undefined) {
+    if (!Array.isArray(data.a) || data.a.length !== 2 || !data.a.every((v) => typeof v === 'boolean')) return damaged;
+    access = { colorblind: data.a[0], captions: data.a[1] };
+  }
   return {
     ok: true,
     record: normalizeRecord({ bestWave: data.r[0], totalKills: data.r[1], legendaries: data.r[2] }),
@@ -129,12 +202,18 @@ export function decodeSave(input) {
     trophies,
     echoes,
     history,
+    daily,
+    weekly,
+    streak,
+    practice,
+    access,
   };
 }
 
 // Merge a decoded code into the current save: records and trophies keep the best
-// of both, echoes and run history are added together, and settings come from the
-// code, since the player asked for it.
+// of both, echoes and run history are added together, the bests and practice times
+// keep the better copy, and settings and accessibility switches come from the code,
+// since the player asked for it.
 export function mergeTransfer(current, imported) {
   const cur = normalizeRecord(current?.record);
   const imp = normalizeRecord(imported?.record);
@@ -148,6 +227,11 @@ export function mergeTransfer(current, imported) {
     trophies: mergeTrophies(current?.trophies, imported?.trophies),
     echoes: mergeEchoes(current?.echoes, imported?.echoes),
     history: mergeHistory(current?.history, imported?.history),
+    daily: mergeDailyBest(current?.daily, imported?.daily),
+    weekly: mergeWeeklyBest(current?.weekly, imported?.weekly),
+    streak: mergeStreak(current?.streak, imported?.streak),
+    practice: mergePractice(current?.practice, imported?.practice),
+    access: normalizeAccess(imported?.access),
   };
 }
 

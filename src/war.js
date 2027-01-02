@@ -79,7 +79,7 @@ export function campStores(layout) {
 export function createWar({
   els, state, player, enemies, pickups, scene, newPickupId, readStorage, writeStorage,
   loadout, applyLoadout, enterPrep, beginFloor, clearFloorEntities, equipWeapon, refreshGearMods,
-  updateHud, releaseControls, requestLock, clearKeys, ensurePadFocus, audio, showBanner, endScreenReady, champion,
+  updateHud, releaseControls, requestLock, clearKeys, ensurePadFocus, audio, showBanner, endScreenReady, champion, onWin = null,
 }) {
   let launched = null; // what the war party carried when it rode out
   let killsAtLaunch = 0;
@@ -289,7 +289,9 @@ export function createWar({
     state.war.cleared = true;
     save({ won: tally, glory: total });
     const rank = rankFor(total).name;
-    return { earned, total, rank, rankedUp: rank !== rankFor(before).name, reward: reward.credits };
+    const info = { earned, total, rank, rankedUp: rank !== rankFor(before).name, reward: reward.credits };
+    if (onWin) onWin({ mission: state.war.mission, ...info });
+    return info;
   }
 
   // The gate at the end of a won mission.

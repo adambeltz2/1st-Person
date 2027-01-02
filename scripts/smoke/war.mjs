@@ -120,6 +120,7 @@ export default async function war({ page, until, key, check, gameSeconds, reload
   await gameSeconds(1);
   await page(() => window.__game.killEnemy(window.__game.enemies.find((e) => e.captain)));
   check('killing the captain completes the mission', await page(() => window.__game.state.war.cleared && window.__game.state.gateOpen));
+  check('winning a war mission unlocks War Party', await page(() => !!JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}').unlocked?.['war-party']));
   const bountyPaid = await page((beforeGlory) => {
     const g = window.__game;
     return { paid: g.state.bounty?.paid === true, done: g.state.bounty?.done === true, bonus: g.state.bounty?.glory, gained: g.war.glory() - beforeGlory, saved: JSON.parse(localStorage.getItem('dust-and-bone-war-v1')).glory, gate: document.querySelector('#gate-sub').textContent };
