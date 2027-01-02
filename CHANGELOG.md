@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- A scoreboard tab for this week's Weekly Challenge. The database rules must be published again before it fills.
+
 ### Changed
 
 - A simpler title screen: Play, Modes (training, boss practice, war camp, Daily Pit, Weekly Challenge, seed) and More (manual, codex, trophies, scoreboard, saves and records). The featured loot and key hints are gone from it; the keys are in the Field Manual.

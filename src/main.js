@@ -1695,7 +1695,7 @@ function initAccount() {
   if (!cloudReady) return;
   renderAccountUI();
   onCloudChange(renderAccountUI);
-  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer, getLocalExtras: localExtras, applyExtra });
+  initCloud({ getLocalSave: localSaveData, getLocalWeekly: () => readStorage(WEEKLY_KEY, null), applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer, getLocalExtras: localExtras, applyExtra });
 }
 
 function renderPauseStats() {
@@ -2770,7 +2770,7 @@ const autoQuality = createAutoQuality({
 });
 
 const board = createBoard({
-  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date,
+  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date, thisWeek: () => weeklySeed().week,
   fetchBoard, joinBoard, leaveBoard, signIn: () => signInWithGoogle(),
   onJoin: () => trophies.event({ type: 'board' }),
 });

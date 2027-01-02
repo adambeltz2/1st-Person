@@ -30,10 +30,10 @@ export function rowsHTML(rows, myName, killsLabel = 'KILLS') {
   return rankRows(rows).map((r, i) => `<li class="${r.name === myName ? 'is-me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><span>DEPTH ${whole(r.depth, 9999)}</span><span>${whole(r.kills, 1e9)} ${killsLabel}</span></li>`).join('');
 }
 
-export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoard, joinBoard, leaveBoard, signIn, onJoin = null }) {
+export function createBoard({ els, state, audio, ensurePadFocus, today, thisWeek, fetchBoard, joinBoard, leaveBoard, signIn, onJoin = null }) {
   const $ = (id) => document.getElementById(id);
   const root = $('board'), list = $('board-list'), note = $('board-note'), action = $('btn-board-join');
-  const tabs = { daily: $('btn-board-daily'), deep: $('btn-board-deep') };
+  const tabs = { daily: $('btn-board-daily'), weekly: $('btn-board-weekly'), deep: $('btn-board-deep') };
   let tab = 'daily';
   let data = null;
 
@@ -44,7 +44,7 @@ export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoa
     }
     if (!data) { list.innerHTML = '<li class="board-empty">Loading…</li>'; note.textContent = ''; action.classList.add('hidden'); return; }
     if (data.error) { list.innerHTML = `<li class="board-empty">${esc(data.error)}</li>`; note.textContent = ''; action.classList.add('hidden'); return; }
-    list.innerHTML = rowsHTML(data[tab], data.joined ? data.name : '', tab === 'deep' ? 'TOTAL KILLS' : 'KILLS');
+    list.innerHTML = !data[tab] ? '<li class="board-empty">This board is not open yet.</li>' : rowsHTML(data[tab], data.joined ? data.name : '', tab === 'deep' ? 'TOTAL KILLS' : 'KILLS');
     note.textContent = !data.signedIn ? 'Sign in to post your scores under a random name.'
       : data.joined ? `You are ${data.name}. Your scores post by themselves.`
         : `Join as ${data.name}. Only that name and your scores are shown, never your Google name or email.`;
@@ -54,7 +54,7 @@ export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoa
   }
 
   async function load() {
-    const result = await fetchBoard(today());
+    const result = await fetchBoard(today(), thisWeek());
     if (!state.boardOpen) return;
     data = result;
     render();
@@ -92,7 +92,7 @@ export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoa
     if (!data.signedIn) { signIn(); close(); return; }
     const joining = !data.joined;
     action.disabled = true;
-    await (joining ? joinBoard() : leaveBoard(today()));
+    await (joining ? joinBoard() : leaveBoard(today(), thisWeek()));
     await load();
     if (joining && data && data.joined && onJoin) onJoin();
   });

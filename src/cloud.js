@@ -256,11 +256,13 @@ async function syncExtras(uid, locals) {
 
 // ---------------------------------------------------------------------------
 // Scoreboard (src/board.js): `scores/{uid}` for the deepest floor ever and
-// `days/{date}/scores/{uid}` for that day's Daily Pit. Having a `scores` entry is what
+// `days/{date}/scores/{uid}` for that day's Daily Pit, and `weeks/{monday}/scores/{uid}`
+// for that week's Weekly Challenge. Having a `scores` entry is what
 // "joined" means, so nothing is posted for a player who has not joined.
 // ---------------------------------------------------------------------------
 const scoreRef = (uid) => fb.doc(fb.db, 'scores', uid);
 const dayRef = (day, uid) => fb.doc(fb.db, 'days', day, 'scores', uid);
+const weekRef = (week, uid) => fb.doc(fb.db, 'weeks', week, 'scores', uid);
 
 async function postScores(uid, save) {
   try {
@@ -274,17 +276,21 @@ async function postScores(uid, save) {
     };
     await post(scoreRef(uid), scoreEntry(name, save.record.bestWave, save.record.totalKills));
     if (save.daily) await post(dayRef(save.daily.date, uid), scoreEntry(name, save.daily.depth, save.daily.kills));
+    // Last, so a database whose rules do not have weeks yet still gets the other two.
+    const weekly = handlers.getLocalWeekly?.();
+    if (weekly?.week) await post(weekRef(weekly.week, uid), scoreEntry(name, weekly.depth, weekly.kills));
   } catch (err) { /* the scoreboard never gets in the way of saving */ }
 }
 
-// Anyone can read the board. `day` is today's Daily Pit date.
-export async function fetchBoard(day) {
+// Anyone can read the board. `day` is today's Daily Pit date, `week` this week's Monday.
+export async function fetchBoard(day, week) {
   if (!fb) return { error: 'The scoreboard needs a connection. Try again in a moment.' };
   try {
     const top = async (...path) => (await fb.getDocs(fb.query(fb.collection(fb.db, ...path), fb.orderBy('depth', 'desc'), fb.limit(FETCHED)))).docs.map((d) => d.data());
     const uid = status.user?.uid || '';
-    const [deep, daily, mine] = await Promise.all([top('scores'), top('days', day, 'scores'), uid ? fb.getDoc(scoreRef(uid)) : null]);
-    return { deep, daily, signedIn: !!uid, joined: !!mine?.exists(), name: uid ? boardName(uid) : '' };
+    // A failed weekly read (rules not published yet) leaves the other two boards working.
+    const [deep, daily, weekly, mine] = await Promise.all([top('scores'), top('days', day, 'scores'), top('weeks', week, 'scores').catch(() => null), uid ? fb.getDoc(scoreRef(uid)) : null]);
+    return { deep, daily, weekly, signedIn: !!uid, joined: !!mine?.exists(), name: uid ? boardName(uid) : '' };
   } catch (err) {
     return { error: 'The scoreboard could not be read.' };
   }
@@ -300,11 +306,12 @@ export async function joinBoard() {
   } catch (err) { /* the screen reloads and shows that nothing changed */ }
 }
 
-export async function leaveBoard(day) {
+export async function leaveBoard(day, week) {
   const uid = status.user?.uid;
   if (!fb || !uid) return;
   try {
     await fb.deleteDoc(dayRef(day, uid));
+    await fb.deleteDoc(weekRef(week, uid)).catch(() => {});
     await fb.deleteDoc(scoreRef(uid));
   } catch (err) { /* as above */ }
 }
@@ -394,6 +401,7 @@ export function pushCloudSave() {
 export function initCloud(callbacks = {}) {
   if (callbacks.getLocalSave) handlers.getLocalSave = callbacks.getLocalSave;
   if (callbacks.applySave) handlers.applySave = callbacks.applySave;
+  if (callbacks.getLocalWeekly) handlers.getLocalWeekly = callbacks.getLocalWeekly;
   if (callbacks.getLocalCareer) handlers.getLocalCareer = callbacks.getLocalCareer;
   if (callbacks.applyCareer) handlers.applyCareer = callbacks.applyCareer;
   if (callbacks.getLocalExtras) handlers.getLocalExtras = callbacks.getLocalExtras;

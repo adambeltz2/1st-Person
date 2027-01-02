@@ -200,7 +200,12 @@ try {
   await refused('an impossible depth is refused', () => setDoc(scoreDoc(ownerDb, owner), { ...score, depth: 100000 }));
   await refused("another player cannot write someone else's score", () => setDoc(scoreDoc(otherDb, owner), score));
   await refused('a signed-out player cannot post a score', () => setDoc(scoreDoc(anonymousDb, owner), score));
-  await allowed('a player can leave the scoreboard', async () => { await deleteDoc(dayDoc(ownerDb, owner)); await deleteDoc(scoreDoc(ownerDb, owner)); });
+  const weekDoc = (db, uid) => doc(db, 'weeks', '2026-12-28', 'scores', uid);
+  await allowed('a joined player can post a weekly score', () => setDoc(weekDoc(ownerDb, owner), score));
+  await allowed('anyone can read the weekly scoreboard', () => getDocs(query(collection(anonymousDb, 'weeks', '2026-12-28', 'scores'), orderBy('depth', 'desc'), limit(50))));
+  await refused('a weekly score under another name is refused', () => setDoc(weekDoc(ownerDb, owner), { ...score, name: 'Dusty Crow 100' }));
+  await refused("another player cannot write someone else's weekly score", () => setDoc(weekDoc(otherDb, owner), score));
+  await allowed('a player can leave the scoreboard', async () => { await deleteDoc(weekDoc(ownerDb, owner)); await deleteDoc(dayDoc(ownerDb, owner)); await deleteDoc(scoreDoc(ownerDb, owner)); });
   await refused('a player cannot write to an unknown collection', () => setDoc(extraRef(ownerDb, 'anything', owner), slot));
 } finally {
   await testEnv.clearFirestore().catch(() => {});
