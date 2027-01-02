@@ -59,6 +59,7 @@ import { CAREER_KEY, addToCareer, mergeCareer, careerLine } from './career.js';
 import { createMarks } from './impacts.js';
 import { createEffects } from './effects.js';
 import { createMinimap } from './minimap.js';
+import { hunted, pointTo } from './hunt.js';
 import { createHud } from './hud.js';
 import { createInput } from './input.js';
 import { createTouch } from './touch.js';
@@ -1579,7 +1580,7 @@ function applyGraphicsSettings() {
   inkPass.uniforms.uHatch.value = settings.grain ? 1 : 0;
   inkPass.enabled = !low;
   world.setDetail(!low);
-  bloomPass.enabled = !low;
+  bloomPass.enabled = !low && (!PHONE || level === 'max'); // the glow costs a phone too much
   scenePass.copyToBuffer = low;
   const changed = level !== shownQuality;
   if (changed) {
@@ -1695,7 +1696,7 @@ function initAccount() {
   if (!cloudReady) return;
   renderAccountUI();
   onCloudChange(renderAccountUI);
-  initCloud({ getLocalSave: localSaveData, applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer, getLocalExtras: localExtras, applyExtra });
+  initCloud({ getLocalSave: localSaveData, getLocalWeekly: () => readStorage(WEEKLY_KEY, null), applySave: applyCloudSave, getLocalCareer: careerForAccount, applyCareer, getLocalExtras: localExtras, applyExtra });
 }
 
 function renderPauseStats() {
@@ -2348,7 +2349,8 @@ function updateHudDynamic(dt) {
         objective = left > 0 ? `PIT WAVE ${pit.waveIndex + 1}/${pit.waves} · ${left} LEFT` : `WAVE ${pit.waveIndex + 1} CLEARED · NEXT INCOMING`;
       }
     } else {
-      objective = `CHOIR REMAINING · ${alive + asleep}`;
+      const where = state.war ? '' : pointTo(player.pos, player.yaw, hunted(enemies, state.floorSpawns));
+      objective = `CHOIR REMAINING · ${alive + asleep}${where ? ` · ${where}` : ''}`;
     }
   }
   const ruleName = !state.prep && RULES[layoutHud?.rule]?.name;
@@ -2439,7 +2441,8 @@ function adaptResolution(raw) {
   let next = Math.min(pixelRatio, cap);
   // Never below one pixel per point: softer than that and the guns look blocky.
   const floor = Math.min(1, cap);
-  if (avg > 0.034 && pixelRatio > floor) next = Math.max(floor, pixelRatio - 0.18);
+  // A phone steps down sooner, before the drop is felt.
+  if (avg > (PHONE ? 0.025 : 0.034) && pixelRatio > floor) next = Math.max(floor, pixelRatio - 0.18);
   else if (avg < 0.02 && pixelRatio < cap) next = Math.min(cap, pixelRatio + 0.1);
   if (next !== pixelRatio) {
     pixelRatio = next;
@@ -2770,7 +2773,7 @@ const autoQuality = createAutoQuality({
 });
 
 const board = createBoard({
-  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date,
+  els, state, audio, ensurePadFocus: (...args) => ensurePadFocus(...args), today: () => dailySeed().date, thisWeek: () => weeklySeed().week,
   fetchBoard, joinBoard, leaveBoard, signIn: () => signInWithGoogle(),
   onJoin: () => trophies.event({ type: 'board' }),
 });

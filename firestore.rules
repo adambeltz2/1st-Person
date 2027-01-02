@@ -200,5 +200,23 @@ service cloud.firestore {
       allow create, update: if isOwner() && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && validDay(request.resource.data);
       allow delete: if isOwner();
     }
+    // The Weekly Challenge board, one list per week (named by its Monday).
+    match /weeks/{week}/scores/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      // Only a joined player, under the same name as their main entry.
+      function validWeek(d) {
+        return d.keys().hasOnly(['name', 'depth', 'kills'])
+          && d.keys().hasAll(['name', 'depth', 'kills'])
+          && d.name == get(/databases/$(database)/documents/scores/$(uid)).data.name
+          && d.depth is int && d.depth >= 0 && d.depth <= 9999
+          && d.kills is int && d.kills >= 0 && d.kills <= 1000000000;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create, update: if isOwner() && week.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && validWeek(request.resource.data);
+      allow delete: if isOwner();
+    }
   }
 }

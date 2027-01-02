@@ -131,7 +131,7 @@ A run or war party from another device is only put in place while the title scre
 
 ## Scoreboard
 
-Public to read, opt-in to post (`src/board.js`). `scores/{uid}` holds `name`, `depth`, `kills` (lifetime) and `days/{date}/scores/{uid}` holds the same for that day's Daily Pit. The name is made from the account id, and the rules accept only that shape, so no free text, Google name or email can appear. The id itself is visible to someone reading the database; it says nothing about the person. Scores come from the player's browser, so a determined cheater can post a false one: delete it in the Firebase console.
+Public to read, opt-in to post (`src/board.js`). `scores/{uid}` holds `name`, `depth`, `kills` (lifetime) and `days/{date}/scores/{uid}` holds the same for that day's Daily Pit, and `weeks/{monday}/scores/{uid}` for that week's Weekly Challenge. The name is made from the account id, and the rules accept only that shape, so no free text, Google name or email can appear. The id itself is visible to someone reading the database; it says nothing about the person. Scores come from the player's browser, so a determined cheater can post a false one: delete it in the Firebase console.
 
 ## Local emulators (dev server only)
 
