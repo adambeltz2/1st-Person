@@ -109,7 +109,7 @@ const els = {
   invBag: $('inv-bag'), invBagHint: $('inv-bag-hint'), invSets: $('inv-sets'), invPresets: $('inv-presets'),
   market: $('market'), marketItems: $('market-items'), marketCredits: $('market-credits'), btnMarketLeave: $('btn-market-leave'),
   bench: $('bench'), benchItems: $('bench-items'), benchCredits: $('bench-credits'), benchUpgrades: $('bench-upgrades'), benchBulk: $('bench-bulk'), btnBenchLeave: $('btn-bench-leave'),
-  menu: $('menu'), btnTraining: $('btn-training'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
+  menu: $('menu'), btnTraining: $('btn-training'), btnModes: $('btn-modes'), btnMore: $('btn-more'), modesPanel: $('modes-panel'), morePanel: $('more-panel'), modesButtons: $('modes-buttons'), btnStart: $('btn-start'), btnContinue: $('btn-continue'), btnManual: $('btn-manual'), menuVersion: $('menu-version'),
   menuLootCards: $('menu-loot-cards'), menuBestWave: $('menu-best-wave'), menuBestKills: $('menu-best-kills'), menuBestLegs: $('menu-best-legs'),
   endAccounts: document.querySelectorAll('.end-account'), accountBar: $('account-bar'), accountText: $('account-text'), accountBtn: $('btn-account'), accountDot: $('account-dot'), touchNote: $('touch-note'),
   pause: $('pause'), pauseSub: $('pause-sub'), pauseStats: $('pause-stats'),
@@ -2172,6 +2172,8 @@ function startGame(opts = {}) {
   els.lowqHint.classList.add('hidden');
   slowFrames.reset();
   els.practicePanel.classList.add('hidden');
+  els.modesPanel.classList.add('hidden');
+  els.morePanel.classList.add('hidden');
   resetRun();
   if (saved) resume.restore(saved);
   if (opts.war) war.arrive();
@@ -2216,6 +2218,9 @@ function replaySeed() {
 function refreshTrainingButton() {
   const fresh = !localCareer().runs && !resume.read();
   els.btnTraining.textContent = fresh ? 'NEW HERE? LEVEL 0 · TRAINING' : 'LEVEL 0 · TRAINING';
+  // It sits beside Play for a new player, and under Modes after that.
+  if (fresh) els.btnModes.before(els.btnTraining);
+  else els.modesButtons.prepend(els.btnTraining);
 }
 
 function quitToTitle() {
@@ -2648,6 +2653,15 @@ function registerEvents() {
   els.storySkip.addEventListener('click', () => { champion.finish(); audio.ui(); ensurePadFocus(true); });
   els.btnVictoryMenu.addEventListener('click', () => { quitToTitle(); });
   els.btnCamp.addEventListener('click', () => { startGame({ war: true }); });
+  // The title keeps everything but Play behind two buttons; one panel is open at a time.
+  for (const [button, panel, other] of [[els.btnModes, els.modesPanel, els.morePanel], [els.btnMore, els.morePanel, els.modesPanel]]) {
+    button.addEventListener('click', () => {
+      other.classList.add('hidden');
+      panel.classList.toggle('hidden');
+      audio.ui();
+      ensurePadFocus();
+    });
+  }
   els.btnPractice.addEventListener('click', () => {
     els.practiceResult.textContent = '';
     els.practicePanel.classList.toggle('hidden');

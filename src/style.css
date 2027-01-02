@@ -4159,3 +4159,13 @@ body.training #tutorial-card { display: none; }
 .touch #hud-objective { max-width: 300px; margin-left: auto; margin-right: auto; white-space: normal; }
 /* On a phone the champion's bar is smaller, so a tall boss shows under it. */
 .touch #boss-bar { zoom: 0.75; opacity: 0.82; }
+
+/* The title shows Play, Modes and More; everything else waits behind the last two. */
+.menu-screen .menu-featured, .menu-screen .menu-footer, .menu-screen .menu-tagline { display: none; }
+.menu-screen:not(.touch-only) { grid-template-columns: minmax(0, 1fr); }
+.menu-panel { pointer-events: auto; max-width: 760px; margin-top: 12px; padding: 12px 14px; background: rgba(11, 8, 13, 0.82); border: 2px solid rgba(240, 225, 200, 0.22); }
+.menu-panel.hidden { display: none; }
+.mode-note { margin: 6px 0 0; font-size: calc(12px * var(--text-scale, 1)); opacity: 0.8; }
+.menu-screen.touch-only .logo { font-size: clamp(48px, 20vh, 96px); }
+.menu-screen.touch-only .menu-main { padding-top: 44px; }
+.menu-screen.touch-only .kicker { display: none; }

@@ -96,6 +96,7 @@ export function createPractice({ els, state, player, beginFloor, clearFloorEntit
     els.practiceTimer.classList.add('hidden');
     renderBests();
     els.practiceResult.textContent = text;
+    els.modesPanel.classList.remove('hidden');
     els.practicePanel.classList.remove('hidden');
   }
 

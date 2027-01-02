@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- A simpler title screen: Play, Modes (training, boss practice, war camp, Daily Pit, Weekly Challenge, seed) and More (manual, codex, trophies, scoreboard, saves and records). The featured loot and key hints are gone from it; the keys are in the Field Manual.
+
+### Fixed
+
+- Running over your first rifle, shotgun or sniper now switches to it when it does more damage than the gun in your hands.
+
 ## [1.67.0] - 2027-01-02
 
 ### Added
