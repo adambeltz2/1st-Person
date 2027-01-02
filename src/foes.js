@@ -1,4 +1,5 @@
 // How enemies think and move: chasing, attacking, the Penitent's fuse and dying.
+import { PHONE } from './quality.js';
 import { clamp, randRange, damp } from './render.js';
 import * as THREE from 'three';
 import { setEnemyFlash, animateEnemy } from './enemies.js';
@@ -140,6 +141,16 @@ export function createFoes({
     enemies.splice(index, 1);
   }
 
+  // On a phone, an enemy more than a few steps away casts no shadow: each shadow draws
+  // its whole model a second time, and far ones hardly show.
+  function farShadows(e) {
+    const near = Math.hypot(player.pos.x - e.x, player.pos.z - e.z) < (e.info.boss ? 30 : 10);
+    if (near === (e.shadowNear ?? true)) return;
+    e.shadowNear = near;
+    if (!e.casters) { e.casters = []; e.group.traverse((o) => { if (o.isMesh && o.castShadow) e.casters.push(o); }); }
+    for (const m of e.casters) m.castShadow = near;
+  }
+
   function updateEnemies(dt, t) {
     for (const e of enemies) {
       if (state.mode !== 'playing') break;
@@ -158,6 +169,7 @@ export function createFoes({
         }
         continue;
       }
+      if (PHONE) farShadows(e);
       e.flash = Math.max(0, e.flash - dt * 5.5);
       setEnemyFlash(e.model, e.flash * (settings.reduceFlash ? 0.35 : 1));
       e.staggerT = Math.max(0, e.staggerT - dt * 1.8);

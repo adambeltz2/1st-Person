@@ -2,6 +2,10 @@
 // device. The older synced `lowQuality` setting is kept in step with it, and decides
 // for a player who has not chosen.
 
+// Phones and tablets get lighter enemy models, shadows and edge smoothing.
+export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const shadowSize = (level) => (PHONE ? Math.min(QUALITY[level].shadows, level === 'max' ? 2048 : 1024) : QUALITY[level].shadows);
+
 export const LEVELS = ['low', 'high', 'max'];
 export const QUALITY = {
   low: { label: 'LOW', pixelRatio: 1, shadows: 0, effects: false },
