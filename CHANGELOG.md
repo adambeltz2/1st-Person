@@ -8,7 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- Sigil powers you can see. Hold the Bell now freezes every enemy and enemy shot for 3 seconds, not just the clock. Hare's Leap lunges you forward and throws nearby enemies back. Both work on the safe room targets.
+- Sigil powers you can see. Hold the Bell now freezes every enemy and enemy shot for 3 seconds, not just the clock. Hare's Leap lunges you forward and throws nearby enemies back. In the safe room they work on the practice targets, without the lunge.
+
+### Fixed
+
+- On a phone, the safe room line no longer runs under the Bag button.
 
 ## [1.66.1] - 2027-01-02
 
@@ -18,7 +22,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
-- On a phone, the safe room line no longer runs under the Bag button.
 - Practice shots in the safe room and on Level 0 can no longer run you out of ammo.
 - The sigil power card no longer draws over the training card, and a phone no longer tells you to use a mouse wheel.
 

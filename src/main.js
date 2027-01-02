@@ -1209,11 +1209,8 @@ function unleash(id) {
     powerFx.ring(x, z, 0xffc24a, LEAP_REACH);
     player.dash.dirX = -Math.sin(player.yaw);
     player.dash.dirZ = -Math.cos(player.yaw);
-    // Not in the safe room when it would carry you through the gate and start the fight.
-    const exit = state.layout?.exit;
-    const reach = LEAP_TIME * BOOT_DASH_SPEED;
-    const intoGate = state.prep && exit && Math.hypot(exit.x - (x + player.dash.dirX * reach), exit.z - (z + player.dash.dirZ * reach)) < 5;
-    if (!intoGate) player.dash.timer = LEAP_TIME;
+    // No lunge in the safe room: it could carry you through the gate and start the fight.
+    if (!state.prep) player.dash.timer = LEAP_TIME;
   } else {
     player.relic.freeze = RELIC_CLOCK_STOP;
     powerFx.ring(x, z, 0x8fd0ff, 16);
