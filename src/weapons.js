@@ -170,7 +170,7 @@ export function createWeapons({
         else {
           audio.empty();
           player.fireCooldown = 0.25;
-          if (input.fireJustPressed) showToast('Out of ammo. Switch weapons with 1–4 or the mouse wheel.', 1500);
+          if (input.fireJustPressed) showToast(state.touch ? 'Out of ammo. Switch to another gun.' : 'Out of ammo. Switch weapons with 1–4 or the mouse wheel.', 1500);
         }
       } else {
         fireWeapon(w);

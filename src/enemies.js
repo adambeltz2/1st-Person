@@ -4,6 +4,7 @@ import {
   roundedBoxMesh, capsuleMesh, sphereMesh, torusMesh, latheMesh, tubeMesh, bladeMesh,
 } from './render.js';
 import { mergeStatic } from './merge.js';
+import { PHONE } from './quality.js';
 import { buildTyrant, buildPulpit } from './bosses.js';
 import { buildWarRig } from './warrig.js';
 import { buildRunner } from './runner.js';
@@ -92,38 +93,41 @@ function buildModel(kind) {
   const ember = (color) => new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false });
 
   // Soft-geometry helpers. Every helper forwards rot / scale / ink to the mesh kit.
+  // On a phone, curves get fewer steps: the difference is too small to see there, and a
+  // crowd costs about half as many triangles.
+  const seg = (n, least) => (PHONE ? Math.max(least, Math.round(n * 0.65)) : n);
   const RB = (parent, w, h, d, r, mat, pos, opts = {}) => {
-    const m = roundedBoxMesh(w, h, d, r, mat, { castShadow: true, segments: 3, ...opts, pos, ink: opts.ink ?? 1.05 });
+    const m = roundedBoxMesh(w, h, d, r, mat, { castShadow: true, ...opts, segments: seg(opts.segments || 3, 2), pos, ink: opts.ink ?? 1.05 });
     parent.add(m);
     return m;
   };
   const CAP = (parent, r, len, mat, pos, opts = {}) => {
-    const m = capsuleMesh(r, len, mat, { castShadow: true, radialSegments: 12, capSegments: 5, ...opts, pos, ink: opts.ink ?? 1.055 });
+    const m = capsuleMesh(r, len, mat, { castShadow: true, ...opts, radialSegments: seg(opts.radialSegments || 12, 8), capSegments: seg(opts.capSegments || 5, 3), pos, ink: opts.ink ?? 1.055 });
     parent.add(m);
     return m;
   };
   const SPH = (parent, r, mat, pos, opts = {}) => {
-    const m = sphereMesh(r, mat, { castShadow: true, widthSegments: 14, heightSegments: 10, ...opts, pos, ink: opts.ink ?? 1.055 });
+    const m = sphereMesh(r, mat, { castShadow: true, ...opts, widthSegments: seg(opts.widthSegments || 14, 9), heightSegments: seg(opts.heightSegments || 10, 7), pos, ink: opts.ink ?? 1.055 });
     parent.add(m);
     return m;
   };
   const TOR = (parent, r, tube, mat, pos, opts = {}) => {
-    const m = torusMesh(r, tube, mat, { castShadow: true, radialSegments: 8, tubularSegments: 18, ...opts, pos, ink: opts.ink ?? 1.06 });
+    const m = torusMesh(r, tube, mat, { castShadow: true, ...opts, radialSegments: seg(opts.radialSegments || 8, 5), tubularSegments: seg(opts.tubularSegments || 18, 10), pos, ink: opts.ink ?? 1.06 });
     parent.add(m);
     return m;
   };
   const LATHE = (parent, pts, mat, pos, opts = {}) => {
-    const m = latheMesh(pts, mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.045, segments: opts.segments || 16 });
+    const m = latheMesh(pts, mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.045, segments: seg(opts.segments || 16, 10) });
     parent.add(m);
     return m;
   };
   const TUBE = (parent, pts, rad, mat, pos = [0, 0, 0], opts = {}) => {
-    const m = tubeMesh(pts, rad, mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.09, segments: opts.segments || 12, radialSegments: opts.radialSegments || 7 });
+    const m = tubeMesh(pts, rad, mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.09, segments: seg(opts.segments || 12, 7), radialSegments: seg(opts.radialSegments || 7, 5) });
     parent.add(m);
     return m;
   };
   const CONE = (parent, r, h, mat, pos, opts = {}) => {
-    const m = mesh(new THREE.ConeGeometry(r, h, opts.seg || 10), mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.065 });
+    const m = mesh(new THREE.ConeGeometry(r, h, seg(opts.seg || 10, 6)), mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.065 });
     parent.add(m);
     return m;
   };
@@ -138,7 +142,7 @@ function buildModel(kind) {
     return m;
   };
   const RING = (parent, rTop, rBottom, h, mat, pos, opts = {}) => {
-    const m = mesh(new THREE.CylinderGeometry(rTop, rBottom, h, opts.seg || 18, 1, opts.open ?? true, opts.thetaStart ?? 0, opts.thetaLength ?? Math.PI * 2), mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.05 });
+    const m = mesh(new THREE.CylinderGeometry(rTop, rBottom, h, seg(opts.seg || 18, 10), 1, opts.open ?? true, opts.thetaStart ?? 0, opts.thetaLength ?? Math.PI * 2), mat, { castShadow: true, ...opts, pos, ink: opts.ink ?? 1.05 });
     parent.add(m);
     return m;
   };

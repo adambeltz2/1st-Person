@@ -26,7 +26,7 @@ import { createAutoQuality } from './autoquality.js';
 import { createBrightnessPass } from './brightness.js';
 import { createPowerDemo } from './powerdemo.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
-import { QUALITY, pixelCap } from './quality.js';
+import { QUALITY, pixelCap, shadowSize, PHONE } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
 import { RULES, twistFor, weeklyTwistFor } from './rules.js';
 import { clockRunningOut } from './music.js';
@@ -170,7 +170,7 @@ const exitLine = createExitLine(scene);
 // texture, the ink pass reads it directly, and the composer buffers, bloom and output
 // passes use plain one-sample targets. In low quality (ink and bloom off) the scene target
 // is copied straight into a buffer for the output pass.
-const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) });
+const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: PHONE ? 2 : 4, depthTexture: new THREE.DepthTexture(1, 1) });
 
 class ScenePass extends Pass {
   constructor(target) {
@@ -1542,7 +1542,7 @@ function applyGraphicsSettings() {
   const changed = level !== shownQuality;
   if (changed) {
     shownQuality = level;
-    applyShadows(QUALITY[level].shadows);
+    applyShadows(shadowSize(level));
   }
   // A new level starts at its own resolution; otherwise only come down to the cap.
   const cap = maxPixelRatio();
@@ -2994,7 +2994,20 @@ function firstSolid(from, dir, far) {
 }
 const BARREL_DWELL = 0.6; // seconds
 let aimedBarrel = null, aimedSince = 0;
-function crosshairOnEnemy() {
+// The ray tests run about 12 times a second, not on every frame and finger move: they
+// walk the whole level, and the garbage they left made a phone stutter.
+const SIGHT_MS = 80;
+function every(ms, read) {
+  let at = -Infinity, value;
+  return () => {
+    const now = performance.now();
+    if (now - at >= ms) { at = now; value = read(); }
+    return value;
+  };
+}
+const crosshairOnEnemy = every(SIGHT_MS, readCrosshair);
+const enemiesInSight = every(SIGHT_MS, readSight);
+function readCrosshair() {
   camera.getWorldDirection(sightDir);
   // A shotgun is wasted at long range, so it waits until the enemy is close.
   const seen = firstSolid(camera.position, sightDir, activeWeapon()?.type === 'shotgun' ? 14 : 60)?.object.userData;
@@ -3010,7 +3023,7 @@ function crosshairOnEnemy() {
   return !!seen?.enemy && !seen.enemy.dead;
 }
 // Enemies in sight, as offsets from the eye to their chest, nearest the crosshair first.
-function enemiesInSight() {
+function readSight() {
   camera.getWorldDirection(sightDir);
   const seen = [];
   for (const e of enemies) {
