@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- Enemies move more naturally: they speed up and slow down, step in time with the ground they cover, lean into a sidestep, shift their weight when still and no longer stand inside one another.
 - Sigil powers you can see. Hold the Bell now freezes every enemy and enemy shot for 3 seconds, not just the clock. Hare's Leap lunges you forward and throws nearby enemies back. In the safe room they work on the practice targets, without the lunge.
 
 ### Fixed

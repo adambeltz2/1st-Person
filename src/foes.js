@@ -1,5 +1,6 @@
 // How enemies think and move: chasing, attacking, the Penitent's fuse and dying.
 import { PHONE } from './quality.js';
+import { glide, leanFor, spread, GLIDE, LUNGE_GLIDE } from './gait.js';
 import { clamp, randRange, damp } from './render.js';
 import * as THREE from 'three';
 import { setEnemyFlash, animateEnemy } from './enemies.js';
@@ -174,6 +175,8 @@ export function createFoes({
       }
       return false;
     }
+    e.vx = 0; // no sliding on once it may move again
+    e.vz = 0;
     if (frozen) for (const m of e.model.flashMats) m.emissive.setRGB(0.08, 0.32, 0.7);
     e.group.position.set(e.x, 0, e.z);
     return true;
@@ -339,21 +342,34 @@ export function createFoes({
         }
       }
 
-      if (moveSpeed > 0 && (moveX !== 0 || moveZ !== 0)) {
-        const [ax, az] = steerAround(e, moveX, moveZ);
+      const going = moveSpeed > 0 && (moveX !== 0 || moveZ !== 0);
+      const [ax, az] = going ? steerAround(e, moveX, moveZ) : [0, 0];
+      const fromX = e.x, fromZ = e.z;
+      if (info.boss || info.rig) {
         e.x += ax * moveSpeed * dt;
         e.z += az * moveSpeed * dt;
-        resolveEnemyCircle(e, e.radius);
-        e.moveAmt = damp(e.moveAmt, 1, 10, dt);
+        if (going) resolveEnemyCircle(e, e.radius);
+        e.moveAmt = damp(e.moveAmt, going ? 1 : 0, 10, dt);
       } else {
-        e.moveAmt = damp(e.moveAmt, 0, 10, dt);
+        const pace = glide(e, ax * moveSpeed, az * moveSpeed, e.attacking ? LUNGE_GLIDE : GLIDE, dt);
+        if (pace > 0.02) {
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+          resolveEnemyCircle(e, e.radius);
+        }
+        e.moveAmt = damp(e.moveAmt, Math.min(1.2, pace / (e.speed || 1)), 14, dt);
+        e.group.rotation.z = damp(e.group.rotation.z, leanFor(e.vx, e.vz, e.group.rotation.y), 6, dt);
       }
+      e.stride = (e.stride || 0) + Math.hypot(e.x - fromX, e.z - fromZ); // legs step with the ground covered
       if (e.aura) {
         e.aura.rotation.y = t * 0.7;
         e.auraMat.opacity = 0.3 + Math.sin(t * 2.6 + e.phase) * 0.1;
       }
-      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed, ...kickOf(e, dt) });
+      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stride: e.stride, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed, ...kickOf(e, dt) });
       e.group.position.set(e.x, 0, e.z);
+    }
+    if (state.mode === 'playing' && !(player.relic.freeze > 0)) {
+      spread(enemies, dt, (e) => { resolveEnemyCircle(e, e.radius); e.group.position.set(e.x, 0, e.z); });
     }
     for (let i = enemies.length - 1; i >= 0; i--) {
       if (enemies[i].removeMe) removeEnemyAt(i);

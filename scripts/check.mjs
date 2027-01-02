@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { glide, leanFor, spread, LEAN_MAX } from '../src/gait.js';
 import { knockBack, LEAP_STUN, LEAP_BOSS_STUN } from '../src/powers.js';
 import { isBetterGear } from '../src/loot.js';
 import { demoClock } from '../src/powerdemo.js';
@@ -527,6 +528,16 @@ check('a worn sigil picks its active power', powerForSigil(null) === null && pow
 const foe = (x, extra = {}) => ({ x, z: 0, info: {}, ...extra });
 const crowd = [foe(3), foe(20), foe(2, { info: { boss: true } }), foe(1, { dead: true })];
 check('Hare\'s Leap throws back and stuns what is near; a boss only staggers', knockBack(crowd, 0, 0) === 2 && crowd[0].stun === LEAP_STUN && crowd[0].knock.vx > 0 && !crowd[1].stun && crowd[2].stun === LEAP_BOSS_STUN && !crowd[2].knock && !crowd[3].stun);
+const mover = {};
+const first = glide(mover, 4, 0, 9, 1 / 60);
+for (let i = 0; i < 120; i++) glide(mover, 4, 0, 9, 1 / 60);
+check('an enemy gathers speed and reaches the same top speed', first > 0 && first < 1 && Math.abs(mover.vx - 4) < 0.01);
+const pair = [{ x: 0, z: 0, radius: 0.5, info: {} }, { x: 0, z: 0, radius: 0.5, info: {} }];
+for (let i = 0; i < 120; i++) spread(pair, 1 / 60);
+const held = [{ x: 0, z: 0, radius: 0.5, info: { boss: true } }, { x: 0.1, z: 0, radius: 0.5, info: {} }];
+spread(held, 1);
+check('enemies move apart and a boss is never shoved', Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z) > 1 && held[0].x === 0 && held[1].x === 0.1);
+check('the lean into a sidestep stays small', leanFor(100, 0, 0) === -LEAN_MAX && leanFor(0, 5, 0) === 0);
 check('sigil cards name the power and cooldown', sigilPowerText(plainSigil) === 'Hold the Bell · 45s cooldown' && sigilPowerText(hareSigil) === "Hare's Leap · 60s cooldown" && sigilPowerText(null) === '' && sigilPowerText(generateGear({ slot: 'boots' })) === '' && gearCardHTML(plainSigil).includes('POWER: Hold the Bell · 45s cooldown') && gearCardHTML(hareSigil).includes("POWER: Hare's Leap · 60s cooldown") && !gearCardHTML(generateGear({ slot: 'boots', rarity: 'common', level: 1 })).includes('POWER:'));
 check('sigil power numbers stay modest', SIGIL_POWERS.bell.cooldown === 45 && SIGIL_POWERS.hare.cooldown === 60 && RELIC_CLOCK_STOP === 3 && RELIC_BELL_COOLDOWN === 45 && RELIC_HARE_CLOCK === 4 && RELIC_HARE_SPEED === 0.2 && RELIC_HARE_SPEED_TIME === 2 && RELIC_HARE_COOLDOWN === 60);
 check('the cooldown helper counts down and stops at zero', tickRelicCooldown(45, 10) === 35 && tickRelicCooldown(0.5, 1) === 0 && tickRelicCooldown(10, -3) === 10 && tickRelicCooldown(-5, 1) === 0);
