@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- Crowded floors run much lighter on phones and tablets: enemy models use about half the triangles, far enemies cast no shadow, and aim checks run less often. Desktop looks the same as before.
+
+### Fixed
+
+- Practice shots in the safe room and on Level 0 can no longer run you out of ammo.
+- The sigil power card no longer draws over the training card, and a phone no longer tells you to use a mouse wheel.
+
 ## [1.66.0] - 2027-01-02
 
 ### Added
@@ -15,14 +24,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- Crowded floors run much lighter on phones and tablets: enemy models use about half the triangles, far enemies cast no shadow, and aim checks run less often. Desktop looks the same as before.
 - The war camp looks nothing like the Pit's safe room any more: a moonlit camp on the salt flats with tents, banners and a campfire.
 - Every new floor starts with full magazines.
 
 ### Fixed
 
-- Practice shots in the safe room and on Level 0 can no longer run you out of ammo.
-- The sigil power card no longer draws over the training card, and a phone no longer tells you to use a mouse wheel.
 - On a phone, opening the war map no longer starts a mission by itself, and on a sideways phone the map and missions show side by side.
 - Auto-fire shoots a barrel once your crosshair rests on it, if you are clear of the blast.
 - A small memory leak in the safe room (a new Gun Cage sign every visit) is gone.
