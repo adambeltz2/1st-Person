@@ -24,6 +24,19 @@ const DONE_SECONDS = 6;
 export function createTraining({ els, settings, state, player, bombs, activeWeapon, enterPrep, clearFloorEntities, showBanner, updateHudWeapons }) {
   let step = -1, wait = 0, acted = false;
   let travelled = 0, turned = 0, from = null;
+  const carried = new Map(); // reserve ammo each gun came into the safe room with
+
+  // Practice costs nothing: in the safe room a gun's reserve never drops below what you
+  // walked in with (or one magazine), and on Level 0 it is always full.
+  function topUp() {
+    if (!state.prep) { carried.clear(); return; }
+    for (const w of player.weapons) {
+      if (!w || w.infinite) continue;
+      if (!carried.has(w)) carried.set(w, Math.max(w.reserve, w.stats.mag));
+      const least = state.practice === LESSON ? w.reserveMax : carried.get(w);
+      if (w.reserve < least) { w.reserve = least; updateHudWeapons(); }
+    }
+  }
 
   const keys = (s) => {
     if (state.touch) return s.touch ? [s.touch] : [];
@@ -100,6 +113,7 @@ export function createTraining({ els, settings, state, player, bombs, activeWeap
   }
 
   function update(dt) {
+    topUp();
     if (step < 0) return;
     if (!state.prep) { stop(); return; }
     const visible = state.mode === 'playing';

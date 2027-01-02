@@ -33,12 +33,14 @@ export function createPowerDemo() {
     $('pd-name').textContent = power.name.toUpperCase();
     $('pd-text').textContent = `${power.desc} In a fight: once every ${power.cooldown}s.${worn ? '' : ' Wear a sigil to get one.'}`;
     root.classList.remove('hidden');
+    document.body.classList.add('showing-power'); // the training card steps aside
     render();
   }
 
   function hide() {
     power = null;
     root.classList.add('hidden');
+    document.body.classList.remove('showing-power');
   }
 
   function update(dt) {
