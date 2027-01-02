@@ -1,6 +1,7 @@
 // Headless sanity checks for the parts of the game that do not need a browser:
 // floor generation, the Ash Clock and gear rolls. Run with `npm run check`.
 import { generateLayout, floorKind, championFor, CHAMPIONS, ashClockLimit, clockGrade, clockCarry, CLOCK_CARRY_CAP, CLOCK_SWIFT_RATIO, CLOCK_STEADY_RATIO, CANTOR_DEPTH } from '../src/dungeon.js';
+import { knockBack, LEAP_STUN, LEAP_BOSS_STUN } from '../src/powers.js';
 import { isBetterGear } from '../src/loot.js';
 import { demoClock } from '../src/powerdemo.js';
 import { boardName, rankRows, rowsHTML, scoreEntry, SHOWN } from '../src/board.js';
@@ -523,6 +524,9 @@ const plainSigil = generateGear({ slot: 'sigil', rarity: 'common', level: 1 });
 const hareSigil = generateGear({ slot: 'sigil', key: 'hare', forceLegendary: true, level: 1 });
 const tollSigil = generateGear({ slot: 'sigil', key: 'toll', forceLegendary: true, level: 1 });
 check('a worn sigil picks its active power', powerForSigil(null) === null && powerForSigil(generateGear({ slot: 'boots' })) === null && powerForSigil(plainSigil).id === 'bell' && powerForSigil(tollSigil).id === 'bell' && powerForSigil(hareSigil).id === 'hare');
+const foe = (x, extra = {}) => ({ x, z: 0, info: {}, ...extra });
+const crowd = [foe(3), foe(20), foe(2, { info: { boss: true } }), foe(1, { dead: true })];
+check('Hare\'s Leap throws back and stuns what is near; a boss only staggers', knockBack(crowd, 0, 0) === 2 && crowd[0].stun === LEAP_STUN && crowd[0].knock.vx > 0 && !crowd[1].stun && crowd[2].stun === LEAP_BOSS_STUN && !crowd[2].knock && !crowd[3].stun);
 check('sigil cards name the power and cooldown', sigilPowerText(plainSigil) === 'Hold the Bell · 45s cooldown' && sigilPowerText(hareSigil) === "Hare's Leap · 60s cooldown" && sigilPowerText(null) === '' && sigilPowerText(generateGear({ slot: 'boots' })) === '' && gearCardHTML(plainSigil).includes('POWER: Hold the Bell · 45s cooldown') && gearCardHTML(hareSigil).includes("POWER: Hare's Leap · 60s cooldown") && !gearCardHTML(generateGear({ slot: 'boots', rarity: 'common', level: 1 })).includes('POWER:'));
 check('sigil power numbers stay modest', SIGIL_POWERS.bell.cooldown === 45 && SIGIL_POWERS.hare.cooldown === 60 && RELIC_CLOCK_STOP === 3 && RELIC_BELL_COOLDOWN === 45 && RELIC_HARE_CLOCK === 4 && RELIC_HARE_SPEED === 0.2 && RELIC_HARE_SPEED_TIME === 2 && RELIC_HARE_COOLDOWN === 60);
 check('the cooldown helper counts down and stops at zero', tickRelicCooldown(45, 10) === 35 && tickRelicCooldown(0.5, 1) === 0 && tickRelicCooldown(10, -3) === 10 && tickRelicCooldown(-5, 1) === 0);

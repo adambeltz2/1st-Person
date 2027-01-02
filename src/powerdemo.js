@@ -23,7 +23,7 @@ export function createPowerDemo() {
     $('pd-time').textContent = demoClock(power.id, t).toFixed(1);
     const on = t >= WAIT && (power.id === 'hare' || t < WAIT + RELIC_CLOCK_STOP);
     root.classList.toggle('is-on', on);
-    $('pd-effect').textContent = !on ? '' : power.id === 'hare' ? `+${RELIC_HARE_CLOCK} SECONDS · YOU RUN FASTER` : 'CLOCK STOPPED';
+    $('pd-effect').textContent = !on ? '' : power.id === 'hare' ? `+${RELIC_HARE_CLOCK} SECONDS · ENEMIES THROWN BACK` : 'ENEMIES FROZEN · CLOCK STOPPED';
   }
 
   function show(next, worn) {

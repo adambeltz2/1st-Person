@@ -4139,3 +4139,8 @@ body.training #tutorial-card { display: none; }
 }
 /* The power card and the training card share a corner; the power card shows for a few seconds. */
 .showing-power #training-card { visibility: hidden; }
+/* Hold the Bell: a frost around the screen while everything else is frozen. */
+#frost { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 1; box-shadow: inset 0 0 120px 30px rgba(110, 190, 255, 0.55); }
+#frost.on { opacity: 1; }
+/* On a phone the line under the depth wraps before it reaches the Bag and pause buttons. */
+.touch #hud-objective { max-width: 300px; margin-left: auto; margin-right: auto; white-space: normal; }

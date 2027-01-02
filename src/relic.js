@@ -12,13 +12,13 @@ export const SIGIL_POWERS = {
   bell: {
     id: 'bell',
     name: 'Hold the Bell',
-    desc: `Stop the Ash Clock for ${RELIC_CLOCK_STOP} seconds.`,
+    desc: `Freeze every enemy and stop the Ash Clock for ${RELIC_CLOCK_STOP} seconds.`,
     cooldown: RELIC_BELL_COOLDOWN,
   },
   hare: {
     id: 'hare',
     name: "Hare's Leap",
-    desc: `Add ${RELIC_HARE_CLOCK} seconds to the Ash Clock and +${Math.round(RELIC_HARE_SPEED * 100)}% move speed for ${RELIC_HARE_SPEED_TIME} seconds.`,
+    desc: `Leap forward and throw enemies back. Adds ${RELIC_HARE_CLOCK} seconds to the Ash Clock and +${Math.round(RELIC_HARE_SPEED * 100)}% move speed for ${RELIC_HARE_SPEED_TIME} seconds.`,
     cooldown: RELIC_HARE_COOLDOWN,
   },
 };
@@ -36,7 +36,7 @@ export function sigilPowerText(gear) {
 }
 
 export function createRelicState() {
-  return { cooldown: 0, clockStop: 0, speedTimer: 0 };
+  return { cooldown: 0, clockStop: 0, speedTimer: 0, freeze: 0 };
 }
 
 // Reset to ready: used at floor start and run reset.
@@ -45,6 +45,7 @@ export function resetRelicState(relic) {
   relic.cooldown = 0;
   relic.clockStop = 0;
   relic.speedTimer = 0;
+  relic.freeze = 0;
 }
 
 // Cooldown helper: counts down only while the game calls it in play, and stops at zero.

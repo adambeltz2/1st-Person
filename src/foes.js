@@ -151,6 +151,34 @@ export function createFoes({
     for (const m of e.casters) m.castShadow = near;
   }
 
+  // Sigil powers: a leap throws an enemy back and stuns it; Hold the Bell freezes it mid-move.
+  // Returns true while the enemy may not act. Not animating it is what holds the pose.
+  function powerHeld(e, dt) {
+    if (e.knock) {
+      e.x += e.knock.vx * dt;
+      e.z += e.knock.vz * dt;
+      world.resolve(e, e.radius);
+      e.knock.t -= dt;
+      if (e.knock.t <= 0) e.knock = null;
+    }
+    const frozen = player.relic.freeze > 0;
+    if (e.stun > 0) {
+      e.stun -= dt;
+      e.attacking = false;
+      e.attack = null;
+    }
+    if (!frozen && !(e.stun > 0)) {
+      if (e.home && !e.knock) { // a practice dummy walks back to its spot
+        e.x = damp(e.x, e.home.x, 3, dt);
+        e.z = damp(e.z, e.home.z, 3, dt);
+      }
+      return false;
+    }
+    if (frozen) for (const m of e.model.flashMats) m.emissive.setRGB(0.08, 0.32, 0.7);
+    e.group.position.set(e.x, 0, e.z);
+    return true;
+  }
+
   function updateEnemies(dt, t) {
     for (const e of enemies) {
       if (state.mode !== 'playing') break;
@@ -184,6 +212,7 @@ export function createFoes({
         e.group.position.set(e.x, 0, e.z);
         continue;
       }
+      if (powerHeld(e, dt)) continue;
       if (e.dummy) {
         e.staggerT = Math.max(0, e.staggerT - dt * 2);
         e.group.rotation.y = Math.atan2(player.pos.x - e.x, player.pos.z - e.z);
