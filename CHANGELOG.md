@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.66.1] - 2027-01-02
+
 ### Changed
 
 - Crowded floors run much lighter on phones and tablets: enemy models use about half the triangles, far enemies cast no shadow, and aim checks run less often. Desktop looks the same as before.
