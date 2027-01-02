@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- The war camp looks nothing like the Pit's safe room any more: a moonlit camp on the salt flats with tents, banners and a campfire.
 - Every new floor starts with full magazines.
 
 ### Fixed
