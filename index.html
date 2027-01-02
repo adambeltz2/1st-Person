@@ -208,15 +208,19 @@
               <span class="btn-hero-top">SOLO RUN · RANDOM FLOORS</span>
               <span class="btn-hero-main">ENTER THE PIT <span class="btn-arrow">→</span></span>
             </button>
-            <button id="btn-training" class="btn btn-ghost" type="button">LEVEL 0 · TRAINING</button>
-            <button id="btn-camp" class="btn btn-ghost hidden" type="button">WAR CAMP</button>
-            <button id="btn-practice" class="btn btn-ghost" type="button">BOSS PRACTICE</button>
-            <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
-            <button id="btn-codex" class="btn btn-ghost" type="button">FIELD CODEX</button>
-            <button id="btn-trophies" class="btn btn-ghost" type="button">TROPHIES</button>
-            <button id="btn-board" class="btn btn-ghost hidden" type="button">SCOREBOARD</button>
+            <button id="btn-modes" class="btn btn-ghost" type="button" aria-controls="modes-panel">MODES</button>
+            <button id="btn-more" class="btn btn-ghost" type="button" aria-controls="more-panel">MORE</button>
           </div>
-          <div id="practice-panel" class="practice-panel hidden">
+          <span id="seed-link-note" class="seed-link-note hidden" role="status"></span>
+          <p id="champion-note" class="champion-note hidden"></p>
+          <p id="echo-note" class="echo-note hidden"></p>
+          <div id="modes-panel" class="menu-panel hidden">
+            <div id="modes-buttons" class="menu-actions">
+              <button id="btn-training" class="btn btn-ghost" type="button">LEVEL 0 · TRAINING</button>
+              <button id="btn-camp" class="btn btn-ghost hidden" type="button">WAR CAMP</button>
+              <button id="btn-practice" class="btn btn-ghost" type="button">BOSS PRACTICE</button>
+            </div>
+            <div id="practice-panel" class="practice-panel hidden">
             <p id="practice-result" class="practice-result" role="status"></p>
             <div class="practice-fights">
               <button class="chip-btn practice-fight" type="button" data-fight="tyrant">BELL TYRANT <span class="practice-best" data-best="tyrant"></span></button>
@@ -226,30 +230,38 @@
             </div>
             <p class="practice-note">A timer runs during the fight. Your best time for each champion stays on this device. Fitting gear is handed to you. Nothing counts toward records, and your saved run is safe.</p>
           </div>
-          <div class="seed-row">
+            <div class="seed-row">
             <input id="seed-input" type="text" maxlength="32" placeholder="SEED (OPTIONAL)" aria-label="Run seed" autocomplete="off" spellcheck="false" />
             <button id="btn-seed-copy" class="chip-btn" type="button">COPY</button>
             <button id="btn-daily" class="chip-btn" type="button">DAILY PIT</button>
             <span id="daily-best" class="daily-best">NOT PLAYED TODAY</span>
             <span id="daily-streak" class="daily-streak hidden"></span>
-            <span id="seed-link-note" class="seed-link-note hidden" role="status"></span>
           </div>
-          <div class="seed-row weekly-row">
+            <p class="mode-note">Daily Pit: the same floors and twist for everyone today. Go as deep as you can.</p>
+            <div class="seed-row weekly-row">
             <button id="btn-weekly" class="chip-btn" type="button">WEEKLY CHALLENGE</button>
             <span id="weekly-best" class="daily-best">NOT PLAYED THIS WEEK</span>
           </div>
-          <p id="champion-note" class="champion-note hidden"></p>
-          <p id="echo-note" class="echo-note hidden"></p>
-          <div class="menu-record">
-            <div class="record-cell"><span>BEST DEPTH</span><b id="menu-best-wave">—</b></div>
-            <div class="record-cell"><span>TOTAL KILLS</span><b id="menu-best-kills">0</b></div>
-            <div class="record-cell"><span>LEGENDARIES FOUND</span><b id="menu-best-legs">0</b></div>
+            <p class="mode-note">Weekly Challenge: the same, with one map for the whole week, so you can learn it and beat your own best.</p>
           </div>
-          <div class="save-actions">
+          <div id="more-panel" class="menu-panel hidden">
+            <div class="menu-actions">
+              <button id="btn-manual" class="btn btn-ghost">FIELD MANUAL</button>
+              <button id="btn-codex" class="btn btn-ghost" type="button">FIELD CODEX</button>
+              <button id="btn-trophies" class="btn btn-ghost" type="button">TROPHIES</button>
+              <button id="btn-board" class="btn btn-ghost hidden" type="button">SCOREBOARD</button>
+            </div>
+            <div class="save-actions">
             <button id="btn-history" class="chip-btn history-btn" type="button">RUN HISTORY</button>
             <button id="btn-export-save" class="chip-btn history-btn" type="button">EXPORT SAVE</button>
             <button id="btn-import-save" class="chip-btn history-btn" type="button">IMPORT SAVE</button>
             <a id="btn-showroom" class="chip-btn history-btn" href="./showroom.html">GRAPHICS TEST</a>
+          </div>
+            <div class="menu-record">
+            <div class="record-cell"><span>BEST DEPTH</span><b id="menu-best-wave">—</b></div>
+            <div class="record-cell"><span>TOTAL KILLS</span><b id="menu-best-kills">0</b></div>
+            <div class="record-cell"><span>LEGENDARIES FOUND</span><b id="menu-best-legs">0</b></div>
+          </div>
           </div>
           <div id="account-bar" class="account-bar hidden">
             <span id="account-dot" class="account-dot"></span>
@@ -731,8 +743,8 @@
               <p><b>Sound captions</b> (pause screen) write out the sounds that warn you: the last seconds of the Ash Clock, the gate sealing, a champion's roar, a lit fuse, a sigil power firing and a sigil power becoming ready. The setting stays on this device.</p>
               <p><b>Floor rules.</b> From depth 11, a floor that is not a champion's has one extra rule with a cost and a reward, such as Long Fuse, Powder Floor, Blackout, Brittle Bones, Iron Hide or Quick Feet. A banner names it as the floor starts. The same seed gives the same rules.</p>
               <p><b>Bounties.</b> Each floor in a normal, Daily Pit or Weekly Challenge run has one optional bounty, picked from the floor seed. A small line under the depth chip names it and its reward: kill 3 enemies, kill an enemy with melee, clear the floor without healing (a level-up does not count), go 20 seconds without taking damage, or clear with half the Ash Clock left. Floors that cannot offer a bounty skip it. Finish it for a small reward: credits or a few seconds carried to the next floor. The line shows DONE when you finish it and FAILED when the floor ends without it. The same seed, including the Daily Pit and Weekly Challenge, gives everyone the same bounty.</p>
-              <p><b>Run history</b> on the title screen lists your last 20 runs: how each ended, its depth, kills, time, best gun and the clear time of every floor. It stays on this device. War missions and boss practice are not listed. <b>Copy report</b> puts the whole list on your clipboard as plain text, with a short totals section for each depth: floor clears, clear time, average time, grades and runs ended there.</p>
-              <p><b>Boss practice</b> on the title screen starts a fight with a champion at once, with fitting gear. The <b>Ash Wyrm</b> is a dragon: jump its tail, hide from its fire behind rocks, and shoot its wings to bring it out of the sky. A timer runs during the fight, and the result shows your time and damage taken. Your best time for each champion is kept on this device. Nothing counts toward records.</p>
+              <p><b>Run history</b>, under <b>More</b> on the title screen, lists your last 20 runs: how each ended, its depth, kills, time, best gun and the clear time of every floor. It stays on this device. War missions and boss practice are not listed. <b>Copy report</b> puts the whole list on your clipboard as plain text, with a short totals section for each depth: floor clears, clear time, average time, grades and runs ended there.</p>
+              <p><b>Boss practice</b>, under <b>Modes</b> on the title screen, starts a fight with a champion at once, with fitting gear. The <b>Ash Wyrm</b> is a dragon: jump its tail, hide from its fire behind rocks, and shoot its wings to bring it out of the sky. A timer runs during the fight, and the result shows your time and damage taken. Your best time for each champion is kept on this device. Nothing counts toward records.</p>
               <h3>FIELD CODEX</h3>
               <p>The <b>Field Codex</b> sits on the title screen and the pause screen. It holds pages on Marshal Vey and the warlords of the Warlands. A page unlocks when you meet the person in it. Become champion of the Pit to meet Marshal Vey, then win both missions at the war camp to draw out the Iron Mother. The other two warlords wait behind closed roads. Below them is a page for every enemy, unlocked the first time you meet it, one for each gun type and gear slot, unlocked when you pick one up, and one for every legendary, unlocked when you pick that piece up. All are kept on this device.</p>
               <h3>WAR CAMP</h3>
@@ -767,7 +779,7 @@
               <h3>MELEE</h3>
               <p>Press <kbd data-key="melee">V</kbd> or the left bumper to strike what is right in front of you. It hurts and knocks enemies back, which stops most of their attacks. Husks barely budge, and a champion does not. You can strike again after a moment.</p>
               <h3>SCOREBOARD</h3>
-              <p><b>Scoreboard</b> on the title screen shows today's Daily Pit and the deepest floor ever. Sign in and press <b>Join</b> to post under a random name, such as <i>Rusty Vulture 482</i>. Your Google name and email are never shown. Press <b>Leave</b> to remove yourself.</p>
+              <p><b>Scoreboard</b>, under <b>More</b> on the title screen, shows today's Daily Pit and the deepest floor ever. Sign in and press <b>Join</b> to post under a random name, such as <i>Rusty Vulture 482</i>. Your Google name and email are never shown. Press <b>Leave</b> to remove yourself.</p>
               <h3>TRAINING</h3>
               <p><b>Level 0 · Training</b> on the title screen teaches every move one at a time: look, move, jump, sprint, shoot, aim, reload, bombs, the boot dash and sigil powers. Walk into its gold gate to start a run, at any point. The safe room and the war camp have a <b>Training Post</b> that runs the same lesson. The pause screen also has a <b>TRAINING</b> button: in a safe room it starts the lesson where you stand, and on a floor it saves your run first so you can continue it from the title screen. All of it is optional. In a safe room bombs cannot hurt you, and you can dash and try a power with no gear.</p>
               <h3>CURSED CHEST</h3>

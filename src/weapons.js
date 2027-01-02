@@ -256,9 +256,10 @@ export function createWeapons({
     }
     player.weapons[idx] = w;
     lendAmmo(w);
-    // An upgrade flips to your hands. A first gun of a kind waits in its slot.
+    // An upgrade flips to your hands, and so does a first gun of a kind that hits harder than
+    // the one you are holding.
     if (!auto || idx === player.slot || !activeWeapon()) equipWeapon(idx, false);
-    else if (old) equipWeapon(idx, true);
+    else if (old || w.dps > activeWeapon().dps) equipWeapon(idx, true);
     else updateHudWeapons();
     onWeaponPicked(w);
     if (!old) return;

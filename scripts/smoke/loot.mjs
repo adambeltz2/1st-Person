@@ -68,6 +68,7 @@ export default async function loot({ page, until, key, check, startRun }) {
     g.state.credits = 50;
     g.player.bag.length = 0;
     g.player.weapons[1] = g.player.weapons[2] = g.player.weapons[3] = null;
+    g.player.slot = 0; // the pistol is in hand, so it is not a spare
     window.__benchGear = g.generateGear({ slot: 'mask', rarity: 'common', level: 1 });
     g.player.bag.push(window.__benchGear);
     g.openBench();

@@ -32,19 +32,15 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   // Title: focus starts on Enter the Pit; Tab and Shift+Tab move; Space presses.
   await focusOn('btn-start');
   check('the title screen starts with focus on Enter the Pit', true);
+  await tabTo('btn-modes', 4);
+  check('Tab moves focus on to Modes', await active() === 'btn-modes');
   await tab();
-  check('Tab moves focus to Level 0', await active() === 'btn-training');
-  await tab();
-  check('Tab moves focus on to Boss Practice', await active() === 'btn-practice');
-  await tab();
-  check('Tab moves focus on to Field Manual', await active() === 'btn-manual');
-  await tab(true);
-  await tab(true);
-  await tab(true);
+  check('Tab moves focus on to More', await active() === 'btn-more');
+  await tabTo('btn-start', 4, true);
   check('Shift+Tab moves focus back', await active() === 'btn-start');
-  await tab();
-  await tab();
-  await tab();
+  await tabTo('btn-more', 4);
+  await key('Space', ' ');
+  await tabTo('btn-manual', 4);
   await key('Space', ' ');
   await until(() => window.__game.state.manualOpen, 'the Field Manual to open');
   await focusOn('btn-manual-close');
@@ -57,10 +53,7 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   check('Esc closes the Field Manual and gives focus back to its button', true);
 
   // Enter starts a run; P pauses; Tab reaches a slider; arrows change it.
-  await tab(true);
-  await tab(true);
-  await tab(true);
-  check('Shift+Tab goes back to Enter the Pit', await active() === 'btn-start');
+  check('Shift+Tab goes back to Enter the Pit', await tabTo('btn-start', 12, true));
   await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'playing' && !window.__game.state.prep, 'a run to start');
   await key('KeyP', 'p');
@@ -113,9 +106,9 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   await page(() => localStorage.setItem('dust-and-bone-champion-v1', JSON.stringify({ since: '2026-01-01T00:00:00.000Z' })));
   await reload();
   await focusOn('btn-start');
-  await tab();
-  await tab();
-  check('Tab reaches War Camp once champion', await active() === 'btn-camp');
+  await tabTo('btn-modes', 6);
+  await key('Enter', 'Enter');
+  check('Tab reaches War Camp once champion', await tabTo('btn-camp', 10));
   await key('Enter', 'Enter');
   await until(() => window.__game.state.mode === 'playing' && window.__game.state.prep, 'the war camp');
   const openTable = async () => {
@@ -167,6 +160,8 @@ export default async function keyboard({ page, send, sessionId, until, key, chec
   check('the title works with the keyboard again after a run', await active() === 'btn-start');
 
   // Boss practice from the title also works with the keyboard.
+  await tabTo('btn-modes', 10);
+  await key('Enter', 'Enter');
   const reachedPractice = await tabTo('btn-practice', 10);
   await key('Enter', 'Enter');
   await until(() => !document.querySelector('#practice-panel').classList.contains('hidden'), 'the practice panel');
