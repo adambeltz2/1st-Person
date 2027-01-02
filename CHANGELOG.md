@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Changed
+
+- A simpler title screen: Play, Modes (training, boss practice, war camp, Daily Pit, Weekly Challenge, seed) and More (manual, codex, trophies, scoreboard, saves and records). The featured loot and key hints are gone from it; the keys are in the Field Manual.
+
+### Fixed
+
+- Running over your first rifle, shotgun or sniper now switches to it when it does more damage than the gun in your hands.
+
 ## [1.67.0] - 2027-01-02
 
 ### Added
@@ -18,7 +26,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- A simpler title screen: Play, Modes (training, boss practice, war camp, Daily Pit, Weekly Challenge, seed) and More (manual, codex, trophies, scoreboard, saves and records). The featured loot and key hints are gone from it; the keys are in the Field Manual.
 - Enemies move more naturally: they speed up and slow down, step in time with the ground they cover, lean into a sidestep, shift their weight when still and no longer stand inside one another.
 - Sigil powers you can see. Hold the Bell now freezes every enemy and enemy shot for 3 seconds, not just the clock. Hare's Leap lunges you forward and throws nearby enemies back. In the safe room they work on the practice targets, without the lunge.
 - Save transfer codes now also carry the Daily Pit and Weekly Challenge bests, the daily streak, boss practice best times, and the colorblind and captions switches. Old codes still import.
@@ -27,7 +34,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
-- Running over your first rifle, shotgun or sniper now switches to it when it does more damage than the gun in your hands.
 - On a phone, the safe room line no longer runs under the Bag button.
 - The campaign doc no longer says the war party is saved on this device only.
 
