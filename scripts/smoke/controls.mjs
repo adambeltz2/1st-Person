@@ -256,7 +256,7 @@ export default async function controls({ page, send, sessionId, until, gameSecon
     const on = { label: button.textContent, cls: document.querySelector('#touch-controls').classList.contains('left-handed'), x: rect().x, note: note(), stored: JSON.parse(localStorage.getItem('dust-and-bone-access-v1') || 'null')?.leftHanded };
     return { before, on };
   });
-  check('the left-handed touch switch mirrors the buttons and the note', mirror.on.label === 'ON' && mirror.on.cls && mirror.on.stored === true && mirror.before.x > mirror.before.half && mirror.on.x < mirror.on.half && mirror.before.note.includes('left thumb, drag on the right') && mirror.on.note.includes('right thumb, drag on the left'), JSON.stringify(mirror));
+  check('the left-handed touch switch mirrors the buttons and the note', mirror.on.label === 'ON' && mirror.on.cls && mirror.on.stored === true && mirror.before.x > mirror.before.half && mirror.on.x < mirror.before.half && mirror.before.note.includes('left thumb, drag on the right') && mirror.on.note.includes('right thumb, drag on the left'), JSON.stringify(mirror));
   const fromHand = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z }));
   await finger('touchStart', [{ x: 700, y: 260, id: 3 }]);
   await finger('touchMove', [{ x: 700, y: 200, id: 3 }]);

@@ -95,9 +95,10 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await startDaily();
   const creditsBefore = await page(() => window.__game.state.credits);
   await page(() => window.__game.nextFloor());
+  const creditsAfter = await page(() => window.__game.state.credits);
   await page(() => window.__game.quitToTitle());
-  const raised = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null'), reward: Number(localStorage.getItem('dust-and-bone-streak-reward-v1') || 0), trophy: !!JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}').unlocked?.['three-days'], credits: window.__game.state.credits }));
-  check('clearing a floor today raises yesterday streak by one, pays 50 credits once and unlocks Three Days Running', !raised.hidden && raised.text === 'Daily streak: 3 days' && raised.stored.last === today && raised.stored.count === 3 && raised.reward === 3 && raised.trophy && raised.credits >= creditsBefore + 50, JSON.stringify({ raised, creditsBefore }));
+  const raised = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null'), reward: Number(localStorage.getItem('dust-and-bone-streak-reward-v1') || 0), trophy: !!JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}').unlocked?.['three-days'] }));
+  check('clearing a floor today raises yesterday streak by one, pays 50 credits once and unlocks Three Days Running', !raised.hidden && raised.text === 'Daily streak: 3 days' && raised.stored.last === today && raised.stored.count === 3 && raised.reward === 3 && raised.trophy && creditsAfter >= creditsBefore + 50, JSON.stringify({ raised, creditsBefore, creditsAfter }));
 
   const twoDaysAgo = await page(() => {
     const d = new Date(); d.setDate(d.getDate() - 2);
