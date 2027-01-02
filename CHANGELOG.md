@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [1.66.0] - 2027-01-02
+
 ### Added
 
 - A Gear Cage in the safe room, beside the Gun Cage, with your spare gear turning in its rarity colours.
