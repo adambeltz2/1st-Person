@@ -25,6 +25,7 @@ import { createDamage } from './damage.js';
 import { createAutoQuality } from './autoquality.js';
 import { createBrightnessPass } from './brightness.js';
 import { createPowerDemo } from './powerdemo.js';
+import { createPowerFx, knockBack, LEAP_TIME, LEAP_REACH } from './powers.js';
 import { createOptions, KEYBIND_HELP, PADBIND_HELP } from './options.js';
 import { QUALITY, pixelCap, shadowSize, PHONE } from './quality.js';
 import { encodeSave, decodeSave, mergeTransfer, transferReport } from './transfer.js';
@@ -1198,11 +1199,32 @@ function updatePlayer(dt, t) {
 // In the safe room both powers can be tried, worn or not, with a card saying what they do.
 let demoPower = 0;
 const powerDemo = createPowerDemo();
+const powerFx = createPowerFx(scene);
+// What the power does to the world, in a fight and on the safe room's dummies alike.
+function unleash(id) {
+  const { x, z } = player.pos;
+  if (id === 'hare') {
+    player.relic.speedTimer = RELIC_HARE_SPEED_TIME;
+    knockBack(enemies, x, z);
+    powerFx.ring(x, z, 0xffc24a, LEAP_REACH);
+    player.dash.dirX = -Math.sin(player.yaw);
+    player.dash.dirZ = -Math.cos(player.yaw);
+    // Not in the safe room when it would carry you through the gate and start the fight.
+    const exit = state.layout?.exit;
+    const reach = LEAP_TIME * BOOT_DASH_SPEED;
+    const intoGate = state.prep && exit && Math.hypot(exit.x - (x + player.dash.dirX * reach), exit.z - (z + player.dash.dirZ * reach)) < 5;
+    if (!intoGate) player.dash.timer = LEAP_TIME;
+  } else {
+    player.relic.freeze = RELIC_CLOCK_STOP;
+    powerFx.ring(x, z, 0x8fd0ff, 16);
+  }
+  addShake(0.25);
+}
 function tryRelic() {
   const worn = SIGIL_POWERS[player.gearMods.sigilPower];
   // With no sigil on, take turns showing the two powers there are.
   const power = worn || Object.values(SIGIL_POWERS)[demoPower++ % 2];
-  if (power.id === 'hare') player.relic.speedTimer = RELIC_HARE_SPEED_TIME;
+  unleash(power.id);
   powerDemo.show(power, !!worn);
   audio.sigilPower(power.id);
   training.note('relic');
@@ -1221,12 +1243,12 @@ function useRelic() {
   player.relic.cooldown = power.cooldown;
   if (power.id === 'hare') {
     c.left = Math.min(c.limit, c.left + RELIC_HARE_CLOCK);
-    player.relic.speedTimer = RELIC_HARE_SPEED_TIME;
     showToast("HARE'S LEAP", 1300);
   } else {
     player.relic.clockStop = RELIC_CLOCK_STOP;
     showToast('HOLD THE BELL', 1300);
   }
+  unleash(power.id);
   updateRelicHud();
   audio.sigilPower(power.id);
 }
@@ -1240,6 +1262,7 @@ function updateRelicTimers(dt) {
   if (was > 0 && r.cooldown <= 0 && SIGIL_POWERS[player.gearMods.sigilPower]) audio.sigilReady();
   if (r.clockStop > 0) r.clockStop = Math.max(0, r.clockStop - dt);
   if (r.speedTimer > 0) r.speedTimer = Math.max(0, r.speedTimer - dt);
+  if (r.freeze > 0) r.freeze = Math.max(0, r.freeze - dt);
 }
 
 function updateRelicHud() {
@@ -2314,7 +2337,7 @@ function updatePlaying(dt, t) {
   updateBootTimers(dt);
   updateEnemies(dt, t);
   if (state.mode !== 'playing') return;
-  updateBolts(dt);
+  if (!(player.relic.freeze > 0)) updateBolts(dt); // Hold the Bell hangs shots in the air
   if (state.mode !== 'playing') return;
   updateBarrels();
   if (state.mode !== 'playing') return;
@@ -2432,6 +2455,7 @@ const animate = guardLoop((now) => {
   sparks.update(dt);
   dust.update(dt);
   updateTracers(dt);
+  powerFx.update(dt, state.mode === 'playing' && player.relic.freeze > 0);
   if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'inventory') {
     updateEnemyBars();
     drawMinimap(dt);

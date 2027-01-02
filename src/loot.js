@@ -741,7 +741,7 @@ export const GEAR_LEGENDARIES = [
   },
   {
     key: 'hare', slot: 'sigil', name: "Hare's Heart", effect: 'hare',
-    redText: 'It keeps beating. Keep running.', desc: `+8 seconds on the Ash Clock. Each kill adds 0.6 seconds. Active: Hare's Leap adds ${RELIC_HARE_CLOCK} seconds and +${Math.round(RELIC_HARE_SPEED * 100)}% move speed for ${RELIC_HARE_SPEED_TIME} seconds.`,
+    redText: 'It keeps beating. Keep running.', desc: `+8 seconds on the Ash Clock. Each kill adds 0.6 seconds. Active: Hare's Leap throws enemies back, adds ${RELIC_HARE_CLOCK} seconds and +${Math.round(RELIC_HARE_SPEED * 100)}% move speed for ${RELIC_HARE_SPEED_TIME} seconds.`,
     stats: { clock: 8, luck: 2 },
   },
   {
@@ -761,7 +761,7 @@ export const GEAR_LEGENDARIES = [
   },
   {
     key: 'toll', slot: 'sigil', name: 'Toll Keeper', effect: 'toll',
-    redText: 'Everyone pays. You pay less.', desc: `The Ash Market charges 30% less and you earn 40% more credits. Active: Hold the Bell stops the Ash Clock for ${RELIC_CLOCK_STOP} seconds.`,
+    redText: 'Everyone pays. You pay less.', desc: `The Ash Market charges 30% less and you earn 40% more credits. Active: Hold the Bell freezes enemies and the Ash Clock for ${RELIC_CLOCK_STOP} seconds.`,
     stats: { clock: 3, greed: 40 },
   },
 ];
