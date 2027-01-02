@@ -245,6 +245,31 @@ export default async function controls({ page, send, sessionId, until, gameSecon
   await page(() => { const g = window.__game; g.state.slowHint = true; if (g.state.mode !== 'playing') g.resumeGame(); });
   await until(() => !document.querySelector('#touch-controls').classList.contains('hidden'), 'the touch controls');
   const finger = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points }, sessionId);
+  // Left-handed layout: a switch mirrors the buttons and puts the stick under the right thumb.
+  const mirror = await page(() => {
+    const button = document.querySelector('#set-lefthanded');
+    const rect = () => document.querySelector('.tb-fire').getBoundingClientRect();
+    const note = () => document.querySelector('#touch-note').textContent;
+    const half = window.innerWidth / 2;
+    const before = { x: rect().x, note: note(), half };
+    button.click();
+    const on = { label: button.textContent, cls: document.querySelector('#touch-controls').classList.contains('left-handed'), x: rect().x, note: note(), stored: JSON.parse(localStorage.getItem('dust-and-bone-access-v1') || 'null')?.leftHanded };
+    return { before, on };
+  });
+  check('the left-handed touch switch mirrors the buttons and the note', mirror.on.label === 'ON' && mirror.on.cls && mirror.on.stored === true && mirror.before.x > mirror.before.half && mirror.on.x < mirror.on.half && mirror.before.note.includes('left thumb, drag on the right') && mirror.on.note.includes('right thumb, drag on the left'), JSON.stringify(mirror));
+  const fromHand = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z }));
+  await finger('touchStart', [{ x: 700, y: 260, id: 3 }]);
+  await finger('touchMove', [{ x: 700, y: 200, id: 3 }]);
+  await sleep(800);
+  await finger('touchEnd', []);
+  const toHand = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z }));
+  check('with the left-handed layout the right thumb walks', Math.hypot(toHand.x - fromHand.x, toHand.z - fromHand.z) > 0.3, JSON.stringify({ fromHand, toHand }));
+  const restored = await page(() => {
+    document.querySelector('#set-lefthanded').click();
+    const button = document.querySelector('#set-lefthanded');
+    return { label: button.textContent, cls: document.querySelector('#touch-controls').classList.contains('left-handed'), x: document.querySelector('.tb-fire').getBoundingClientRect().x, half: window.innerWidth / 2, stored: JSON.parse(localStorage.getItem('dust-and-bone-access-v1') || 'null')?.leftHanded };
+  });
+  check('the left-handed touch switch turns off again', restored.label === 'OFF' && !restored.cls && restored.x > restored.half && restored.stored === false, JSON.stringify(restored));
   const from = await page(() => ({ x: window.__game.player.pos.x, z: window.__game.player.pos.z, mag: window.__game.player.weapons[window.__game.player.slot].mag }));
   await finger('touchStart', [{ x: 130, y: 260, id: 1 }]);
   await finger('touchMove', [{ x: 130, y: 200, id: 1 }]);

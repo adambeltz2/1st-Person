@@ -9,12 +9,13 @@ import { PAD_ACTIONS, PAD_CANCEL_BUTTON, normalizePadBindings, padButtonLabel, s
 
 export const KEYBIND_HELP = 'Click a key, then press the new key. ESC cancels.';
 export const PADBIND_HELP = 'Click a button, then press the new controller button. B cancels.';
+// Accessibility switches that stay on this device, apart from the synced settings.
+export const ACCESS_KEY = 'dust-and-bone-access-v1';
 
 export function createOptions({
   els, state, settings, input, audio, readStorage, writeStorage, saveSettings, updateHudWeapons, applyGraphicsSettings, setBrightness,
 }) {
   // Kept apart from the synced settings: these are about this player on this screen.
-  const ACCESS_KEY = 'dust-and-bone-access-v1';
   let access = { captions: false, colorblind: false };
   const captions = createCaptions({ el: document.getElementById('caption'), enabled: () => access.captions });
   audio.onCue = (cue) => captions.show(cue);
@@ -71,6 +72,26 @@ export function createOptions({
       if (!access.captions) captions.hide();
       writeStorage(ACCESS_KEY, access);
       showCaptionSetting();
+      audio.ui();
+    });
+    // Left-handed touch layout: the walking stick moves to the right thumb and the
+    // buttons mirror to the left side of the screen.
+    const handButton = document.getElementById('set-lefthanded');
+    const touchNote = document.getElementById('touch-note');
+    const noteRight = touchNote ? touchNote.textContent : '';
+    const noteLeft = noteRight.replace('left thumb, drag on the right', 'right thumb, drag on the left');
+    const showHandSetting = () => {
+      const on = !!access.leftHanded;
+      if (handButton) { handButton.textContent = on ? 'ON' : 'OFF'; handButton.setAttribute('aria-pressed', String(on)); }
+      const controls = document.getElementById('touch-controls');
+      if (controls) controls.classList.toggle('left-handed', on);
+      if (touchNote) touchNote.textContent = on ? noteLeft : noteRight;
+    };
+    showHandSetting();
+    handButton?.addEventListener('click', () => {
+      access.leftHanded = !access.leftHanded;
+      writeStorage(ACCESS_KEY, access);
+      showHandSetting();
       audio.ui();
     });
     for (const [id, key] of SETTING_TOGGLES) {
@@ -352,5 +373,19 @@ export function createOptions({
     padCapture = null;
   }
 
-  return { preview, suggestQuality, needsQuietCheck, registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality };
+  // Apply accessibility switches from an imported save code.
+  function applyAccess(patch) {
+    if (typeof patch?.colorblind === 'boolean') access.colorblind = patch.colorblind;
+    if (typeof patch?.captions === 'boolean') access.captions = patch.captions;
+    writeStorage(ACCESS_KEY, access);
+    applyPalette(access.colorblind);
+    if (!access.captions) captions.hide();
+    const colorButton = document.getElementById('set-colorblind');
+    if (colorButton) colorButton.textContent = access.colorblind ? 'ON' : 'OFF';
+    const captionButton = document.getElementById('set-captions');
+    if (captionButton) captionButton.textContent = access.captions ? 'ON' : 'OFF';
+    updateHudWeapons();
+  }
+
+  return { preview, suggestQuality, needsQuietCheck, registerSettingControls, renderKeybinds, startKeyCapture, onKeyCapture, resetKeybindings, startPadCapture, onPadCapturePress, resetPadbindings, syncSettingsUI, toggleMute, cancelKeyCapture, quality, setQuality, applyAccess };
 }

@@ -30,7 +30,7 @@ export function rowsHTML(rows, myName, killsLabel = 'KILLS') {
   return rankRows(rows).map((r, i) => `<li class="${r.name === myName ? 'is-me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}</b><span>DEPTH ${whole(r.depth, 9999)}</span><span>${whole(r.kills, 1e9)} ${killsLabel}</span></li>`).join('');
 }
 
-export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoard, joinBoard, leaveBoard, signIn }) {
+export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoard, joinBoard, leaveBoard, signIn, onJoin = null }) {
   const $ = (id) => document.getElementById(id);
   const root = $('board'), list = $('board-list'), note = $('board-note'), action = $('btn-board-join');
   const tabs = { daily: $('btn-board-daily'), deep: $('btn-board-deep') };
@@ -90,9 +90,11 @@ export function createBoard({ els, state, audio, ensurePadFocus, today, fetchBoa
   action.addEventListener('click', async () => {
     if (!data || data.error) return;
     if (!data.signedIn) { signIn(); close(); return; }
+    const joining = !data.joined;
     action.disabled = true;
-    await (data.joined ? leaveBoard(today()) : joinBoard());
+    await (joining ? joinBoard() : leaveBoard(today()));
     await load();
+    if (joining && data && data.joined && onJoin) onJoin();
   });
 
   return { open, close, reset };

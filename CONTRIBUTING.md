@@ -59,7 +59,7 @@ npm run smoke                  # headless Chrome: scripted play on the dev serve
 
 If `npm audit` reports a high or critical problem, update the dependency in the same PR and run `npm install` so the lockfile changes with it. Low and moderate findings are printed in the log and do not fail CI; fix them in the same way when a safe update exists. Never hide a finding with `--ignore` flags or a lower audit level.
 
-The smoke test is split by area in `scripts/smoke/`. Run only the areas you are working on, for example `npm run smoke -- loot bosses`; CI runs them all, in three groups side by side (`npm run smoke -- --shard=1/3` runs one group).
+The smoke test is split by area in `scripts/smoke/`. Run only the areas you are working on, for example `npm run smoke -- loot bosses`; CI runs them all, in six groups side by side (`npm run smoke -- --shard=1/6` runs one group, and `SMOKE_SHARDS` in `scripts/smoke/shards.mjs` sets how many).
 
 - Each area starts in an empty browser profile, so it must not depend on another. Call `startRun()` to begin a run.
 - Add your checks to the area that fits, or add a new file and name it in `AREAS` in `scripts/smoke.mjs`.

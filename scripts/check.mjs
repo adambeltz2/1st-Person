@@ -23,7 +23,7 @@ import { BINDABLE_ACTIONS, DEFAULT_BINDINGS, actionForCode, actionKeyLabel, bind
 import { TUTORIAL_STEPS } from '../src/tutorial.js';
 import { CODEX_PAGES, codexPages } from '../src/codex.js';
 import { BESTIARY, bestiaryHTML, bestiaryPages, metKinds, foundNames, legendaryHTML, legendaryPages, metLoot, lootPages as kitPages, lootPageHTML } from '../src/bestiary.js';
-import { parseSeed, dailySeed, weeklySeed, weekKey, floorSeed, betterDaily, betterWeekly, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText } from '../src/run.js';
+import { parseSeed, dailySeed, weeklySeed, weekKey, floorSeed, betterDaily, betterWeekly, bufferedClick, FIRE_BUFFER_MS, runSummary, seedLinkText, readSeedLink, localDay, normalizeStreak, updateStreak, currentStreak, streakText, STREAK_REWARDS, streakReward, normalizeDailyBest, normalizeWeeklyBest, mergeDailyBest, mergeWeeklyBest, mergeStreak, secondsText } from '../src/run.js';
 import { marketStock } from '../src/market.js';
 import { toonMaterial } from '../src/render.js';
 import { refreshDot } from '../src/status.js';
@@ -41,14 +41,14 @@ import { RULES, RULE_KEYS, TWIST_KEYS, ruleFor, twistFor, weeklyTwistFor, floorR
 import { clockRunningOut, LAST_SECONDS } from '../src/music.js';
 import { slotFor, isBetter, arrange } from '../src/slots.js';
 import { deathPose, fallTilt } from '../src/impacts.js';
-import { stickInput, dragGain, aimAssist } from '../src/touch.js';
+import { stickInput, dragGain, aimAssist, stickSide } from '../src/touch.js';
 import { CAPTIONS } from '../src/captions.js';
 import { applyPalette, RARITY_SHAPES } from '../src/palette.js';
 import { ELEMENTS } from '../src/loot.js';
 import { SIGIL_POWERS, RELIC_CLOCK_STOP, RELIC_BELL_COOLDOWN, RELIC_HARE_CLOCK, RELIC_HARE_SPEED, RELIC_HARE_SPEED_TIME, RELIC_HARE_COOLDOWN, powerForSigil, sigilPowerText, createRelicState, resetRelicState, tickRelicCooldown } from '../src/relic.js';
 import { BOOT_DASH_TIME, BOOT_DASH_DISTANCE, BOOT_DASH_SPEED, BOOT_DASH_COOLDOWN, BOOT_DASH_DESC, createDashState, resetDashState } from '../src/dash.js';
 import { buildExitPath, exitLineNear, EXIT_LINE_SPEED, EXIT_LINE_REACH } from '../src/exitline.js';
-import { shardAreas } from './smoke/shards.mjs';
+import { shardAreas, SMOKE_SHARDS } from './smoke/shards.mjs';
 import { QUALITY, frameStats, graphicsReport } from '../src/showroom/stats.js';
 import { QUALITY as LEVEL, levelFor, nextLevel, pixelCap } from '../src/quality.js';
 import { createEnemyModel } from '../src/enemies.js';
@@ -63,7 +63,7 @@ import { releaseNotes, shouldShowWhatsNew, PLAYED_KEYS } from '../src/whatsnew.j
 import { createWakeLock } from '../src/wakelock.js';
 import { createUpdateNotice, watchForUpdate } from '../src/update.js';
 import { TROPHIES, TROPHY_IDS, TROPHY_GOALS, TROPHY_KEY, normalizeTrophies, mergeTrophies, applyTrophyEvent, hasGearSet, rareInAllSlots, trophyCount, trophyCountText, trophyProgress, trophyListHTML, isUnlocked } from '../src/trophies.js';
-import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
+import { encodeSave, decodeSave, mergeTransfer, normalizeRecord, normalizePractice, mergePractice, normalizeAccess, transferReport, TRANSFER_PREFIX } from '../src/transfer.js';
 
 let failures = 0;
 function check(name, condition, detail = '') {
@@ -402,6 +402,7 @@ check('a full push forward walks, and further sprints', stickInput(0, -56).moveY
 check('the stick never moves faster than full', Math.abs(Math.hypot(stickInput(200, 200).moveX, stickInput(200, 200).moveY) - 1) < 1e-9);
 check('a quick flick turns further than a slow drag', dragGain(4, 16) < 1 && dragGain(60, 16) > 1.4 && dragGain(900, 16) === 1.8);
 check('aim assist pulls toward an enemy near the crosshair only', aimAssist(0, 0, -0.5, 0, -10, 0.1).yaw > 0 && aimAssist(0, 0, 0, 0.5, -10, 0.1).pitch > 0 && aimAssist(0, 0, 5, 0, -10, 0.1) === null && aimAssist(Math.PI - 0.01, 0, 0.05, 0, 10, 0.1) !== null);
+check('the touch stick starts on the left side normally and the right side left-handed', stickSide(100, 800, false) && !stickSide(650, 800, false) && !stickSide(100, 800, true) && stickSide(650, 800, true) && !stickSide(400, 800, false) && !stickSide(400, 800, true));
 const tiltBack = fallTilt(Math.PI, 1), tiltSide = fallTilt(Math.PI / 2, 1);
 check('a body tips the way the blow was going', tiltBack.x < -0.99 && Math.abs(tiltBack.z) < 1e-9 && tiltSide.z < -0.99 && Math.abs(tiltSide.x) < 1e-9);
 check('a body falls, lies, sinks and is gone; big ones take longer', deathPose(0).tip === 0 && deathPose(1).tip === 1 && deathPose(1).sink === 0 && !deathPose(2.7).done && deathPose(2.9).done && !deathPose(2.9, 1.7).done);
@@ -731,6 +732,10 @@ check('a missed day resets the streak to one', updateStreak({ last: '2026-12-28'
 check('a streak carries across the new year', updateStreak({ last: '2026-12-31', count: 4 }, '2027-01-01').count === 5);
 check('the title shows a streak from today or yesterday only', currentStreak({ last: '2026-12-30', count: 3 }, '2026-12-30') === 3 && currentStreak({ last: '2026-12-29', count: 3 }, '2026-12-30') === 3 && currentStreak({ last: '2026-12-28', count: 3 }, '2026-12-30') === 0);
 check('junk streaks are ignored and one day reads as one day', normalizeStreak({ last: 'yesterday', count: 4 }) === null && normalizeStreak({ last: '2026-12-30', count: 0 }) === null && streakText(1) === 'Daily streak: 1 day' && streakText(3) === 'Daily streak: 3 days' && streakText(0) === '');
+check('streak rewards pay once at 3, 7 and 30 days', STREAK_REWARDS.length === 3 && streakReward(0, 2).credits === 0 && streakReward(0, 2).paid === 0 && streakReward(0, 3).credits === 50 && streakReward(0, 3).paid === 3 && streakReward(3, 6).credits === 0 && streakReward(3, 7).credits === 150 && streakReward(3, 7).paid === 7 && streakReward(7, 30).credits === 500 && streakReward(7, 30).paid === 30 && streakReward(30, 40).credits === 0 && streakReward(0, 30).credits === 700, JSON.stringify(STREAK_REWARDS));
+check('daily and weekly bests are cleaned and merged by date', normalizeDailyBest({ date: '2026-12-30', depth: 9, kills: 3.8 }).kills === 3 && normalizeDailyBest({ date: 'bad', depth: 1, kills: 1 }) === null && normalizeWeeklyBest({ week: '2026-12-28', depth: 4, kills: 8 }).depth === 4 && normalizeWeeklyBest({ week: 'nope', depth: 4, kills: 8 }) === null && mergeDailyBest(null, { date: '2026-12-29', depth: 2, kills: 1 }).depth === 2 && mergeDailyBest({ date: '2026-12-30', depth: 3, kills: 1 }, { date: '2026-12-29', depth: 9, kills: 9 }).date === '2026-12-30' && mergeDailyBest({ date: '2026-12-30', depth: 3, kills: 1 }, { date: '2026-12-30', depth: 4, kills: 1 }).depth === 4 && mergeDailyBest({ date: '2026-12-29', depth: 3, kills: 1 }, { date: '2026-12-30', depth: 1, kills: 1 }).date === '2026-12-30' && mergeWeeklyBest({ week: '2026-12-21', depth: 5, kills: 1 }, { week: '2026-12-28', depth: 1, kills: 1 }).week === '2026-12-28' && mergeWeeklyBest({ week: '2026-12-28', depth: 5, kills: 1 }, { week: '2026-12-28', depth: 5, kills: 9 }).kills === 9);
+check('streaks merge by the newer day and keep the longer on the same day', mergeStreak(null, null) === null && mergeStreak({ last: '2026-12-29', count: 4 }, null).count === 4 && mergeStreak({ last: '2026-12-29', count: 4 }, { last: '2026-12-30', count: 1 }).count === 1 && mergeStreak({ last: '2026-12-30', count: 2 }, { last: '2026-12-30', count: 5 }).count === 5 && mergeStreak({ last: '2026-12-30', count: 5 }, { last: '2026-12-30', count: 2 }).count === 5);
+check('practice times read as minutes and seconds', secondsText(65) === '1:05' && secondsText(0) === '0:00' && secondsText(-5) === '0:00' && secondsText(59.6) === '1:00');
 
 const champions = new Set();
 for (let depth = 5; depth <= 60; depth += 5) for (let seed = 0; seed < 3; seed++) champions.add(championFor(depth, seed));
@@ -932,9 +937,10 @@ for (const key of RULE_KEYS) {
 const days = Array.from({ length: 200 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
 check('every Daily Pit twist turns up and is fixed by the date', TWIST_KEYS.every((k) => RULES[k] && days.some((d) => twistFor(d) === k)) && days.every((d) => twistFor(d) === twistFor(d)));
 const newRules = ['brittle', 'bulwark', 'quickfeet'];
-check('the new twists are in both pools with a clear cost and reward', newRules.every((k) => RULE_KEYS.includes(k) && TWIST_KEYS.includes(k) && RULES[k].name && RULES[k].text.length > 20) && RULES.brittle.clock === 0.85 && RULES.brittle.hp === 0.8 && RULES.bulwark.hp === 1.25 && RULES.bulwark.credits === 1.4 && RULES.quickfeet.speed === 1.2 && RULES.quickfeet.fullHeal === true && new Set(TWIST_KEYS).size === TWIST_KEYS.length, JSON.stringify(newRules.map((k) => RULES[k])));
+const newerRules = ['shortfuse', 'norecharge', 'sidearm'];
+check('the new twists are in both pools with a clear cost and reward', [...newRules, ...newerRules].every((k) => RULE_KEYS.includes(k) && TWIST_KEYS.includes(k) && RULES[k].name && RULES[k].text.length > 20) && RULES.brittle.clock === 0.85 && RULES.brittle.hp === 0.8 && RULES.bulwark.hp === 1.25 && RULES.bulwark.credits === 1.4 && RULES.quickfeet.speed === 1.2 && RULES.quickfeet.fullHeal === true && RULES.shortfuse.clock === 0.65 && RULES.shortfuse.xp === 1.5 && RULES.norecharge.noRecharge === true && RULES.norecharge.credits === 1.3 && RULES.sidearm.pistolOnly === true && RULES.sidearm.xp === 1.4 && new Set(TWIST_KEYS).size === TWIST_KEYS.length, JSON.stringify([...newRules, ...newerRules].map((k) => RULES[k])));
 const weeklyAll = Array.from({ length: 300 }, (_, i) => weeklyTwistFor(weekKey(new Date(Date.UTC(2027, 0, 4 + i * 7)))));
-check('the new rules keep seeded and weekly picks fixed', RULE_KEYS.length === 9 && TWIST_KEYS.length === 8 && RULE_KEYS.every((k) => RULES[k].text.length > 20) && newRules.every((k) => days.some((d) => twistFor(d) === k)) && newRules.every((k) => weeklyAll.includes(k)) && TWIST_KEYS.every((k) => weeklyAll.includes(k)) && ruleFor(12, 'abc') === ruleFor(12, 'abc') && weeklyTwistFor(weeklyA.week) === weeklyTwistFor(weeklyA.week));
+check('the new rules keep seeded and weekly picks fixed', RULE_KEYS.length === 12 && TWIST_KEYS.length === 11 && RULE_KEYS.every((k) => RULES[k].text.length > 20) && [...newRules, ...newerRules].every((k) => days.some((d) => twistFor(d) === k)) && [...newRules, ...newerRules].every((k) => weeklyAll.includes(k)) && TWIST_KEYS.every((k) => weeklyAll.includes(k)) && ruleFor(12, 'abc') === ruleFor(12, 'abc') && weeklyTwistFor(weeklyA.week) === weeklyTwistFor(weeklyA.week));
 check('a daily run uses the twist from depth 1; other runs keep the endless rules', floorRule(1, { kind: 'daily', date: days[0], seed: 1 }) === twistFor(days[0]) && floorRule(1, { kind: 'seeded', seed: 1 }) === null && floorRule(12, { kind: 'random', seed: 77 }) === ruleFor(12, 77) && !RULE_KEYS.includes('longbell'));
 const clock = { active: true, limit: 90, left: LAST_SECONDS, sealed: false };
 check('the music changes only when a running clock is nearly out', clockRunningOut(clock, true) && !clockRunningOut(clock, false) && !clockRunningOut({ ...clock, left: LAST_SECONDS + 1 }, true) && !clockRunningOut({ ...clock, active: false }, true) && !clockRunningOut({ ...clock, left: 0 }, true) && !clockRunningOut(null, true));
@@ -971,8 +977,8 @@ check('colorblind colours give every rarity its own colour and shape', new Set(O
 applyPalette(false);
 check('turning colorblind colours off restores the old ones exactly', colorsOf() === normal);
 const smokeAreas = [...readFileSync(new URL('./smoke.mjs', import.meta.url), 'utf8').match(/const AREAS = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
-const shards = shardAreas(smokeAreas, 3);
-check('the three smoke groups run every area exactly once', smokeAreas.length >= 15 && shards.flat().sort().join() === [...smokeAreas].sort().join() && shards.every((g) => g.length));
+const shards = shardAreas(smokeAreas, SMOKE_SHARDS);
+check('the six smoke groups run every area exactly once', SMOKE_SHARDS === 6 && smokeAreas.length >= 19 && shards.length === SMOKE_SHARDS && shards.flat().sort().join() === [...smokeAreas].sort().join() && shards.every((g) => g.length));
 const smooth = frameStats([...Array(99).fill(10), 50]);
 check('the test room reports average and slowest frame rate', smooth.fps === 96 && smooth.low === 20 && frameStats([]).fps === 0 && QUALITY.low.shadows.size === 0 && QUALITY.max.shadows.size > QUALITY.high.shadows.size);
 check('the graphics report names the quality and card', graphicsReport({ quality: 'MAX', fps: 60, low: 40, width: 1, height: 1, calls: 2, triangles: 3, gpu: 'Test GPU' }, '1.0').includes('Test GPU'));
@@ -1075,29 +1081,38 @@ const transferSave = {
   trophies: { unlocked: { 'first-blood': true, 'second-wind': true }, counters: { scrapped: 7, deaths: 2 } },
   echoes: [transferEcho], history: [transferRun],
   daily: { date: '2026-12-30', depth: 9, kills: 99 }, streak: { last: '2026-12-30', count: 5 },
+  weekly: { week: '2026-12-28', depth: 6, kills: 40 }, practice: { tyrant: 42.5, pulpit: 88 },
+  access: { colorblind: true, captions: true },
 };
 const saveCode = encodeSave(transferSave);
 const decodedSave = decodeSave(saveCode);
 check('a save code starts with its prefix and stays reasonable', saveCode.startsWith(TRANSFER_PREFIX) && saveCode.length < 40000, `${saveCode.length} chars`);
 check('a save code carries records and settings', decodedSave.ok && decodedSave.record.bestWave === 4 && decodedSave.record.totalKills === 120 && decodedSave.record.legendaries === 2 && decodedSave.settings.volume === 0.2 && decodedSave.settings.sensitivity === 2 && decodedSave.settings.invertY === true && decodedSave.settings.bindings.forward === 'KeyI' && decodedSave.settings.padBindings.jump === PAD_BUTTONS.RB, JSON.stringify(decodedSave));
 check('a save code carries trophies, echoes and run history', decodedSave.trophies.unlocked['first-blood'] === true && decodedSave.trophies.unlocked['second-wind'] === true && decodedSave.trophies.counters.scrapped === 7 && decodedSave.trophies.counters.deaths === 2 && decodedSave.echoes.length === 1 && decodedSave.echoes[0].depth === 3 && decodedSave.echoes[0].gun.name === transferGun.name && decodedSave.echoes[0].gun.rarity === 'rare' && decodedSave.echoes[0].gun.stats.damage === transferGun.stats.damage && decodedSave.history.length === 1 && decodedSave.history[0].id === transferRun.id && decodedSave.history[0].floors[0].s === 42, JSON.stringify({ trophies: decodedSave.trophies, echoes: decodedSave.echoes.length, history: decodedSave.history.length }));
-check('a save code never carries the Daily Pit best or streak', encodeSave({ ...transferSave, daily: null, streak: null }) === saveCode && Object.keys(decodedSave).sort().join() === 'echoes,history,ok,record,settings,trophies' && !('daily' in decodedSave) && !('streak' in decodedSave), Object.keys(decodedSave).join());
-check('a save code with defaults is very short', encodeSave({ record: {}, settings: {} }).length < 60 && decodeSave(encodeSave({ record: {}, settings: {} })).ok);
+check('a save code carries the Daily Pit and Weekly Challenge bests, the streak, practice times and access switches', decodedSave.daily?.date === '2026-12-30' && decodedSave.daily.depth === 9 && decodedSave.daily.kills === 99 && decodedSave.weekly?.week === '2026-12-28' && decodedSave.weekly.depth === 6 && decodedSave.weekly.kills === 40 && decodedSave.streak?.count === 5 && decodedSave.streak.last === '2026-12-30' && decodedSave.practice.tyrant === 42.5 && decodedSave.practice.pulpit === 88 && decodedSave.access.colorblind === true && decodedSave.access.captions === true, JSON.stringify({ daily: decodedSave.daily, weekly: decodedSave.weekly, streak: decodedSave.streak, practice: decodedSave.practice, access: decodedSave.access }));
+const shortSave = encodeSave({ record: {}, settings: {}, daily: { date: 'bad' }, streak: null, practice: { 'Bad Id': 5 }, access: { colorblind: false } });
+const shortDecoded = decodeSave(shortSave);
+check('a save code with defaults stays very short and drops junk extras', shortSave.length < 60 && shortDecoded.ok && shortDecoded.daily === null && shortDecoded.weekly === null && shortDecoded.streak === null && Object.keys(shortDecoded.practice).length === 0 && shortDecoded.access.colorblind === false && shortDecoded.access.captions === false, `${shortSave.length} chars`);
 const fakeCode = (obj) => TRANSFER_PREFIX + Buffer.from(JSON.stringify(obj)).toString('base64url');
 check('empty and unknown save codes are rejected with a reason', !decodeSave('').ok && decodeSave('').error.includes('Paste') && !decodeSave('hello').ok && decodeSave('hello').error.includes('not a DUST') && !decodeSave('DB1-%%%%').ok && !decodeSave(TRANSFER_PREFIX + Buffer.from('not json').toString('base64url')).ok);
 check('a save code from a newer game version is rejected', !decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).ok && decodeSave(fakeCode({ v: 2, r: [1, 2, 3], s: {} })).error.includes('newer version'));
 check('a save code missing records or settings is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2], s: {} })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: null })).ok && !decodeSave(fakeCode({ v: 1, r: ['x', 1, 2], s: {} })).ok && decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {} })).ok);
 const oldCode = decodeSave(fakeCode({ v: 1, r: [3, 40, 1], s: {} }));
-check('old save codes still import, with empty trophies, echoes and history', oldCode.ok && oldCode.record.bestWave === 3 && Object.keys(oldCode.trophies.unlocked).length === 0 && oldCode.trophies.counters.scrapped === 0 && oldCode.echoes.length === 0 && oldCode.history.length === 0, JSON.stringify(oldCode));
-check('a save code with damaged trophies, echoes or history is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, t: 'bad' })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, e: [{ depth: 3, gun: null, at: 1 }] })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, h: 'bad' })).ok);
+check('old save codes still import, with empty defaults for the newer fields', oldCode.ok && oldCode.record.bestWave === 3 && Object.keys(oldCode.trophies.unlocked).length === 0 && oldCode.trophies.counters.scrapped === 0 && oldCode.echoes.length === 0 && oldCode.history.length === 0 && oldCode.daily === null && oldCode.weekly === null && oldCode.streak === null && Object.keys(oldCode.practice).length === 0 && oldCode.access.colorblind === false && oldCode.access.captions === false, JSON.stringify(oldCode));
+check('a save code with damaged trophies, echoes, history or extras is rejected', !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, t: 'bad' })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, e: [{ depth: 3, gun: null, at: 1 }] })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, h: 'bad' })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, d: ['bad', 1, 1] })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, w: 'bad' })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, k: ['2026-12-30', 0] })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, p: { tyrant: 'fast' } })).ok && !decodeSave(fakeCode({ v: 1, r: [1, 2, 3], s: {}, a: [1, 0] })).ok);
+check('practice bests keep only clean times and the faster copy', normalizePractice({ tyrant: 12, 'Bad Id': 3, longrun: 999999, pulpit: 'x' }).tyrant === 12 && Object.keys(normalizePractice({ tyrant: 12, 'Bad Id': 3, longrun: 999999, pulpit: 'x' })).length === 1 && mergePractice({ tyrant: 30 }, { tyrant: 25, pulpit: 40 }).tyrant === 25 && mergePractice({ tyrant: 30 }, { tyrant: 25, pulpit: 40 }).pulpit === 40 && mergePractice({ tyrant: 30 }, { tyrant: 35 }).tyrant === 30 && normalizeAccess({ colorblind: 1, captions: 'yes' }).colorblind === true && normalizeAccess({ colorblind: 1, captions: 'yes' }).captions === true && normalizeAccess(null).captions === false && normalizeAccess(undefined).colorblind === false);
 const currentGun = generateWeapon({ type: 'pistol', rarity: 'common', level: 1 });
 const currentRun = { id: 1760000000002, seed: 'OTHER', outcome: 'sealed', depth: 2, kills: 5, seconds: 60, grades: { swift: 0, steady: 0, scraped: 1 }, gun: 'Gun', floors: [] };
 const mergedTransfer = mergeTransfer({
   record: { bestWave: 7, totalKills: 10, legendaries: 5 }, settings: normalizeSettings({}),
   trophies: { unlocked: { champion: true }, counters: { scrapped: 80, deaths: 1 } },
   echoes: [{ depth: 3, gun: currentGun, at: 1750000000000 }], history: [currentRun],
+  daily: { date: '2026-12-29', depth: 20, kills: 1 }, weekly: { week: '2026-12-28', depth: 9, kills: 1 },
+  streak: { last: '2026-12-29', count: 9 }, practice: { tyrant: 50, mother: 70 },
+  access: { colorblind: false, captions: true },
 }, decodedSave);
-check('importing a code keeps the best records and takes the code settings', mergedTransfer.record.bestWave === 7 && mergedTransfer.record.totalKills === 120 && mergedTransfer.record.legendaries === 5 && mergedTransfer.settings.volume === 0.2 && mergedTransfer.settings.bindings.forward === 'KeyI' && mergedTransfer.settings.padBindings.jump === PAD_BUTTONS.RB && !('daily' in mergedTransfer));
+check('importing a code keeps the best records and takes the code settings', mergedTransfer.record.bestWave === 7 && mergedTransfer.record.totalKills === 120 && mergedTransfer.record.legendaries === 5 && mergedTransfer.settings.volume === 0.2 && mergedTransfer.settings.bindings.forward === 'KeyI' && mergedTransfer.settings.padBindings.jump === PAD_BUTTONS.RB);
+check('importing a code merges bests, streak and practice times by date and takes its switches', mergedTransfer.daily.date === '2026-12-30' && mergedTransfer.daily.depth === 9 && mergedTransfer.weekly.week === '2026-12-28' && mergedTransfer.weekly.depth === 9 && mergedTransfer.streak.last === '2026-12-30' && mergedTransfer.streak.count === 5 && mergedTransfer.practice.tyrant === 42.5 && mergedTransfer.practice.mother === 70 && mergedTransfer.practice.pulpit === 88 && mergedTransfer.access.colorblind === true && mergedTransfer.access.captions === true, JSON.stringify({ daily: mergedTransfer.daily, weekly: mergedTransfer.weekly, streak: mergedTransfer.streak, practice: mergedTransfer.practice, access: mergedTransfer.access }));
 check('importing a code merges trophies, echoes and run history', mergedTransfer.trophies.unlocked.champion === true && mergedTransfer.trophies.unlocked['first-blood'] === true && mergedTransfer.trophies.counters.scrapped === 80 && mergedTransfer.trophies.counters.deaths === 2 && mergedTransfer.echoes.length === 1 && mergedTransfer.echoes[0].gun.rarity === 'rare' && mergedTransfer.echoes[0].gun.name === transferGun.name && mergedTransfer.history.length === 2 && mergedTransfer.history[0].id === currentRun.id && mergedTransfer.history[1].id === transferRun.id, JSON.stringify({ trophies: mergedTransfer.trophies, echoes: mergedTransfer.echoes.length, history: mergedTransfer.history.map((r) => r.id) }));
 check('trophy merge keeps every trophy and the higher counters', mergeTrophies({ unlocked: { champion: true }, counters: { scrapped: 3, deaths: 9 } }, { unlocked: { 'first-blood': true }, counters: { scrapped: 50, deaths: 1 } }).counters.scrapped === 50 && mergeTrophies({ unlocked: { champion: true }, counters: { scrapped: 3, deaths: 9 } }, { unlocked: { 'first-blood': true }, counters: { scrapped: 50, deaths: 1 } }).counters.deaths === 9 && mergeTrophies({ unlocked: { champion: true } }, { unlocked: { 'first-blood': true } }).unlocked['first-blood'] === true);
 const betterGun = generateWeapon({ type: 'pistol', rarity: 'legendary', level: 1 });
@@ -1115,11 +1130,11 @@ const sampleNews = `# Changelog\n\n## [Unreleased]\n\n- Not released yet (#1).\n
 const parsedNews = releaseNotes('9.9.9', sampleNews);
 check('the title-screen note takes every plain line from the current changelog version', parsedNews.length === 5 && parsedNews[0] === 'A bold line with code.' && parsedNews[1] === 'A second line.' && parsedNews[2] === 'Three.' && parsedNews[3] === 'Four.' && parsedNews[4] === 'Five.' && !parsedNews.join(' ').includes('#2') && releaseNotes('1.0.0', sampleNews).length === 0);
 check('the what-is-new note shows once per version and never to a first-time player', !shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: false }) && shouldShowWhatsNew({ lastVersion: null, version: '1.2.0', returning: true }) && shouldShowWhatsNew({ lastVersion: '1.1.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.2.0', version: '1.2.0', returning: true }) && !shouldShowWhatsNew({ lastVersion: '1.1.0', version: 'dev', returning: true }) && !PLAYED_KEYS.includes('dust-and-bone-settings-v1'));
-// --- Trophies: 20 awards, rules kept in this browser only ---------------------
-check('there are 21 trophies with unique ids and names', TROPHIES.length === 21 && new Set(TROPHY_IDS).size === 21 && TROPHIES.every((t) => t.id && t.name && t.desc) && TROPHY_KEY === 'dust-and-bone-trophies-v1', TROPHIES.map((t) => t.id).join());
-check('the trophy names match issue 369', TROPHIES.map((t) => t.name).join() === 'First Blood,Through the Gate,Silence the Bell,End of Sermon,Wreck the Rig,Deep Delver,The Long Dark,Quick on Your Feet,Not a Scratch,Dead Eye,Powder Keg,Up Close,Orange Glow,Matched Set,Fully Armed,Scrap Lord,Heavy Purse,Champion,Face Yourself,Back Again,Second Wind');
+// --- Trophies: 28 awards, rules kept in this browser only ---------------------
+check('there are 28 trophies with unique ids and names', TROPHIES.length === 28 && new Set(TROPHY_IDS).size === 28 && TROPHIES.every((t) => t.id && t.name && t.desc) && TROPHY_KEY === 'dust-and-bone-trophies-v1', TROPHIES.map((t) => t.id).join());
+check('the trophy names keep issue 369 order and add the mission, streak and board awards', TROPHIES.slice(0, 21).map((t) => t.name).join() === 'First Blood,Through the Gate,Silence the Bell,End of Sermon,Wreck the Rig,Deep Delver,The Long Dark,Quick on Your Feet,Not a Scratch,Dead Eye,Powder Keg,Up Close,Orange Glow,Matched Set,Fully Armed,Scrap Lord,Heavy Purse,Champion,Face Yourself,Back Again,Second Wind' && TROPHIES.slice(21).map((t) => t.name).join() === 'War Party,Blade,Warbringer,Three Days Running,Full Week,Month of Dust,On the Board');
 const t0 = normalizeTrophies(null);
-check('junk trophy saves become a clean empty save', t0.unlocked && Object.keys(t0.unlocked).length === 0 && t0.counters.scrapped === 0 && t0.counters.deaths === 0 && trophyCount(t0) === 0 && trophyCountText(t0) === '0 / 21 EARNED');
+check('junk trophy saves become a clean empty save', t0.unlocked && Object.keys(t0.unlocked).length === 0 && t0.counters.scrapped === 0 && t0.counters.deaths === 0 && trophyCount(t0) === 0 && trophyCountText(t0) === '0 / 28 EARNED');
 check('junk trophy saves keep only known ids and clean counters', JSON.stringify(normalizeTrophies({ unlocked: { 'first-blood': true, bogus: true, champion: 0 }, counters: { scrapped: -4, deaths: 'x' } })) === JSON.stringify({ unlocked: { 'first-blood': true }, counters: { scrapped: 0, deaths: 0 } }));
 const k1 = applyTrophyEvent(t0, { type: 'kill', kind: 'stalker' });
 const k1again = applyTrophyEvent(k1.save, { type: 'kill', kind: 'stalker' });
@@ -1156,9 +1171,14 @@ for (let i = 0; i < 9; i++) deathT = applyTrophyEvent(deathT, { type: 'death' })
 const deathLast = applyTrophyEvent(deathT, { type: 'death' });
 check('Back Again unlocks on the tenth death and counts progress', deathT.counters.deaths === 9 && trophyProgress(deathT, 'back-again').current === 9 && deathLast.unlocked.join() === 'back-again' && deathLast.save.counters.deaths === 10 && TROPHY_GOALS.deaths === 10);
 check('Champion unlocks by becoming champion', applyTrophyEvent(t0, { type: 'champion' }).unlocked.join() === 'champion');
+check('winning a war mission unlocks War Party once', applyTrophyEvent(t0, { type: 'mission', mission: 'hunt' }).unlocked.join() === 'war-party' && applyTrophyEvent(applyTrophyEvent(t0, { type: 'mission', mission: 'hunt' }).save, { type: 'mission', mission: 'hold' }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'mission', mission: 'bad' }).unlocked.length === 0);
+check('rank events unlock Blade and Warbringer at those ranks', applyTrophyEvent(t0, { type: 'rank', rank: 'PIT-BORN' }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'rank', rank: 'BLADE' }).unlocked.join() === 'blade' && applyTrophyEvent(t0, { type: 'rank', rank: 'WARDEN' }).unlocked.length === 0 && applyTrophyEvent(applyTrophyEvent(t0, { type: 'rank', rank: 'BLADE' }).save, { type: 'rank', rank: 'WARBRINGER' }).unlocked.join() === 'warbringer');
+check('streak events unlock the 3, 7 and 30 day trophies', applyTrophyEvent(t0, { type: 'streak', days: 2 }).unlocked.length === 0 && applyTrophyEvent(t0, { type: 'streak', days: 3 }).unlocked.join() === 'three-days' && applyTrophyEvent(t0, { type: 'streak', days: 7 }).unlocked.join() === 'three-days,full-week' && applyTrophyEvent(t0, { type: 'streak', days: 30 }).unlocked.join() === 'three-days,full-week,month-of-dust' && TROPHY_GOALS.streakShort === 3 && TROPHY_GOALS.streakWeek === 7 && TROPHY_GOALS.streakMonth === 30);
+check('joining the Scoreboard unlocks On the Board', applyTrophyEvent(t0, { type: 'board' }).unlocked.join() === 'on-the-board');
 const allT = TROPHY_IDS.reduce((s, id) => ({ ...s, unlocked: { ...s.unlocked, [id]: true } }), normalizeTrophies(null));
 const allHTML = trophyListHTML(allT);
-check('the trophy screen shows every trophy, its state and escaped text', allHTML.includes('First Blood') && allHTML.includes('Back Again') && (allHTML.match(/class="codex-page trophy-card unlocked"/g) || []).length === 21 && trophyListHTML(null).includes('Locked') === false && (trophyListHTML(null).match(/trophy-card locked/g) || []).length === 21 && trophyListHTML(t0).includes('0 / 50') && trophyListHTML(t0).includes('0 / 10') && allHTML.includes('A rare or better gun in all four slots.'), allHTML.length + ' chars');
+check('the trophy screen shows every trophy, its state and escaped text', allHTML.includes('First Blood') && allHTML.includes('Back Again') && allHTML.includes('On the Board') && (allHTML.match(/class="codex-page trophy-card unlocked"/g) || []).length === 28 && trophyListHTML(null).includes('Locked') === false && (trophyListHTML(null).match(/trophy-card locked/g) || []).length === 28 && trophyListHTML(t0).includes('0 / 50') && trophyListHTML(t0).includes('0 / 10') && allHTML.includes('A rare or better gun in all four slots.'), allHTML.length + ' chars');
+check('the page offers a left-handed touch switch', pageSource.includes('id="set-lefthanded"') && pageSource.includes('LEFT-HANDED TOUCH'));
 // Exit line: once a floor is clear, the line runs from the player to the gate on the floor.
 let exitLineLayouts = 0;
 for (let depth = 1; depth <= 12; depth++) {
@@ -1193,7 +1213,7 @@ check('every floor kind gets an exit line and it speeds you up', exitLineLayouts
 console.log('exit line: path follows open floor to the gate, clear of props, and the on-line reach checked');
 console.log('save transfer: code round trip, merge and reject paths checked');
 console.log('whats-new: note lines and once-per-version rules checked');
-console.log('trophies: 20 unlock rules, counters and list markup checked');
+console.log('trophies: 28 unlock rules, counters and list markup checked');
 console.log('sigil powers: power by sigil, cooldown helper and Field Manual control checked');
 console.log('gamepad: stick, trigger, face buttons, shoulders, d-pad mapping and touch-only detection checked');
 if (failures) {

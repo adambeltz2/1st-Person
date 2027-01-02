@@ -93,10 +93,11 @@ export default async function endings({ page, until, sleep, key, check, startRun
   const carried = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent }));
   check('a streak from yesterday still shows on the title', !carried.hidden && carried.text === 'Daily streak: 2 days', JSON.stringify(carried));
   await startDaily();
+  const creditsBefore = await page(() => window.__game.state.credits);
   await page(() => window.__game.nextFloor());
   await page(() => window.__game.quitToTitle());
-  const raised = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null') }));
-  check('clearing a floor today raises yesterday streak by one', !raised.hidden && raised.text === 'Daily streak: 3 days' && raised.stored.last === today && raised.stored.count === 3, JSON.stringify(raised));
+  const raised = await page(() => ({ hidden: document.querySelector('#daily-streak').classList.contains('hidden'), text: document.querySelector('#daily-streak').textContent, stored: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null'), reward: Number(localStorage.getItem('dust-and-bone-streak-reward-v1') || 0), trophy: !!JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}').unlocked?.['three-days'], credits: window.__game.state.credits }));
+  check('clearing a floor today raises yesterday streak by one, pays 50 credits once and unlocks Three Days Running', !raised.hidden && raised.text === 'Daily streak: 3 days' && raised.stored.last === today && raised.stored.count === 3 && raised.reward === 3 && raised.trophy && raised.credits >= creditsBefore + 50, JSON.stringify({ raised, creditsBefore }));
 
   const twoDaysAgo = await page(() => {
     const d = new Date(); d.setDate(d.getDate() - 2);
@@ -225,6 +226,10 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await page(() => {
     localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 4, totalKills: 120, legendaries: 2 }));
     localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
+    localStorage.setItem('dust-and-bone-weekly-v1', JSON.stringify({ week: '2099-01-05', depth: 5, kills: 44 }));
+    localStorage.setItem('dust-and-bone-streak-v1', JSON.stringify({ last: '2099-01-02', count: 4 }));
+    localStorage.setItem('dust-and-bone-practice-v1', JSON.stringify({ tyrant: 42.4 }));
+    localStorage.setItem('dust-and-bone-access-v1', JSON.stringify({ colorblind: true, captions: true }));
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true, volume: 0.2, sensitivity: 2, invertY: true }));
     const gun = window.__game.generateWeapon({ type: 'pistol', rarity: 'rare', level: 2 });
     localStorage.setItem('smoke-gun-name', gun.name);
@@ -262,7 +267,11 @@ export default async function endings({ page, until, sleep, key, check, startRun
   await page(() => {
     localStorage.setItem('dust-and-bone-record-v1', JSON.stringify({ bestWave: 1, totalKills: 10, legendaries: 0 }));
     localStorage.setItem('dust-and-bone-settings-v1', JSON.stringify({ tutorialDone: true }));
-    localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-02', depth: 7, kills: 77 }));
+    localStorage.setItem('dust-and-bone-daily-v1', JSON.stringify({ date: '2099-01-01', depth: 30, kills: 1 }));
+    localStorage.setItem('dust-and-bone-weekly-v1', JSON.stringify({ week: '2099-01-05', depth: 9, kills: 1 }));
+    localStorage.setItem('dust-and-bone-streak-v1', JSON.stringify({ last: '2099-01-01', count: 9 }));
+    localStorage.setItem('dust-and-bone-practice-v1', JSON.stringify({ tyrant: 50, mother: 70 }));
+    localStorage.setItem('dust-and-bone-access-v1', JSON.stringify({ colorblind: false, captions: false }));
     localStorage.setItem('dust-and-bone-trophies-v1', JSON.stringify({ unlocked: { champion: true }, counters: { scrapped: 80, deaths: 1 } }));
     localStorage.removeItem('dust-and-bone-echoes-v1');
     localStorage.removeItem('dust-and-bone-history-v1');
@@ -275,6 +284,12 @@ export default async function endings({ page, until, sleep, key, check, startRun
     record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}'),
     settings: JSON.parse(localStorage.getItem('dust-and-bone-settings-v1') || '{}'),
     daily: JSON.parse(localStorage.getItem('dust-and-bone-daily-v1') || 'null'),
+    weekly: JSON.parse(localStorage.getItem('dust-and-bone-weekly-v1') || 'null'),
+    streak: JSON.parse(localStorage.getItem('dust-and-bone-streak-v1') || 'null'),
+    practice: JSON.parse(localStorage.getItem('dust-and-bone-practice-v1') || 'null'),
+    access: JSON.parse(localStorage.getItem('dust-and-bone-access-v1') || 'null'),
+    colorblind: document.querySelector('#set-colorblind').textContent,
+    captions: document.querySelector('#set-captions').textContent,
     trophies: JSON.parse(localStorage.getItem('dust-and-bone-trophies-v1') || '{}'),
     echoes: JSON.parse(localStorage.getItem('dust-and-bone-echoes-v1') || '[]'),
     history: JSON.parse(localStorage.getItem('dust-and-bone-history-v1') || '[]'),
@@ -285,7 +300,12 @@ export default async function endings({ page, until, sleep, key, check, startRun
     error: document.querySelector('#transfer-status').classList.contains('error'),
   }));
   check('Import save opens an empty code box', importOpen.open && importOpen.empty && importOpen.status === 'Paste a save code, then press Import code.', JSON.stringify(importOpen));
-  check('Import restores records and settings but never the Daily Pit best', imported.record.bestWave === 4 && imported.record.totalKills === 120 && imported.record.legendaries === 2 && imported.settings.volume === 0.2 && imported.settings.sensitivity === 2 && imported.settings.invertY === true && imported.title.wave === '4' && imported.title.kills === '120' && imported.title.legs === '2' && imported.title.sensitivity === '200' && imported.title.invert === 'ON' && imported.daily?.date === '2099-01-02' && imported.daily?.depth === 7 && imported.daily?.kills === 77 && imported.status === 'Imported. Best depth 4, 120 kills, 2 legendaries. Settings restored.' && !imported.error, JSON.stringify(imported));
+  check('Import restores records and settings and merges the Daily and Weekly bests and streak', imported.record.bestWave === 4 && imported.record.totalKills === 120 && imported.record.legendaries === 2 && imported.settings.volume === 0.2 && imported.settings.sensitivity === 2 && imported.settings.invertY === true && imported.title.wave === '4' && imported.title.kills === '120' && imported.title.legs === '2' && imported.title.sensitivity === '200' && imported.title.invert === 'ON' && imported.daily?.date === '2099-01-02' && imported.daily?.depth === 7 && imported.daily?.kills === 77 && imported.weekly?.week === '2099-01-05' && imported.weekly?.depth === 9 && imported.streak?.last === '2099-01-02' && imported.streak?.count === 4 && imported.status === 'Imported. Best depth 4, 120 kills, 2 legendaries. Settings restored.' && !imported.error, JSON.stringify(imported));
+  check('Import keeps the faster practice times and takes the colorblind and captions switches', imported.practice?.tyrant === 42.4 && imported.practice?.mother === 70 && imported.access?.colorblind === true && imported.access?.captions === true && imported.colorblind === 'ON' && imported.captions === 'ON', JSON.stringify({ practice: imported.practice, access: imported.access, colorblind: imported.colorblind, captions: imported.captions }));
+  await page(() => document.querySelector('#btn-practice').click());
+  const practiceBests = await page(() => ({ tyrant: document.querySelector('#practice-panel [data-best="tyrant"]').textContent, mother: document.querySelector('#practice-panel [data-best="mother"]').textContent }));
+  check('Import shows the imported practice best times on the title panel', practiceBests.tyrant === 'BEST 0:42' && practiceBests.mother === 'BEST 1:10', JSON.stringify(practiceBests));
+  await page(() => document.querySelector('#btn-practice').click());
   check('Import merges trophies, echoes and run history', imported.trophies.unlocked['first-blood'] === true && imported.trophies.unlocked['second-wind'] === true && imported.trophies.unlocked.champion === true && imported.trophies.counters.scrapped === 80 && imported.trophies.counters.deaths === 2 && imported.echoes.length === 1 && imported.echoes[0].depth === 3 && imported.echoes[0].gun.name === imported.gunName && imported.echoes[0].gun.rarity === 'rare' && imported.history.length === 1 && imported.history[0].id === 1760000000001 && imported.history[0].kills === 12 && imported.echoNote.includes('DEPTH 3'), JSON.stringify({ trophies: imported.trophies, echoes: imported.echoes.length, history: imported.history.length, note: imported.echoNote }));
   await page(() => { document.querySelector('#transfer-code').value = 'not a save'; document.querySelector('#btn-transfer-import').click(); });
   const rejectedCode = await page(() => ({ status: document.querySelector('#transfer-status').textContent, error: document.querySelector('#transfer-status').classList.contains('error'), record: JSON.parse(localStorage.getItem('dust-and-bone-record-v1') || '{}') }));

@@ -26,6 +26,13 @@ export const TROPHIES = [
   { id: 'face-yourself', name: 'Face Yourself', desc: 'Defeat your echo.' },
   { id: 'back-again', name: 'Back Again', desc: 'Die 10 times.' },
   { id: 'second-wind', name: 'Second Wind', desc: 'Rise again with echo time.' },
+  { id: 'war-party', name: 'War Party', desc: 'Win a war mission.' },
+  { id: 'blade', name: 'Blade', desc: 'Reach the rank of Blade.' },
+  { id: 'warbringer', name: 'Warbringer', desc: 'Reach the rank of Warbringer.' },
+  { id: 'three-days', name: 'Three Days Running', desc: 'Clear a Daily Pit floor 3 days in a row.' },
+  { id: 'full-week', name: 'Full Week', desc: 'Clear a Daily Pit floor 7 days in a row.' },
+  { id: 'month-of-dust', name: 'Month of Dust', desc: 'Clear a Daily Pit floor 30 days in a row.' },
+  { id: 'on-the-board', name: 'On the Board', desc: 'Join the Scoreboard.' },
 ];
 
 export const TROPHY_IDS = TROPHIES.map((t) => t.id);
@@ -39,6 +46,9 @@ export const TROPHY_GOALS = {
   scraps: 50,
   credits: 1000,
   deaths: 10,
+  streakShort: 3,
+  streakWeek: 7,
+  streakMonth: 30,
 };
 const RARE_OR_BETTER = new Set(['rare', 'epic', 'legendary']);
 const count = (v, max = 1e9) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(0, Math.floor(Number(v)))) : 0);
@@ -80,7 +90,7 @@ export function isUnlocked(raw, id) {
 // Apply one game event. Returns the new save and the ids unlocked by this event.
 // Events: kill { kind, headshots, meleeKills, barrelKills }, floor { depth, swiftFloors, clean },
 // depth { depth }, legendary, loadout { worn, weapons }, scrap { count }, credits { amount },
-// champion, death, rise.
+// champion, death, rise, mission, rank { rank }, streak { days }, board.
 export function applyTrophyEvent(raw, event) {
   const save = normalizeTrophies(raw);
   const got = [];
@@ -129,6 +139,25 @@ export function applyTrophyEvent(raw, event) {
       break;
     case 'rise':
       unlock('second-wind');
+      break;
+    case 'mission':
+      if (['hunt', 'hold', 'raid', 'mother'].includes(String(e.mission || ''))) unlock('war-party');
+      break;
+    case 'rank': {
+      const rank = String(e.rank || '').toUpperCase();
+      if (rank === 'BLADE') unlock('blade');
+      if (rank === 'WARBRINGER') unlock('warbringer');
+      break;
+    }
+    case 'streak': {
+      const days = count(e.days);
+      if (days >= TROPHY_GOALS.streakShort) unlock('three-days');
+      if (days >= TROPHY_GOALS.streakWeek) unlock('full-week');
+      if (days >= TROPHY_GOALS.streakMonth) unlock('month-of-dust');
+      break;
+    }
+    case 'board':
+      unlock('on-the-board');
       break;
     case 'death':
       save.counters.deaths = count(save.counters.deaths + 1, 1e9);

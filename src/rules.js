@@ -16,11 +16,14 @@ export const RULES = {
   bulwark: { name: 'IRON HIDE', text: 'Enemies have +25% health. +40% credits.', hp: 1.25, credits: 1.4 },
   quickfeet: { name: 'QUICK FEET', text: 'Enemies move 20% faster. Clearing a floor heals you fully.', speed: 1.2, fullHeal: true },
   longbell: { name: 'LONG BELL', text: '+20% Ash Clock. Enemies move 15% faster.', clock: 1.2, speed: 1.15, dailyOnly: true },
+  shortfuse: { name: 'SHORT FUSE', text: '−35% Ash Clock. +50% XP.', clock: 0.65, xp: 1.5 },
+  norecharge: { name: 'NO RECHARGE', text: 'Your shield does not refill during a floor. +30% credits.', noRecharge: true, credits: 1.3 },
+  sidearm: { name: 'SIDEARM ONLY', text: 'Only pistols fire on this floor. +40% XP.', pistolOnly: true, xp: 1.4 },
 };
 export const RULE_KEYS = Object.keys(RULES).filter((k) => !RULES[k].dailyOnly);
 
 // The Daily Pit's twist: one rule for the whole day, on every floor but a champion's.
-export const TWIST_KEYS = ['longbell', 'powder', 'drywell', 'tithe', 'frenzy', 'brittle', 'bulwark', 'quickfeet'];
+export const TWIST_KEYS = ['longbell', 'powder', 'drywell', 'tithe', 'frenzy', 'brittle', 'bulwark', 'quickfeet', 'shortfuse', 'norecharge', 'sidearm'];
 export function twistFor(date) {
   let h = 2166136261;
   for (const ch of `twist:${date}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);

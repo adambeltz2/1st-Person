@@ -77,7 +77,7 @@ No framework, no TypeScript, no test runner: `npm run check` is a plain Node scr
 | `src/settings.js` | Player setting defaults and limits, shared with the cloud save. |
 | `src/keys.js` | Keyboard actions, default keys, key labels, bindings normalisation and swap/reset helpers. No DOM dependency, checked by `npm run check`. |
 | `src/history.js` | Run history: the last 20 runs on this device and their screen. |
-| `src/transfer.js` | Save transfer: a `DB1-` text code with records, settings, trophies, echoes and run history for Export save and Import save on the title screen. Never includes the Daily Pit or Weekly Challenge best, or the Daily Pit streak. |
+| `src/transfer.js` | Save transfer: a `DB1-` text code with records, settings, trophies, echoes, run history, the Daily Pit and Weekly Challenge bests, the daily streak, boss practice best times, and the colorblind and captions switches, for Export save and Import save on the title screen. |
 | `src/captions.js` | Optional captions for warning sounds. |
 | `src/quality.js` | The Low / High / Max graphics levels. |
 | `src/palette.js` | Colorblind colours and rarity shapes. |
@@ -202,7 +202,7 @@ generateGear({ level, luck, minRarity, slot?, forceLegendary? })   // loot.js
 
 ## Persistence
 
-- `localStorage` keys: `dust-and-bone-record-v1` (best depth, total kills, legendaries), `dust-and-bone-settings-v1` (all settings in `settings.js`, plus `updatedAt`) and `dust-and-bone-daily-v1` (today's Daily Pit best; this device only). `dust-and-bone-streak-v1` holds the Daily Pit streak (`last` local day and `count`); this device only, not in cloud saves.
+- `localStorage` keys: `dust-and-bone-record-v1` (best depth, total kills, legendaries), `dust-and-bone-settings-v1` (all settings in `settings.js`, plus `updatedAt`) and `dust-and-bone-daily-v1` (today's Daily Pit best; this device only). `dust-and-bone-streak-v1` holds the Daily Pit streak (`last` local day and `count`), and `dust-and-bone-streak-reward-v1` the highest streak reward milestone paid (3, 7 or 30 days); both this device only, not in cloud saves. `dust-and-bone-practice-v1` holds boss practice best times and `dust-and-bone-access-v1` the colorblind, captions and left-handed touch switches; both on this device only and both in save transfer codes.
 - The Field Codex has no storage key of its own. Its unlocks come from the champion profile and the war camp save: Marshal Vey's page opens when you are champion, and the Iron Mother's page opens when both camp missions are won.
 - `saveRecord()` / `saveSettings()` write local storage and push to the cloud when signed in.
 - `commitRunRecord()` folds a finished run into the lifetime record once. `saveOnLeave()` does the same on `pagehide`, counting only what is not yet banked.

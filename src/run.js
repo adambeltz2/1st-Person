@@ -124,6 +124,68 @@ export function streakText(count) {
   return `Daily streak: ${n} ${n === 1 ? 'day' : 'days'}`;
 }
 
+// Stored Daily Pit and Weekly Challenge bests: junk is ignored. `betterDaily` and
+// `betterWeekly` pick the better result for one day or week.
+export function normalizeDailyBest(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || dayNumber(raw.date) === null) return null;
+  const depth = Number(raw.depth), kills = Number(raw.kills);
+  if (!Number.isFinite(depth) || !Number.isFinite(kills)) return null;
+  return { date: raw.date, depth: Math.max(0, Math.floor(depth)), kills: Math.max(0, Math.floor(kills)) };
+}
+export function normalizeWeeklyBest(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || dayNumber(raw.week) === null) return null;
+  const depth = Number(raw.depth), kills = Number(raw.kills);
+  if (!Number.isFinite(depth) || !Number.isFinite(kills)) return null;
+  return { week: raw.week, depth: Math.max(0, Math.floor(depth)), kills: Math.max(0, Math.floor(kills)) };
+}
+// Merge two bests: the later day (or week) wins; for the same one the better run wins.
+export function mergeDailyBest(a, b) {
+  const x = normalizeDailyBest(a), y = normalizeDailyBest(b);
+  if (!x) return y;
+  if (!y) return x;
+  if (x.date !== y.date) return x.date > y.date ? x : y;
+  return betterDaily(x, y);
+}
+export function mergeWeeklyBest(a, b) {
+  const x = normalizeWeeklyBest(a), y = normalizeWeeklyBest(b);
+  if (!x) return y;
+  if (!y) return x;
+  if (x.week !== y.week) return x.week > y.week ? x : y;
+  return betterWeekly(x, y);
+}
+// Merge two streaks: the most recent streak wins; on the same day the longer one.
+export function mergeStreak(a, b) {
+  const x = normalizeStreak(a), y = normalizeStreak(b);
+  if (!x) return y;
+  if (!y) return x;
+  if (x.last !== y.last) return x.last > y.last ? x : y;
+  return { last: x.last, count: Math.max(x.count, y.count) };
+}
+
+// Credits paid once for reaching a daily streak milestone: 3, 7 and 30 days in a row.
+export const STREAK_REWARDS = [
+  { days: 3, credits: 50 },
+  { days: 7, credits: 150 },
+  { days: 30, credits: 500 },
+];
+// Credits for the milestones reached and not paid yet. `paid` is the highest milestone paid.
+export function streakReward(paid, days) {
+  const have = Number.isFinite(Number(days)) ? Math.max(0, Math.floor(Number(days))) : 0;
+  const from = Number.isFinite(Number(paid)) ? Math.max(0, Math.floor(Number(paid))) : 0;
+  let credits = 0, upto = from;
+  for (const m of STREAK_REWARDS) {
+    if (m.days > have) break;
+    if (m.days > from) { credits += m.credits; upto = m.days; }
+  }
+  return { paid: upto, credits };
+}
+
+// Short time text for best times: 1:05.
+export function secondsText(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 // Plain text a player can paste anywhere. It holds nothing about the player.
 export function runSummary({ outcome, depth, kills, seed, dailyDate, weeklyWeek, twist, gun, seconds, grades }) {
   const g = grades || {};

@@ -4027,6 +4027,19 @@ textarea:focus-visible,
 .tb-power { left: 76px; bottom: 14px; }
 .tb-pause { right: 27%; top: 8px; width: 40px; height: 40px; }
 .tb-bag { right: calc(27% + 48px); top: 8px; width: 40px; height: 40px; }
+/* Left-handed touch controls: the stick goes to the right thumb and the buttons mirror left. */
+.touch-controls.left-handed .tb-fire { left: 22px; right: auto; }
+.touch-controls.left-handed .tb-jump { left: 120px; right: auto; }
+.touch-controls.left-handed .tb-aim { left: 118px; right: auto; }
+.touch-controls.left-handed .tb-reload { left: 182px; right: auto; }
+.touch-controls.left-handed .tb-strike { left: 20px; right: auto; }
+.touch-controls.left-handed .tb-bomb { left: 82px; right: auto; }
+.touch-controls.left-handed .tb-use { left: 150px; right: auto; }
+.touch-controls.left-handed .tb-next { left: 248px; right: auto; }
+.touch-controls.left-handed .tb-dash { left: auto; right: 14px; }
+.touch-controls.left-handed .tb-power { left: auto; right: 76px; }
+.touch-controls.left-handed .tb-pause { left: 27%; right: auto; }
+.touch-controls.left-handed .tb-bag { left: calc(27% + 48px); right: auto; }
 .touch-stick { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255, 226, 184, 0.45); background: rgba(11, 8, 13, 0.3); pointer-events: none; }
 .touch-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 226, 184, 0.6); }
 .touch-turn { display: none; position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 10px 16px; background: rgba(11, 8, 13, 0.9); color: #ffe9c6; font-weight: 700; white-space: nowrap; text-align: center; pointer-events: auto; z-index: 5; }
