@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { generateLayout, CHAMPIONS, bossFor } from './dungeon.js';
 import { MISSIONS, mothersFlats } from './war.js';
 import { themeFor } from './themes.js';
+import { buildCamp } from './camp.js';
 import { RULES, floorRule, applyRule } from './rules.js';
 import { generateWeapon, generateGear } from './loot.js';
 import { floorSeed } from './run.js';
@@ -247,7 +248,9 @@ export function createFloors({
     // Stop the Ash Clock but keep the time it carries to the next depth.
     state.clock.active = false;
     state.clock.limit = 0;
+    if (state.war) layout.land = 'salt'; // the war camp stands out on the salt flats
     world.setFloor(layout);
+    if (state.war) world.built.group.add(buildCamp(layout.rooms[0]));
     world.setPortalOpen(!state.war); // the camp has no gate down
     refreshWorldHitMeshes();
     player.pos.set(layout.entry.x, 0, layout.entry.z);
