@@ -15,6 +15,7 @@ export const BESTIARY = [
   { kind: 'shade', note: 'What the Pit kept of you. It fights with your own gun. Beat it to take the gun back.', hint: 'Die deep in the Pit, then go back.' },
   { kind: 'tyrant', note: 'Jump over the bell sweep and the low ring of fire. It calls Flayed Runners as it weakens.', hint: 'The champion at depth 5.' },
   { kind: 'pulpit', note: 'Put a pillar between you and its charge. Kill the preacher to stop the fire, and the giant goes berserk.', hint: 'The champion at depth 10.' },
+  { kind: 'wyrm', note: 'Jump its tail. Rocks stop its fire. Shoot its wings to bring it down.', hint: 'Found in boss practice.' },
   { kind: 'ironmother', note: 'Her plating turns most shots. Shoot the rider or break the wheels, and bait her into rock.', hint: 'Met beyond the war camp.' },
 ];
 

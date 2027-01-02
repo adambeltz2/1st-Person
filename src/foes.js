@@ -256,7 +256,9 @@ export function createFoes({
           if (state.time >= e.lit) { killEnemy(e, {}); continue; }
         }
       } else if (e.info.boss) {
-        ({ moveX, moveZ, moveSpeed, attackT, attackType } = bossMoves.update(e, dt, { dist, nx, nz, gx, gz, slowMul }));
+        const bossMove = bossMoves.update(e, dt, { dist, nx, nz, gx, gz, slowMul });
+        ({ moveX, moveZ, moveSpeed, attackT, attackType } = bossMove);
+        if (e.info.wyrm) e.moveAmt = bossMove.move;
       } else if (e.attacking && e.attack) {
         const a = e.attack;
         a.t += dt / a.duration;
@@ -345,7 +347,9 @@ export function createFoes({
       const going = moveSpeed > 0 && (moveX !== 0 || moveZ !== 0);
       const [ax, az] = going ? steerAround(e, moveX, moveZ) : [0, 0];
       const fromX = e.x, fromZ = e.z;
-      if (info.boss || info.rig) {
+      if (info.wyrm) {
+        // It moves itself (src/dragon.js).
+      } else if (info.boss || info.rig) {
         e.x += ax * moveSpeed * dt;
         e.z += az * moveSpeed * dt;
         if (going) resolveEnemyCircle(e, e.radius);
@@ -360,12 +364,12 @@ export function createFoes({
         e.moveAmt = damp(e.moveAmt, Math.min(1.2, pace / (e.speed || 1)), 14, dt);
         e.group.rotation.z = damp(e.group.rotation.z, leanFor(e.vx, e.vz, e.group.rotation.y), 6, dt);
       }
-      e.stride = (e.stride || 0) + Math.hypot(e.x - fromX, e.z - fromZ); // legs step with the ground covered
+      e.stride = (e.stride || 0) + (info.wyrm ? e.moveAmt * e.speed * dt : Math.hypot(e.x - fromX, e.z - fromZ)); // legs step with the ground covered
       if (e.aura) {
         e.aura.rotation.y = t * 0.7;
         e.auraMat.opacity = 0.3 + Math.sin(t * 2.6 + e.phase) * 0.1;
       }
-      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stride: e.stride, stagger: e.staggerT, recoil: e.recoil, lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed, ...kickOf(e, dt) });
+      animateEnemy(e.model, dt, t, { move: e.moveAmt, phase: e.phase, attackT, stride: e.stride, stagger: e.staggerT, recoil: e.recoil, alt: e.wyrm?.alt, wingsGone: e.wyrm && !(e.preacher?.hp > 0), lit: e.lit !== undefined, attackType, preacherDead: e.preacher?.hp <= 0, speed: e.rig?.speed, ...kickOf(e, dt) });
       e.group.position.set(e.x, 0, e.z);
     }
     if (state.mode === 'playing' && !(player.relic.freeze > 0)) {
