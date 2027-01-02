@@ -633,7 +633,7 @@ function spawnEnemy(kind, x, z) {
     els.bossHp.textContent = `${enemy.hp} / ${enemy.maxHp}`;
     els.bossFill.style.width = '100%';
     els.bossFill.classList.remove('enraged');
-    els.bossSub.textContent = info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
+    els.bossSub.textContent = info.wyrm ? 'TERROR OF THE ASH FLATS' : info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
     els.bossBar.classList.remove('hidden');
     audio.bossRoar();
     addShake(0.4);
@@ -2313,7 +2313,7 @@ function updateHudDynamic(dt) {
     bossMoves.drawBar(boss);
     els.bossFill.classList.toggle('enraged', !!boss.enraged);
     els.bossSub.textContent = boss.ward > 0 ? `WARD ${Math.ceil(boss.ward)} · SHOCK BREAKS IT FASTER`
-      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : boss.info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
+      : boss.enraged ? 'ENRAGED · KILL IT QUICKLY' : boss.info.wyrm ? 'TERROR OF THE ASH FLATS' : boss.info.rig ? 'WARLORD OF THE SALT GRAVES' : 'CHAMPION OF THE ASHEN CHOIR';
   } else {
     els.bossBar.classList.add('hidden');
   }

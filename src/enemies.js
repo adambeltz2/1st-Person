@@ -7,6 +7,7 @@ import { mergeStatic } from './merge.js';
 import { PHONE } from './quality.js';
 import { buildTyrant, buildPulpit } from './bosses.js';
 import { buildWarRig } from './warrig.js';
+import { buildWyrm, animateWyrm } from './dragon.js';
 import { buildRunner } from './runner.js';
 import { buildDeacon } from './deacon.js';
 import { buildReliquary } from './reliquary.js';
@@ -50,6 +51,11 @@ export const ENEMY_INFO = {
   ironmother: {
     label: 'The Iron Mother', hp: 1100, speed: 6.0, damage: 14, radius: 2.4, height: 6.4,
     xp: 320, credits: [240, 340], lootChance: 1.0, lootLuck: 8, scale: 1.0, boss: true, rig: true, adds: 'bomber',
+  },
+  // The dragon of the title screen's boss practice (src/dragon.js).
+  wyrm: {
+    label: 'The Ash Wyrm', hp: 1200, speed: 4.2, damage: 18, radius: 2.8, height: 5.8,
+    xp: 360, credits: [260, 380], lootChance: 1.0, lootLuck: 8, scale: 1.3, boss: true, wyrm: true,
   },
   // A Raid's supply pile: a `prop` takes damage but never moves, fights or counts as a kill.
   stores: {
@@ -187,6 +193,8 @@ function buildModel(kind) {
     buildPilgrim(creatureKit, group, parts);
   } else if (kind === 'ironmother') {
     buildWarRig(creatureKit, group, parts);
+  } else if (kind === 'wyrm') {
+    buildWyrm(creatureKit, group, parts);
   } else if (kind === 'stores') {
     buildStores(creatureKit, group);
   } else if (kind === 'shade') {
@@ -321,7 +329,7 @@ function buildModel(kind) {
 }
 
 // Parts that animateEnemy moves. Everything else is merged into its nearest one of these.
-const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'preacher', 'drum', 'wheel0', 'wheel1', 'wheel2', 'wheel3'];
+const JOINTS = ['body', 'head', 'legL', 'legR', 'armL', 'armR', 'gun', 'core', 'preacher', 'drum', 'neck', 'jaw', 'tail', 'wingL', 'wingR', 'wheel0', 'wheel1', 'wheel2', 'wheel3'];
 const templates = new Map();
 
 // Sculpting and merging is slow, so each kind is built once and then cloned.
@@ -448,6 +456,7 @@ export function animateEnemy(model, dt, time, opts = {}) {
   const kind = model.kind;
   const move = clamp(opts.move || 0, 0, 1.4);
   const phase = opts.phase || 0;
+  if (ENEMY_INFO[kind].wyrm) { animateWyrm(model, dt, time, opts); return; }
   if (ENEMY_INFO[kind].rig) {
     // Wheels and roller turn with the ground; the engine shudders and she sways.
     const roll = (opts.speed || 0) * dt;

@@ -44,7 +44,7 @@ export default async function codex({ page, check, reload, startRun }) {
     document.querySelector('#btn-codex').click();
     return { husk: document.querySelector('[data-enemy="husk"]')?.classList.contains('unlocked'), count: document.querySelector('#bestiary-count').textContent };
   });
-  check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 9 MET$/.test(shown.count), JSON.stringify(shown));
+  check('the codex shows the enemy after a reload', shown.husk === true && /^\d+ \/ 10 MET$/.test(shown.count), JSON.stringify(shown));
 
   // A met enemy page draws its model picture in idle time; only met pages hold a picture frame.
   // Earlier floors may have met every enemy, so this does not assume a locked page is left.

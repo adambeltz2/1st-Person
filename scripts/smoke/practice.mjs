@@ -28,7 +28,7 @@ export default async function practice({ page, until, check, gameSeconds, reload
     return page(() => document.querySelector('#practice-result').textContent);
   };
 
-  for (const [id, kind, depth] of [['tyrant', 'tyrant', 5], ['pulpit', 'pulpit', 10], ['mother', 'ironmother', 9]]) {
+  for (const [id, kind, depth] of [['tyrant', 'tyrant', 5], ['pulpit', 'pulpit', 10], ['mother', 'ironmother', 9], ['wyrm', 'wyrm', 9]]) {
     const started = await fight(id);
     check(`practice starts ${id} at depth ${depth} with three guns and a timer`, started.boss === kind && started.depth === depth && started.guns === 3 && started.timerShown && /^PRACTICE \d+:\d\d · DAMAGE TAKEN \d+$/.test(started.timer), JSON.stringify(started));
     await draw();
@@ -48,7 +48,7 @@ export default async function practice({ page, until, check, gameSeconds, reload
     panelShown: !document.querySelector('#practice-panel').classList.contains('hidden'),
   }));
   check('a practice win shows the time and damage taken', /in \d+:\d\d\. Damage taken: 12\./.test(win), win);
-  check('each champion keeps its own best time on the device', bests.panelShown && !!bests.stored && ['tyrant', 'pulpit', 'mother'].every((k) => typeof bests.stored[k] === 'number') && Object.keys(bests.stored).length === 3 && bests.labels.length === 3 && bests.labels.every((t) => /^BEST \d+:\d\d$/.test(t)), JSON.stringify(bests));
+  check('each champion keeps its own best time on the device', bests.panelShown && !!bests.stored && ['tyrant', 'pulpit', 'mother', 'wyrm'].every((k) => typeof bests.stored[k] === 'number') && Object.keys(bests.stored).length === 4 && bests.labels.length === 4 && bests.labels.every((t) => /^BEST \d+:\d\d$/.test(t)), JSON.stringify(bests));
   const cloud = await page(() => JSON.stringify(window.__game.localSaveData()));
   check('practice bests are not part of the cloud save', !cloud.includes('practice'), cloud);
 

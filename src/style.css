@@ -4157,3 +4157,5 @@ body.training #tutorial-card { display: none; }
 #frost.on { opacity: 1; }
 /* On a phone the line under the depth wraps before it reaches the Bag and pause buttons. */
 .touch #hud-objective { max-width: 300px; margin-left: auto; margin-right: auto; white-space: normal; }
+/* On a phone the champion's bar is smaller, so a tall boss shows under it. */
+.touch #boss-bar { zoom: 0.75; opacity: 0.82; }

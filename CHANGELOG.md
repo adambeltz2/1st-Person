@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- The Ash Wyrm, a dragon to battle, under Boss Practice on the title screen. It bites and sweeps its tail, takes wing and breathes lines of fire that rocks can stop, and falls when you shoot out its wings.
 - Three new twists for endless floors, the Daily Pit and the Weekly Challenge: SHORT FUSE (−35% Ash Clock, +50% XP), NO RECHARGE (your shield does not refill during a floor, +30% credits) and SIDEARM ONLY (only pistols fire on the floor, +40% XP).
 - Seven new trophies: War Party, Blade and Warbringer for war camp missions and rank; Three Days Running, Full Week and Month of Dust for the Daily Pit streak; and On the Board for joining the Scoreboard.
 - Daily streak rewards: a 3, 7 or 30-day Daily Pit streak pays 50, 150 or 500 credits once.
