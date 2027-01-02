@@ -16,4 +16,5 @@ export const QUALITY = {
 // The player's choice, else the older synced Low setting, else what the quiet check found.
 export const levelFor = (choice, settings, auto) => (LEVELS.includes(choice) ? choice : settings?.lowQuality ? 'low' : LEVELS.includes(auto) ? auto : 'high');
 export const nextLevel = (level) => LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length];
-export const pixelCap = (level, devicePixelRatio) => Math.min(devicePixelRatio || 1, QUALITY[level].pixelRatio);
+// A phone draws fewer pixels on High: its screen is small and its graphics chip modest.
+export const pixelCap = (level, devicePixelRatio) => Math.min(devicePixelRatio || 1, PHONE && level === 'high' ? 1.4 : QUALITY[level].pixelRatio);

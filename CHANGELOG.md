@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - A scoreboard tab for this week's Weekly Challenge. The database rules must be published again before it fills.
 
+### Changed
+
+- When five or fewer enemies are left on a floor, the map shows every one of them, woken or not, and the line under the clock points at the nearest with an arrow and distance.
+- Smoother on phones: High draws fewer pixels, leaves out the glow effect and lowers detail sooner when frames slow down. Max is unchanged.
+
 ## [1.67.1] - 2027-01-02
 
 ### Changed

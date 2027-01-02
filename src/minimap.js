@@ -3,6 +3,7 @@ import { RULES } from './rules.js';
 import { colorblindOn, mapColors, RARITY_SHAPES } from './palette.js';
 import { GRID, ORIGIN, CELL } from './dungeon.js';
 import { RARITIES } from './loot.js';
+import { hunted } from './hunt.js';
 
 const EXIT_COLOR = '#fff1b0';
 
@@ -215,6 +216,18 @@ export function createMinimap({
       ctx.beginPath();
       ctx.arc(mx(e.x), mz(e.z), e.info.boss ? 3.8 : 2.2, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Down to the last few: show where every one is, waiting ones too, ringed and pulsing.
+    const plain = !dark && !layout.waves && !layout.isBoss && !state.war && !state.prep;
+    for (const t of plain ? hunted(enemies, state.floorSpawns) : []) {
+      ctx.fillStyle = mapColors().foe;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(mx(t.x), mz(t.z), 4 + Math.sin(state.time * 6), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Player arrow: a notched pointer, kept the same size on screen when the map is shrunk.
